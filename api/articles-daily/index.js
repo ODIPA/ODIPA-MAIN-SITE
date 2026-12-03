@@ -15,7 +15,8 @@ const A = require('../_shared/articles')
 
 const MODEL = () => process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5'
 // Never use the em dash in anything ODIPA publishes, whatever the model returns.
-const EM_DASH = new RegExp('\\s*' + String.fromCharCode(0x2014) + '\\s*', 'g')
+// Spaces and tabs only, so a dash at a line end never joins two paragraphs.
+const EM_DASH = new RegExp('[ \\t]*' + String.fromCharCode(0x2014) + '[ \\t]*', 'g')
 const noDash = s => String(s || '').replace(EM_DASH, ', ')
 const oneLine = (s, max) => noDash(String(s || '')).replace(/\s+/g, ' ').trim().slice(0, max)
 
@@ -27,7 +28,9 @@ async function ask(apiKey, body) {
   })
   if (!res.ok) { const e = new Error(`model ${res.status}`); e.status = res.status; throw e }
   const data = await res.json()
-  return (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n')
+  // With web search the text arrives in several blocks split around citations.
+  // Join them as is: a newline added here could land inside a JSON string.
+  return (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('')
     .replace(/```json|```/g, '').replace(/<\/?cite[^>]*>/g, '')
 }
 

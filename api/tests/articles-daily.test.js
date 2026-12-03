@@ -29,7 +29,8 @@ let reply = ''
 const calls = []
 global.fetch = async (url, opts) => {
   calls.push(JSON.parse(opts.body))
-  return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: reply }] }) }
+  const content = Array.isArray(reply) ? reply.map(text => ({ type: 'text', text })) : [{ type: 'text', text: reply }]
+  return { ok: true, status: 200, json: async () => ({ content }) }
 }
 
 const daily = require(path.join(api, 'articles-daily/index.js'))
@@ -59,6 +60,14 @@ const EM = String.fromCharCode(0x2014)
   assert.strictEqual(r.body.brief.sources.length, 1, 'unsafe links are dropped')
   assert(!r.body.brief.topic.includes(EM), 'no em dashes')
   assert(calls[0].tools && calls[0].tools[0].name === 'web_search', 'research searches the web')
+
+  // Web search splits the text into blocks around citations, even mid JSON string.
+  const whole = JSON.stringify({ topic: 'Split reply', angle: 'A.', facts: ['One.', 'Two.', 'Three.'], sources: [{ label: 'Apple Support', url: 'https://support.apple.com/x' }] })
+  const cut = whole.indexOf('Two.') + 2
+  reply = [whole.slice(0, cut), whole.slice(cut)]
+  r = await call({ step: 'research' }, 'k')
+  assert.strictEqual(r.status, 200, 'split text blocks still parse')
+  assert.strictEqual(r.body.brief.facts[1], 'Two.')
 
   // A thin brief is rejected rather than turned into an article.
   reply = JSON.stringify({ topic: 'Thin', facts: ['Only one.'], sources: [] })
