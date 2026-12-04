@@ -3,9 +3,11 @@
 # calls the admin endpoint instead. Requires the repo secret ODIPA_ADMIN_KEY,
 # the same value as NEWSLETTER_ADMIN_KEY.
 #
-# Each run saves ONE draft in the Articles admin (/admin/articles). Nothing is
-# published or emailed. An editor reviews the draft, uses "Draft social posts",
-# then publishes. Two requests, because an API request is cut off at 45 seconds.
+# Each run saves ONE draft in the Articles admin (/admin/articles), with its two
+# social posts (LinkedIn, and a short one for X, Bluesky and Mastodon) saved on it.
+# Nothing is published, emailed or posted. An editor reviews the draft and the
+# posts, then publishes. Three requests, because an API request is cut off at 45
+# seconds. The posts are a bonus: if that step fails the draft is still saved.
 name: Daily article draft
 
 on:
@@ -39,7 +41,18 @@ jobs:
           echo "Topic: $(jq -r '.topic' <<<"$brief")"
           for try in 1 2; do
             if resp=$(post "$(jq -nc --argjson b "$brief" '{step:"write", brief:$b}')"); then
-              echo "Saved draft: $(jq -r '.slug' <<<"$resp")"; exit 0
+              slug=$(jq -r '.slug' <<<"$resp"); echo "Saved draft: $slug"
+              SOCIAL="${URL%articles-daily}articles-social"
+              for t2 in 1 2; do
+                if curl -sS --fail-with-body --max-time 55 -X POST "$SOCIAL" \
+                  -H "x-admin-key: $ODIPA_ADMIN_KEY" -H "Content-Type: application/json" \
+                  -d "$(jq -nc --arg s "$slug" '{slug:$s, save:true}')" >/dev/null; then
+                  echo "Saved social posts."; exit 0
+                fi
+                echo "::warning::Social posts attempt $t2 failed."
+              done
+              echo "::warning::The draft is saved, but its social posts were not. Use Generate social posts in the admin."
+              exit 0
             fi
             echo "::warning::Write attempt $try failed."
           done

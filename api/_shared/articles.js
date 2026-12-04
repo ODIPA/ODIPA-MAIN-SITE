@@ -146,6 +146,7 @@ const toAdmin = e => ({
   slug: e.rowKey, title: e.title, summary: e.summary, author: e.author, body: e.body, sources: e.sources,
   status: e.status, createdAt: e.createdAt, updatedAt: e.updatedAt, publishedAt: e.publishedAt || '',
   emailedAt: e.emailedAt || '', emailedCount: e.emailedCount || 0, emailRemaining: e.emailRemaining || 0,
+  postLinkedin: e.postLinkedin || '', postShort: e.postShort || '', postsAt: e.postsAt || '',
 })
 
 async function getArticle(slug) {
