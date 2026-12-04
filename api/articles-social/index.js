@@ -67,7 +67,8 @@ module.exports = async function handler(context, req) {
     }
     let posts
     try { posts = JSON.parse(out.slice(s, e + 1)) } catch (err) {
-      return respond(context, 502, { error: 'Generated JSON could not be parsed. Try again.' })
+      context.log.error('articles-social bad JSON, stop_reason:', data.stop_reason, 'start:', out.slice(0, 200))
+      return respond(context, 502, { error: data.stop_reason === 'max_tokens' ? 'Generation ran out of room. Try again.' : 'Generated JSON could not be parsed. Try again.' })
     }
     const linkedin = noDash(posts.linkedin).slice(0, 3000)
     const short = noDash(posts.short).slice(0, 500)
