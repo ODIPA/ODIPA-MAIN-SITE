@@ -1,0 +1,46 @@
+# Daily article draft.
+# SWA managed functions cannot host timer triggers, so this scheduled workflow
+# calls the admin endpoint instead. Requires the repo secret ODIPA_ADMIN_KEY,
+# the same value as NEWSLETTER_ADMIN_KEY.
+#
+# Each run saves ONE draft in the Articles admin (/admin/articles). Nothing is
+# published or emailed. An editor reviews the draft, uses "Draft social posts",
+# then publishes. Two requests, because an API request is cut off at 45 seconds.
+name: Daily article draft
+
+on:
+  schedule:
+    - cron: '0 14 * * *'   # 14:00 UTC, early morning Pacific
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Research and write one draft
+        env:
+          ODIPA_ADMIN_KEY: ${{ secrets.ODIPA_ADMIN_KEY }}
+        run: |
+          set -euo pipefail
+          URL="${DAILY_URL:-https://www.odipa.org/api/articles-daily}"
+          post() {
+            curl -sS --fail-with-body --max-time 55 -X POST "$URL" \
+              -H "x-admin-key: $ODIPA_ADMIN_KEY" -H "Content-Type: application/json" -d "$1"
+          }
+          brief=""
+          for try in 1 2; do
+            if resp=$(post '{"step":"research"}') && brief=$(jq -ce '.brief | select(.topic)' <<<"$resp"); then break; fi
+            brief=""; echo "::warning::Research attempt $try failed."
+          done
+          if [ -z "$brief" ]; then echo "::error::No topic found today."; exit 1; fi
+          echo "Topic: $(jq -r '.topic' <<<"$brief")"
+          for try in 1 2; do
+            if resp=$(post "$(jq -nc --argjson b "$brief" '{step:"write", brief:$b}')"); then
+              echo "Saved draft: $(jq -r '.slug' <<<"$resp")"; exit 0
+            fi
+            echo "::warning::Write attempt $try failed."
+          done
+          echo "::error::Could not write today's draft."; exit 1
