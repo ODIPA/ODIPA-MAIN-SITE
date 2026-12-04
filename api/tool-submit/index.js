@@ -193,7 +193,7 @@ module.exports = async function handler(context, req) {
           'Agreed to Standards': agree,
         },
       }),
-      openGitHubIssue({ toolName, github, description, authorName, authorEmail, category, lang }),
+      openGitHubIssue({ toolName, github, description, authorName, authorEmail, category, lang, tier }),
     ])
 
     const issueResult = issue.status === 'fulfilled' ? issue.value : null
