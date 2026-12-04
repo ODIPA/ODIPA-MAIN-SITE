@@ -14,6 +14,7 @@ import { STARTER_ARTICLE } from '@/data/articles-starter'
 type Row = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string
   status: 'draft' | 'published'; updatedAt: string; publishedAt: string; emailedAt: string; emailedCount: number; emailRemaining?: number
+  postLinkedin?: string; postShort?: string; postsAt?: string
 }
 type Preview = { blocks: Block[]; sources: { label: string; href: string }[]; problems: string[] }
 
@@ -58,7 +59,11 @@ export default function ArticlesAdminDashboard() {
     return d.articles as Row[]
   })
 
-  const open = (r: Row) => { setPosts(null); setForm({ slug: r.slug, title: r.title, summary: r.summary, author: r.author, body: r.body, sources: r.sources }); setPreview(null); setMsg('') }
+  const open = (r: Row) => {
+    setPosts(r.postLinkedin && r.postShort ? { linkedin: r.postLinkedin, short: r.postShort, published: r.status === 'published' } : null)
+    setForm({ slug: r.slug, title: r.title, summary: r.summary, author: r.author, body: r.body, sources: r.sources }); setPreview(null)
+    setMsg(r.postLinkedin && r.postShort ? 'Social posts were drafted with this article. If you edit the article, regenerate them.' : '')
+  }
   const startNew = () => { setForm(blank); setPreview(null); setPosts(null); setMsg('') }
   const startVoter = () => { setForm({ ...blank, ...STARTER_ARTICLE }); setPreview(null); setPosts(null); setMsg('Loaded the voter privacy article. Confirm the author, check every claim against the sources, then save a draft.') }
 
@@ -88,8 +93,10 @@ export default function ArticlesAdminDashboard() {
 
   const genPosts = () => run(async () => {
     setMsg('Drafting the posts from the saved article. This takes about 15 seconds.')
-    const d = await call('/api/articles-social', { method: 'POST', body: { slug: form.slug } })
+    const d = await call('/api/articles-social', { method: 'POST', body: { slug: form.slug, save: true } })
     setPosts({ linkedin: d.linkedin, short: d.short, published: d.published })
+    const list = await call('/api/articles?all=1')
+    setRows(list.articles)
     setMsg(d.published ? 'Posts drafted. Read them, edit if needed, copy and post them yourself.' : 'Posts drafted, but the article is not published yet, so the link will not work until you publish it.')
   })
 

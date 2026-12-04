@@ -1,10 +1,12 @@
 /**
  * ODIPA Articles Social, POST /api/articles-social
- * Admin-only (x-admin-key). Body: { slug }
+ * Admin-only (x-admin-key). Body: { slug, save? }
  * Drafts a LinkedIn post and a short post (X, Bluesky, Mastodon) for one saved
  * article, using only the article's own text. Nothing is posted anywhere, an
  * editor copies the text and posts it by hand. One short model call with no web
  * search, well inside the 45 second limit.
+ * With save: true the two posts are also stored on the article, so a draft opens
+ * in the admin with its posts ready. The daily draft run uses this.
  */
 const { isAdminRequest } = require('../_shared/adminAuth')
 const { respond } = require('../_shared/mailer')
@@ -63,9 +65,14 @@ module.exports = async function handler(context, req) {
     try { posts = JSON.parse(out.slice(s, e + 1)) } catch (err) {
       return respond(context, 502, { error: 'Generated JSON could not be parsed. Try again.' })
     }
+    const linkedin = noDash(posts.linkedin).slice(0, 3000)
+    const short = noDash(posts.short).slice(0, 500)
+    if ((req.body || {}).save === true && linkedin && short) {
+      await A.patchArticle(ent.rowKey, { postLinkedin: linkedin, postShort: short, postsAt: new Date().toISOString() })
+    }
     return respond(context, 200, {
-      linkedin: noDash(posts.linkedin).slice(0, 3000),
-      short: noDash(posts.short).slice(0, 500),
+      linkedin,
+      short,
       published: ent.status === 'published',
       url,
     })
