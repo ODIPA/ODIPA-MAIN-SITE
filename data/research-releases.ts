@@ -48,6 +48,69 @@ export interface ResearchRelease {
 export const releases: ResearchRelease[] = [
   // Add new releases at the top.
   {
+    slug: 'nigeria-multichoice-data-protection-fine',
+    title: "You Didn't Sign Up for DStv. DStv Still Had Your Data.",
+    type: 'Research Brief',
+    date: '2026-12-03',
+    author: 'Nadia Oka',
+    summary:
+      "In July 2025, Nigeria's data protection regulator fined MultiChoice Nigeria ₦766,242,500, about $500,000. It said the company mishandled data of people connected to subscribers who were not customers themselves, and moved personal data abroad illegally.",
+    sections: [
+      {
+        heading: 'The People Who Never Signed Up',
+        paragraphs: [
+          "Imagine you never bought cable or signed a contract with a cable company. Months later you discover the company has your information and has sent it out of the country. That is what Nigeria's privacy regulator says happened with MultiChoice Nigeria, the company behind the pay-TV services DStv and GOtv.",
+          "If you are American, think of DStv as Nigeria's version of Comcast. If you are European, think of Sky in the UK or Canal+ in France.",
+          "In July 2025, the Nigeria Data Protection Commission (NDPC), the federal agency that regulates data privacy in Nigeria, fined MultiChoice Nigeria ₦766,242,500, about $500,000, for breaking Nigeria's data protection law.",
+        ],
+        links: [
+          { label: 'Nairametrics, NDPC fines MultiChoice Nigeria', href: 'https://nairametrics.com/2025/07/06/ndpc-fines-multichoice-nigeria-n766-2-million-for-violating-ndp-act/' },
+          { label: 'Reuters via MyJoyOnline, Nigerian agency fines MultiChoice', href: 'https://www.myjoyonline.com/nigerian-agency-fines-multichoice-501340-for-data-privacy-breaches/' },
+        ],
+      },
+      {
+        heading: 'What Did MultiChoice Actually Do?',
+        paragraphs: [
+          "The NDPC says its investigation began in the second quarter of 2024. It was triggered by a suspected breach of subscribers' privacy rights and suspected illegal cross-border transfer of personal data. The Commission found two core problems.",
+          "First, MultiChoice did not only handle data about its paying subscribers. The NDPC found it also violated the privacy rights of people connected to subscribers, who were not necessarily subscribers themselves. Picture a relative who lists you as next of kin on an account you never opened. Or think of sharing a streaming password with a flatmate, and the service starts building a profile on them, even though they never agreed to its terms.",
+          "Second, the NDPC found that MultiChoice carried out illegal cross-border transfers of personal data relating to people in Nigeria.",
+        ],
+        links: [
+          { label: 'The Nigeria Lawyer, NDPC says MultiChoice breached subscribers\' privacy', href: 'https://thenigerialawyer.com/unfair-and-disproportionate-ndpc-says-multichoice-breached-subscribers-privacy-imposes-₦766-2m-sanction/' },
+          { label: 'Bizcommunity, Nigerian agency fines MultiChoice for data privacy breaches', href: 'https://www.bizcommunity.com/article/nigerian-agency-fines-multichoice-for-data-privacy-breaches-478429a' },
+        ],
+      },
+      {
+        heading: 'Why the Fine Happened',
+        paragraphs: [
+          "The NDPC directed MultiChoice to take remedial measures. The Commission found the company's efforts unsatisfactory.",
+          "The NDPC's statement, signed by Babatunde Bamigboye, its Head of Legal, Enforcement and Regulations, put it this way: \"For want of cooperation, the Commission has directed Multichoice to pay N766,242,500 for violating the Nigeria Data Protection Act.\"",
+          "Reports at the time described this as the largest single fine the NDPC had issued since the Nigeria Data Protection Act came into force in 2023.",
+        ],
+      },
+      {
+        heading: 'Why This Case Matters Beyond Nigeria',
+        paragraphs: [
+          "Why should someone in Texas or London care about a TV company in Lagos? Because this case raises a question that applies everywhere. Most privacy cases involve a company that broke trust with its own customers. Here, the regulator said the company mishandled data about people who were not its customers. What happens when you are in someone else's database, and you never signed up?",
+          "It also was not the NDPC's only fine. In August 2024 the NDPC fined Fidelity Bank ₦555.8 million for breaching customer data protection rules. Reports said that was about 0.1 per cent of the bank's 2023 earnings. The NDPC's head said at the time that its penalties range from ₦10 million up to two per cent of gross earnings for the previous year. Under the Nigeria Data Protection Act, the maximum penalty for the largest data controllers is the higher of ₦10 million or 2% of the previous year's annual gross revenue.",
+          "Privacy is no longer only about what you share online. It is also about the digital trail other people leave for you: a friend, a family member, or a subscriber who put your number down as a next of kin.",
+        ],
+        links: [
+          { label: 'The Nigeria Lawyer, NDPC fines Fidelity Bank ₦555.8m', href: 'https://thenigerialawyer.com/ndpc-fines-fidelity-bank-n555-8m-payable-within-14-days-for-breaching-customer-data-protection/' },
+          { label: "Future of Privacy Forum, Nigeria's new Data Protection Act explained", href: 'https://fpf.org/blog/nigerias-new-data-protection-act-explained/' },
+        ],
+      },
+    ],
+    sources: [
+      { label: 'Nairametrics, NDPC fines MultiChoice Nigeria', href: 'https://nairametrics.com/2025/07/06/ndpc-fines-multichoice-nigeria-n766-2-million-for-violating-ndp-act/' },
+      { label: 'The Nigeria Lawyer, NDPC says MultiChoice breached subscribers\' privacy', href: 'https://thenigerialawyer.com/unfair-and-disproportionate-ndpc-says-multichoice-breached-subscribers-privacy-imposes-₦766-2m-sanction/' },
+      { label: 'Reuters via MyJoyOnline, Nigerian agency fines MultiChoice', href: 'https://www.myjoyonline.com/nigerian-agency-fines-multichoice-501340-for-data-privacy-breaches/' },
+      { label: 'Bizcommunity, Nigerian agency fines MultiChoice for data privacy breaches', href: 'https://www.bizcommunity.com/article/nigerian-agency-fines-multichoice-for-data-privacy-breaches-478429a' },
+      { label: 'The Nigeria Lawyer, NDPC fines Fidelity Bank ₦555.8m', href: 'https://thenigerialawyer.com/ndpc-fines-fidelity-bank-n555-8m-payable-within-14-days-for-breaching-customer-data-protection/' },
+      { label: "Future of Privacy Forum, Nigeria's new Data Protection Act explained", href: 'https://fpf.org/blog/nigerias-new-data-protection-act-explained/' },
+    ],
+  },
+  {
     slug: 'privacy-digest-2026-11',
     title: 'Privacy Digest, November 2026 Edition',
     type: 'Privacy Digest',
