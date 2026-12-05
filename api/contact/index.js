@@ -83,7 +83,8 @@ const TOPIC_ROUTING = {
   certification: 'certification@odipa.org',
   press:         'press@odipa.org',
   research:      'research@odipa.org',
-  dev:           'dev@odipa.org',
+  // DEV_TEAM_ADDRESS lets the dev team's mailbox be reached at another of its addresses without a code change.
+  dev:           process.env.DEV_TEAM_ADDRESS || 'dev@odipa.org',
   privacy:       'privacy@odipa.org',
   donate:        'donate@odipa.org',
 }

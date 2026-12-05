@@ -108,6 +108,20 @@ const good = {
       assert(issueBody.includes('Jane Smith'))
     } finally { global.fetch = origFetch; delete process.env.GITHUB_TOKEN }
   })
+  await t('the team email goes to dev@odipa.org, or to DEV_TEAM_ADDRESS when it is set', async () => {
+    sent.length = 0
+    await post({ ...good, 'Listing Tier': 'Approved listing' })
+    const team = () => sent.find(m => m.content.subject.startsWith('Tool Submission'))
+    assert.deepStrictEqual(team().recipients.to, [{ address: 'dev@odipa.org' }])
+    process.env.DEV_TEAM_ADDRESS = 'dev@team.example'
+    try {
+      sent.length = 0
+      await post({ ...good, 'Listing Tier': 'Approved listing' })
+      assert.deepStrictEqual(team().recipients.to, [{ address: 'dev@team.example' }])
+      const ack = sent.find(m => m.content.subject.startsWith('We received'))
+      assert.deepStrictEqual(ack.replyTo, [{ address: 'dev@odipa.org' }], 'submitters still see the public address')
+    } finally { delete process.env.DEV_TEAM_ADDRESS }
+  })
   await t('the acknowledgment failing never fails the submission', async () => {
     const orig = FakeEmailClient.prototype.beginSend
     FakeEmailClient.prototype.beginSend = async function (m) {
