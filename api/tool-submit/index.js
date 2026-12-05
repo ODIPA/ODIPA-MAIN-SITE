@@ -10,7 +10,7 @@ const { checkRateLimit, getClientIp } = require('../_shared/rateLimiter')
 const GITHUB_OWNER = 'odipa'
 const GITHUB_REPO  = 'odipa-privacy-tools'
 
-async function openGitHubIssue({ toolName, github, description, authorName, authorEmail, category, lang, tier }) {
+async function openGitHubIssue({ toolName, github, description, authorName, category, lang, tier }) {
   const token = process.env.GITHUB_TOKEN
   if (!token) {
     // Non-fatal — email still sends, issue just won't be created
@@ -21,7 +21,9 @@ async function openGitHubIssue({ toolName, github, description, authorName, auth
   const body = [
     `## Tool Submission`,
     ``,
-    `**Submitted by:** ${authorName} (${authorEmail})`,
+    // The tools repo is public, so the email address stays out of the issue. The team has it in the submission email.
+    `**Submitted by:** ${authorName}`,
+    `**Contact:** see the submission email sent to the dev team address`,
     `**Category:** ${category || '—'}`,
     `**Language:** ${lang || '—'}`,
     `**GitHub:** ${github}`,
@@ -193,7 +195,7 @@ module.exports = async function handler(context, req) {
           'Agreed to Standards': agree,
         },
       }),
-      openGitHubIssue({ toolName, github, description, authorName, authorEmail, category, lang, tier }),
+      openGitHubIssue({ toolName, github, description, authorName, category, lang, tier }),
     ])
 
     const issueResult = issue.status === 'fulfilled' ? issue.value : null
