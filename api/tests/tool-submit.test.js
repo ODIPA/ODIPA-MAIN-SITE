@@ -92,6 +92,22 @@ const good = {
       assert(/Approved listing/.test(ack.content.plainText))
     } finally { global.fetch = origFetch; delete process.env.GITHUB_TOKEN }
   })
+  await t('the public tracking issue never contains the submitter email address', async () => {
+    process.env.GITHUB_TOKEN = 'x'
+    const origFetch = global.fetch
+    let issueBody = null
+    global.fetch = async (url, opts) => {
+      if (String(url).includes('/issues') && opts && opts.method === 'POST') { issueBody = JSON.parse(opts.body).body; return { ok: true, status: 201, json: async () => ({ number: 44, html_url: 'https://github.com/odipa/odipa-privacy-tools/issues/44' }) } }
+      return { ok: true, status: 200, json: async () => ({ size: 42 }) }
+    }
+    try {
+      const r = await post({ ...good, 'Listing Tier': 'Approved listing' })
+      assert.strictEqual(r.status, 200)
+      assert(issueBody, 'issue was not created')
+      assert(!issueBody.includes('jane@example.com'), 'email must not be in the public issue')
+      assert(issueBody.includes('Jane Smith'))
+    } finally { global.fetch = origFetch; delete process.env.GITHUB_TOKEN }
+  })
   await t('the acknowledgment failing never fails the submission', async () => {
     const orig = FakeEmailClient.prototype.beginSend
     FakeEmailClient.prototype.beginSend = async function (m) {
