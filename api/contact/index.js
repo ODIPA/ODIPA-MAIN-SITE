@@ -83,8 +83,7 @@ const TOPIC_ROUTING = {
   certification: 'certification@odipa.org',
   press:         'press@odipa.org',
   research:      'research@odipa.org',
-  // DEV_TEAM_ADDRESS lets the dev team's mailbox be reached at another of its addresses without a code change.
-  dev:           process.env.DEV_TEAM_ADDRESS || 'dev@odipa.org',
+  dev:           'dev@odipa.org',
   privacy:       'privacy@odipa.org',
   donate:        'donate@odipa.org',
 }
@@ -141,7 +140,11 @@ module.exports = async function handler(context, req) {
       return respond(context, 400, { error: 'Message is required' })
     }
 
-    const toAddress = TOPIC_ROUTING[topic] || TOPIC_ROUTING.general
+    // The public address is what the submitter sees. DEV_TEAM_ADDRESS lets the
+    // dev team's mailbox be reached at another of its addresses without a code
+    // change, and that address is never shown to the submitter.
+    const publicAddress = TOPIC_ROUTING[topic] || TOPIC_ROUTING.general
+    const toAddress = (topic === 'dev' && process.env.DEV_TEAM_ADDRESS) || publicAddress
     const topicLabel = clean(body['Topic'] || topic || 'General Inquiry', 100)
     const consent = clean(body['Consented'] || body.consent, 10) || 'No'
 
@@ -200,10 +203,10 @@ module.exports = async function handler(context, req) {
     try {
       await sendHtmlEmail({
         to: email,
-        replyTo: toAddress,
+        replyTo: publicAddress,
         subject: ack.subject,
-        html: ackHtml(name, ack, toAddress),
-        plainText: `Hi ${name},\n\n${ack.body}\n\nThis confirmation was sent automatically. Replies go to our team at ${toAddress}.`,
+        html: ackHtml(name, ack, publicAddress),
+        plainText: `Hi ${name},\n\n${ack.body}\n\nThis confirmation was sent automatically. Replies go to our team at ${publicAddress}.`,
       })
     } catch (ackErr) {
       context.log.error('Contact acknowledgment failed:', ackErr.message)
@@ -213,7 +216,7 @@ module.exports = async function handler(context, req) {
     // was already delivered by email either way.
     let inquiryId = ''
     try {
-      inquiryId = await saveInquiry({ topic, name, email, organization, message, routedTo: toAddress, resumeBlob, resumeName: resumeFile ? resumeFile.name : '' })
+      inquiryId = await saveInquiry({ topic, name, email, organization, message, routedTo: publicAddress, resumeBlob, resumeName: resumeFile ? resumeFile.name : '' })
     } catch (storeErr) {
       context.log.error('Inquiry store failed:', storeErr.message)
       // Nothing points at the file now, so do not leave it behind.
