@@ -173,7 +173,7 @@ module.exports = async function handler(context, req) {
     // Run email + GitHub issue creation in parallel
     const [mail, issue] = await Promise.allSettled([
       sendFormEmail({
-        to:      'dev@odipa.org',
+        to:      process.env.DEV_TEAM_ADDRESS || 'dev@odipa.org',
         subject: `Tool Submission: ${toolName} — ${authorName}`,
         replyTo: authorEmail,
         fields: {
