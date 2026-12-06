@@ -117,13 +117,12 @@ ODIPA builds free, open-source privacy tools. Two of them fit this problem. Both
 A quick ID check can leave a copy of your ID with a company you never chose. Share it only when you have to, ask what happens to it, and freeze your credit if it may have leaked.`,
 }
 
-
 /**
  * Starter text for the phishing article by ODIPA volunteer Onyekachi Akurunwa,
  * loaded from the "Start from the phishing article" button in the Articles
- * admin. Revised after a fact-check of every figure against the sources below,
- * and approved by the author. Nothing is published until an admin saves it,
- * checks it, and clicks Publish.
+ * admin. The figures still need a source check against the sources below.
+ * Nothing is published until an admin saves it, confirms the author, checks
+ * every claim against the sources, and clicks Publish.
  */
 export const PHISHING_ARTICLE = {
   title: 'What Is Happening with Phishing and What People Can Do to Protect Themselves',
