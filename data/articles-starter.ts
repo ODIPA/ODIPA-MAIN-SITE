@@ -116,3 +116,66 @@ ODIPA builds free, open-source privacy tools. Two of them fit this problem. Both
 
 A quick ID check can leave a copy of your ID with a company you never chose. Share it only when you have to, ask what happens to it, and freeze your credit if it may have leaked.`,
 }
+
+/**
+ * Starter text for the phishing article by ODIPA volunteer Onyekachi Akurunwa,
+ * loaded from the "Start from the phishing article" button in the Articles
+ * admin. The figures still need a source check against the sources below.
+ * Nothing is published until an admin saves it, confirms the author, checks
+ * every claim against the sources, and clicks Publish.
+ */
+export const PHISHING_ARTICLE = {
+  title: 'What Is Happening with Phishing and What People Can Do to Protect Themselves',
+  summary:
+    'Phishing attacks keep rising across text messages, social media, QR codes and business email. Here is what the latest figures show and the simple steps that protect you.',
+  author: 'Onyekachi Akurunwa',
+  sources: [
+    'APWG Phishing Activity Trends Report, 4th Quarter 2025 | https://docs.apwg.org/reports/apwg_trends_report_q4_2025.pdf',
+    'APWG Phishing Activity Trends Report, 2nd Quarter 2026 | https://docs.apwg.org/reports/apwg_trends_report_q2_2026.pdf',
+    'Verizon 2026 Data Breach Investigations Report | https://verizon.com/DBIR',
+    'Proofpoint, What Is Business Email Compromise | https://www.proofpoint.com/us/threat-reference/business-email-compromise',
+    'APWG, Report Phishing | https://www.apwg.org/reportphishing',
+  ].join('\n'),
+  body: `The U.S.-based Anti-Phishing Working Group (APWG) recorded 3.8 million phishing attacks in 2025, up slightly from 3.76 million in 2024. Attacks then rose 10.1 percent from the first to the second quarter of 2026, to about 1.07 million, with June 2026 becoming the busiest month for phishing activity since April 2023. These figures are concerning because phishing remains one of the most effective tactics used for financial fraud. This article examines the growing threat and outlines practical ways people can protect themselves.
+
+Phishing takes several forms, many of which continue to evolve. One of the fastest-growing forms is smishing, which refers to phishing conducted through text messages.
+
+## The Rise of Smishing
+
+Text-message and phone-call scams are becoming increasingly common. Smishing attacks increased by 40 percent between the first and second quarters of 2026. Criminals exploit human psychology by creating urgency or promising rewards to persuade victims to act quickly. In many cases, scammers follow up with phone calls to make fraudulent offers appear legitimate.
+
+## Social Media as a Phishing Weapon
+
+Social media has become another major phishing channel. Cybercriminals use paid advertisements and fake accounts to reach large numbers of potential victims. During the fourth quarter of 2025, social media and webmail and online software services were the two most targeted sectors, at about one in five attacks each. These attacks depend on deception and the trust users place in familiar platforms and brands.
+
+## The Growing Threat of QR Code Phishing
+
+QR codes are widely used for payments, information sharing, and website access. However, cybercriminals exploit this convenience through QR code phishing, or quishing. Malicious QR codes can direct users to fake websites that steal login credentials or install malware. Once a victim interacts with such a site, attackers may gain access to personal information, financial data, or devices.
+
+## Why Mobile Devices Are Now the Main Target
+
+According to Verizon's 2026 Data Breach Investigations Report, people have become better at recognizing suspicious emails. As a result, attackers are increasingly focusing on smartphones, where text messages and phone calls often achieve greater success. The report also notes that criminals are using generative artificial intelligence (AI) to help write and send phishing messages at larger scale.
+
+## The Surge in Business Email Compromise
+
+Another growing threat is Business Email Compromise (BEC). According to Fortra data in the APWG report, wire-transfer BEC attacks rose 88 percent in the second quarter of 2026, and the average amount requested was $61,732. Proofpoint describes BEC as attackers impersonating trusted individuals or hijacking legitimate accounts to persuade employees or business partners to transfer money or disclose sensitive information.
+
+## How People Can Protect Themselves
+
+People can reduce their exposure to phishing by following a few essential precautions:
+
+1. Pause before responding to urgent or unexpected messages.
+2. Verify requests independently using trusted contact information.
+3. Avoid suspicious links, attachments, and QR codes.
+4. Check sender addresses and website domains carefully.
+5. Use strong, unique passwords and a password manager.
+6. Enable multi-factor authentication whenever possible.
+7. Keep devices and applications updated.
+8. Treat texts, calls, and social media messages with the same caution as email.
+9. Confirm payment requests through a separate communication channel.
+10. If scammed, change passwords, contact your bank, enable multi-factor authentication, and report the incident. The APWG accepts reports at reportphishing@apwg.org. People in the United States can also report it to the Federal Trade Commission at ReportFraud.ftc.gov.
+
+## Conclusion
+
+Phishing remains one of the most dangerous forms of cybercrime. Whether delivered through text messages, social media, QR codes, mobile devices, or Business Email Compromise attacks, the objective is the same: to trick victims into revealing money or sensitive information. As cybercriminals continue to adapt their methods, awareness and vigilance remain the best defenses. By verifying requests, avoiding suspicious links, and using multi-factor authentication, individuals can significantly reduce their risk of becoming victims.`,
+}
