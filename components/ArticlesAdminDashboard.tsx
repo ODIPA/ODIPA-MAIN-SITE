@@ -9,7 +9,7 @@
 
 import { useState } from 'react'
 import ArticleBody, { Block } from '@/components/ArticleBody'
-import { STARTER_ARTICLE, ID_CHECK_ARTICLE } from '@/data/articles-starter'
+import { STARTER_ARTICLE, ID_CHECK_ARTICLE, PHISHING_ARTICLE } from '@/data/articles-starter'
 
 type Row = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string
@@ -67,6 +67,7 @@ export default function ArticlesAdminDashboard() {
   const startNew = () => { setForm(blank); setPreview(null); setPosts(null); setMsg('') }
   const startVoter = () => { setForm({ ...blank, ...STARTER_ARTICLE }); setPreview(null); setPosts(null); setMsg('Loaded the voter privacy article. Confirm the author, check every claim against the sources, then save a draft.') }
   const startIdCheck = () => { setForm({ ...blank, ...ID_CHECK_ARTICLE }); setPreview(null); setPosts(null); setMsg('Loaded the ID check article. Confirm the author, check every claim against the sources, then save a draft.') }
+  const startPhishing = () => { setForm({ ...blank, ...PHISHING_ARTICLE }); setPreview(null); setPosts(null); setMsg('Loaded the phishing article. Confirm the author, check every claim against the sources, then save a draft.') }
 
   const save = () => run(async () => {
     const d = await call('/api/articles', { method: 'POST', body: { action: 'save', ...form } })
@@ -182,6 +183,7 @@ export default function ArticlesAdminDashboard() {
               <button onClick={startNew} className={`${btn} border border-navy text-navy`}>New article</button>
               <button onClick={startVoter} className={`${btn} border border-navy text-navy`}>Start from the voter privacy article</button>
               <button onClick={startIdCheck} className={`${btn} border border-navy text-navy`}>Start from the ID check article</button>
+              <button onClick={startPhishing} className={`${btn} border border-navy text-navy`}>Start from the phishing article</button>
             </div>
             {rows.length === 0 ? <p className="text-[14px] text-slate-500">No articles yet.</p> : (
               <ul className="divide-y divide-slate-100">
