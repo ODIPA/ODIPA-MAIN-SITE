@@ -1,6 +1,6 @@
-# Posting articles to social media
+# Posting articles and the newsletter to social media
 
-The Articles admin can post a published article to ODIPA's LinkedIn, X, Bluesky and Instagram accounts. Nothing posts by itself. An editor reads the text, presses a post button, and confirms.
+The Articles admin can post a published article, and the Newsletter admin can post a sent Monthly Digest, to ODIPA's LinkedIn, X, Bluesky and Instagram accounts. Nothing posts by itself. An editor reads the text, presses a post button, and confirms.
 
 Each platform stays switched off until its settings are added in the Azure Static Web App settings. Never put these values in the repo.
 

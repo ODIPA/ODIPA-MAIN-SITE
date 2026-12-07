@@ -258,7 +258,9 @@ export default function ArticlesAdminDashboard() {
                   </div>
                 )}
                 {posts && (
-                  <SocialPublish key={`${form.slug}|${current?.postsAt || ''}`} slug={form.slug} title={current?.title || form.title}
+                  <SocialPublish key={`${form.slug}|${current?.postsAt || ''}`} endpoint="/api/articles-post" target={{ slug: form.slug }} noun="article"
+                      cardFooter="Read it at odipa.org/articles" unpublishedNote="Publish the article before posting, so the link works."
+                      title={current?.title || form.title}
                     published={current?.status === 'published'} linkedin={posts.linkedin} short={posts.short} record={current?.social || {}}
                     call={call} setMsg={setMsg} onPosted={async () => { const list = await call('/api/articles?all=1'); setRows(list.articles) }} />
                 )}

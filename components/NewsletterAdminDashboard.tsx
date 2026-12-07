@@ -8,7 +8,8 @@
  * anything. Aggregate counts only, no per subscriber telemetry.
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import SocialPublish, { SocialRecord } from './SocialPublish'
 
 type Item = { title: string; summary: string; url: string }
 type Issue = { id?: string; subject: string; sent: number; failed: number; sentAt: string; remaining?: number; status?: 'sending' | 'incomplete' | 'complete' | string }
@@ -129,6 +130,8 @@ export default function NewsletterAdminDashboard() {
   const [tips, setTips] = useState<Item[]>([])
   const [toolPicks, setToolPicks] = useState<Item[]>([])
   const [social, setSocial] = useState<{ linkedin: string; short: string } | null>(null)
+  const [postsVersion, setPostsVersion] = useState(0)
+  const [digestPost, setDigestPost] = useState<{ published: boolean; social: SocialRecord }>({ published: false, social: {} })
   const [copied, setCopied] = useState('')
   const [testTo, setTestTo] = useState('')
   const [composerMsg, setComposerMsg] = useState('')
@@ -168,6 +171,29 @@ export default function NewsletterAdminDashboard() {
     return data
   }
 
+  async function adminCall(path: string, init?: { method?: string; body?: object }) {
+    if (init?.method === 'POST') return adminPost(path, init.body || {})
+    const res = await fetch(path, { headers: { 'x-admin-key': key.trim() } })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
+    return data
+  }
+
+  // Whether this month's digest has been sent, and where it was already posted.
+  async function loadDigestPost() {
+    const d = await adminCall(`/api/newsletter-post?month=${monthYm}`)
+    setDigestPost({ published: !!d.published, social: d.social || {} })
+  }
+
+  // Drafted posts belong to one month, so they are dropped when the month changes.
+  useEffect(() => { setSocial(null) }, [monthYm])
+  // Checked again when the stats reload, which happens after a send.
+  useEffect(() => {
+    setDigestPost({ published: false, social: {} })
+    if (social) loadDigestPost().catch(e => setComposerMsg((e as Error).message))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [monthYm, postsVersion, stats])
+
   async function generateDraft() {
     setBusy('generate'); setComposerMsg('Researching breaches, laws, and tips in parallel with web search. Sections appear as each finishes, usually within 30 seconds.')
     const setters: Record<string, (i: Item[]) => void> = { breaches: setBreaches, laws: setLaws, tips: setTips }
@@ -206,7 +232,8 @@ export default function NewsletterAdminDashboard() {
         .filter(Boolean).join('; ')
       const d = await adminPost('/api/newsletter-generate', { section: 'social', month, context })
       setSocial({ linkedin: d.linkedin || '', short: d.short || '' })
-      setComposerMsg('Social posts drafted. Review, edit if needed, then copy and paste into each platform.')
+      setPostsVersion(v => v + 1)
+      setComposerMsg('Social posts drafted. Review and edit them, then post once the digest is sent.')
     } catch (e: any) { setComposerMsg(e.message) }
     setBusy('')
   }
@@ -522,6 +549,13 @@ export default function NewsletterAdminDashboard() {
                       <p className="text-[11px] text-slate-400">{social.short.length} characters</p>
                     </div>
                   </div>
+                )}
+                {social && (
+                  <SocialPublish key={postsVersion} endpoint="/api/newsletter-post" target={{ month: monthYm }} noun="digest"
+                    cardFooter="Read it at odipa.org/newsletter" unpublishedNote="Send the digest before posting, so readers can find it."
+                    title={`Privacy Monthly Digest, ${month}`} published={digestPost.published}
+                    linkedin={social.linkedin} short={social.short} record={digestPost.social}
+                    call={adminCall} setMsg={setComposerMsg} onPosted={loadDigestPost} />
                 )}
               </div>
             )}
