@@ -20,12 +20,16 @@ class PostError extends Error {
 
 const NEEDS = {
   bluesky: ['BLUESKY_HANDLE', 'BLUESKY_APP_PASSWORD'],
-  linkedin: ['LINKEDIN_ACCESS_TOKEN', 'LINKEDIN_ORG_ID'],
+  linkedin: ['LINKEDIN_ORG_ID'],
   x: ['X_CLIENT_ID', 'X_CLIENT_SECRET', 'X_REFRESH_TOKEN'],
   instagram: ['INSTAGRAM_USER_ID', 'INSTAGRAM_ACCESS_TOKEN'],
 }
 const NAMES = { bluesky: 'Bluesky', linkedin: 'LinkedIn', x: 'X', instagram: 'Instagram' }
-const configured = p => !!NEEDS[p] && NEEDS[p].every(k => !!process.env[k])
+const allSet = keys => keys.every(k => !!process.env[k])
+// LinkedIn also needs a way to sign in: settings that renew the token, or a token pasted in by hand.
+const LINKEDIN_RENEWAL = ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'LINKEDIN_REFRESH_TOKEN']
+const configured = p => !!NEEDS[p] && allSet(NEEDS[p]) &&
+  (p !== 'linkedin' || allSet(LINKEDIN_RENEWAL) || !!process.env.LINKEDIN_ACCESS_TOKEN)
 
 /** X counts every link as 23 characters, and most emoji and CJK characters as 2. */
 function xLength(text) {
@@ -67,9 +71,9 @@ async function request(platform, url, init, publishing) {
 const json = (body, headers) => ({ method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, headers), body: JSON.stringify(body) })
 const bearer = token => ({ Authorization: `Bearer ${token}` })
 
-/* Renewed tokens. X replaces its refresh token on every use, so the newest one
- * is kept in ODIPA's own table, encrypted. Changing the app setting starts again
- * from the new value. */
+/* Renewed tokens. X replaces its refresh token on every use, and LinkedIn may
+ * send a new one, so the newest is kept in ODIPA's own table, encrypted.
+ * Changing the app setting starts again from the new value. */
 function tokenTable() {
   return TableClient.fromConnectionString(process.env.SUBSCRIBERS_TABLE_CONNECTION || process.env.AzureWebJobsStorage, 'subscribers')
 }
@@ -124,6 +128,35 @@ function blueskyFacets(text) {
 /** LinkedIn treats these characters as markup. A # that starts a hashtag is left alone. */
 const linkedinEscape = text => String(text).replace(/[\\|{}@[\]()<>*_~]/g, '\\$&').replace(/#(?![\p{L}\p{N}])/gu, '\\#')
 
+/**
+ * A LinkedIn access token lasts 60 days, so a fresh one is made for each post
+ * when the renewal settings are there. The refresh token itself still ends a
+ * year after it was first made. A token pasted in by hand is the fallback.
+ */
+async function linkedinToken() {
+  const manual = process.env.LINKEDIN_ACCESS_TOKEN
+  if (!allSet(LINKEDIN_RENEWAL)) return manual
+  const { LINKEDIN_CLIENT_ID: id, LINKEDIN_CLIENT_SECRET: secret, LINKEDIN_REFRESH_TOKEN: seed } = process.env
+  const saved = await readToken('linkedin', seed, secret)
+  let auth
+  try {
+    ({ data: auth } = await request('linkedin', 'https://www.linkedin.com/oauth/v2/accessToken', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: saved, client_id: id, client_secret: secret }).toString(),
+    }))
+    if (!auth.access_token) throw new PostError('LinkedIn sent no access token.')
+  } catch (e) {
+    if (manual) return manual
+    throw new PostError('LinkedIn would not renew the sign-in. Nothing was posted. Make a new refresh token (see SOCIAL-POSTING.md).')
+  }
+  if (auth.refresh_token && auth.refresh_token !== saved) {
+    // The new access token still works if this save fails, so the post goes ahead.
+    try { await writeToken('linkedin', seed, secret, auth.refresh_token) } catch (e) { /* use the saved one next time */ }
+  }
+  return auth.access_token
+}
+
 const posters = {
   async bluesky({ text, article }) {
     const host = 'https://bsky.social/xrpc'
@@ -139,6 +172,7 @@ const posters = {
   },
 
   async linkedin({ text, article }) {
+    const token = await linkedinToken()
     const { headers } = await request('linkedin', 'https://api.linkedin.com/rest/posts', json({
       author: `urn:li:organization:${process.env.LINKEDIN_ORG_ID}`,
       commentary: linkedinEscape(text),
@@ -147,7 +181,7 @@ const posters = {
       content: { article: { source: article.url, title: article.title, description: article.summary } },
       lifecycleState: 'PUBLISHED',
       isReshareDisabledByAuthor: false,
-    }, Object.assign(bearer(process.env.LINKEDIN_ACCESS_TOKEN), {
+    }, Object.assign(bearer(token), {
       'X-Restli-Protocol-Version': '2.0.0',
       'Linkedin-Version': process.env.LINKEDIN_API_VERSION || '202611',
     })), true)
