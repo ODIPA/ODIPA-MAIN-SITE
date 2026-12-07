@@ -84,11 +84,11 @@ export default function SocialPublish({ slug, title, published, linkedin, short,
     const done = record[platform]
     return (
       <div key={platform} className="flex flex-col items-start gap-1">
-        <button type="button" onClick={() => post(platform)} disabled={!published || !!posting || !configured?.[platform]}
+        <button type="button" onClick={() => post(platform)} aria-describedby={`post-${platform}-state`} disabled={!published || !!posting || !configured?.[platform]}
           className="font-mono text-[12px] font-semibold px-4 py-2.5 rounded-lg bg-navy text-white disabled:opacity-40 hover:opacity-90 transition-opacity">
           {posting === platform ? 'Posting…' : `Post to ${NAMES[platform]}`}
         </button>
-        <span className="text-[11px] text-slate-500">
+        <span id={`post-${platform}-state`} className="text-[11px] text-slate-500">
           {configured && !configured[platform] ? 'Not set up yet'
             : done?.at ? (done.unsure ? 'Unconfirmed, check the account' : `Posted ${new Date(done.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`)
             : ''}
@@ -102,9 +102,9 @@ export default function SocialPublish({ slug, title, published, linkedin, short,
       <div className="grid md:grid-cols-2 gap-4">
         <div>
           <label htmlFor="p-ig" className="font-mono text-[10px] uppercase tracking-[2px] text-slate-500 block mb-1.5">Instagram caption</label>
-          <textarea id="p-ig" value={igText} onChange={e => setCaption(e.target.value)} rows={10}
+          <textarea id="p-ig" aria-describedby="p-ig-note" value={igText} onChange={e => setCaption(e.target.value)} rows={10}
             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-gold" />
-          <p className="text-[11px] text-slate-500 mt-1">Links in Instagram captions cannot be clicked.</p>
+          <p id="p-ig-note" className="text-[11px] text-slate-500 mt-1">Links in Instagram captions cannot be clicked.</p>
         </div>
         <div>
           <span className="font-mono text-[10px] uppercase tracking-[2px] text-slate-500 block mb-1.5">Instagram picture</span>
