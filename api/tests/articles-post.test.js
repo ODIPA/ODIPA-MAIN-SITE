@@ -32,7 +32,7 @@ global.fetch = async (url, init = {}) => {
   const answers = {
     createSession: { did: 'did:plc:odipa', accessJwt: 'jwt' }, createRecord: { uri: 'at://post/1' },
     'oauth2/token': { access_token: 'x-access', refresh_token: 'x-refresh-2' }, '2/tweets': { data: { id: '42' } },
-    refresh_access_token: { access_token: 'ig-new' }, media_publish: { id: 'ig-post' }, status_code: { status_code: 'FINISHED' }, '/media': { id: 'container-1' },
+    media_publish: { id: 'ig-post' }, status_code: { status_code: 'FINISHED' }, '/media': { id: 'container-1' },
   }
   const hit = Object.keys(answers).find(k => url.includes(k))
   return { ok: status < 300, status, json: async () => answers[hit] || {}, headers: { get: () => 'urn:li:share:1' } }
@@ -151,7 +151,7 @@ async function t(label, fn) { try { seed(); await fn(); console.log('  PASS', la
     assert.strictEqual((await go('instagram')).status, 400)
     assert.strictEqual((await go('instagram', { image: 'data:image/jpeg;base64,aGVsbG8=' })).status, 400)
     assert.strictEqual((await go('instagram', { image: JPEG })).status, 200)
-    assert.ok(calls.every(c => c.url.startsWith('https://graph.facebook.com/v27.0/') && c.init.headers.Authorization === 'Bearer ig-old'))
+    assert.ok(calls.length >= 3 && calls.every(c => c.url.startsWith('https://graph.facebook.com/v27.0/') && c.init.headers.Authorization === 'Bearer ig-old'))
     const container = JSON.parse(calls.find(c => /\/7\/media$/.test(c.url)).init.body)
     assert.ok(container.image_url.startsWith('https://www.odipa.org/api/articles-card?slug=test-article&v='))
     const ctx = { log }; await cardFn(ctx, { query: { slug: 'test-article' } })
