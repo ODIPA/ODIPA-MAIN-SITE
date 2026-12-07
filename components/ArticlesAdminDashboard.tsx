@@ -4,17 +4,20 @@
  * ODIPA Articles Admin Dashboard
  * Draft, preview, publish and email ad hoc articles. The admin key is held in
  * component memory only and sent solely to ODIPA's own API. Nothing is public
- * until Publish, and nothing is emailed until a send button is pressed.
+ * until Publish, nothing is emailed until a send button is pressed, and nothing
+ * is posted to social media until a post button is pressed.
  */
 
 import { useState } from 'react'
 import ArticleBody, { Block } from '@/components/ArticleBody'
+import SocialPublish, { SocialRecord } from '@/components/SocialPublish'
 import { STARTER_ARTICLE, ID_CHECK_ARTICLE, PHISHING_ARTICLE } from '@/data/articles-starter'
 
 type Row = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string
   status: 'draft' | 'published'; updatedAt: string; publishedAt: string; emailedAt: string; emailedCount: number; emailRemaining?: number
   postLinkedin?: string; postShort?: string; postsAt?: string
+  social?: SocialRecord
 }
 type Preview = { blocks: Block[]; sources: { label: string; href: string }[]; problems: string[] }
 
@@ -99,7 +102,7 @@ export default function ArticlesAdminDashboard() {
     setPosts({ linkedin: d.linkedin, short: d.short, published: d.published })
     const list = await call('/api/articles?all=1')
     setRows(list.articles)
-    setMsg(d.published ? 'Posts drafted. Read them, edit if needed, copy and post them yourself.' : 'Posts drafted, but the article is not published yet, so the link will not work until you publish it.')
+    setMsg(d.published ? 'Posts drafted. Read them, edit if needed, then post them.' : 'Posts drafted, but the article is not published yet, so the link will not work until you publish it.')
   })
 
   const copy = async (which: string, text: string) => {
@@ -233,7 +236,7 @@ export default function ArticlesAdminDashboard() {
             {form.slug && (
               <div className="border-t border-slate-200 pt-4 space-y-3">
                 <h3 className="font-semibold text-navy text-[15px]">Social media posts</h3>
-                <p className="text-[13px] text-slate-600">Drafts a LinkedIn post and a short post for X, Bluesky and Mastodon from the saved article. Nothing is posted for you. Save your edits first.</p>
+                <p className="text-[13px] text-slate-600">Drafts a LinkedIn post and a short post for X, Bluesky and Mastodon from the saved article. Nothing is posted until you press a post button. Save your edits first.</p>
                 <button onClick={genPosts} disabled={busy} className={`${btn} border border-navy text-navy`}>{posts ? 'Regenerate posts' : 'Generate social posts'}</button>
                 {posts && (
                   <div className="grid md:grid-cols-2 gap-4">
@@ -250,9 +253,14 @@ export default function ArticlesAdminDashboard() {
                         <button onClick={() => copy('sh', posts.short)} aria-label="Copy the short post" className="font-mono text-[11px] text-navy underline">{copied === 'sh' ? 'Copied' : 'Copy'}</button>
                       </div>
                       <textarea id="p-sh" aria-describedby="p-sh-count" value={posts.short} onChange={e => setPosts({ ...posts, short: e.target.value })} rows={10} className={field} />
-                      <p id="p-sh-count" className={`text-[11px] mt-1 ${posts.short.length > 280 ? 'text-red-600' : 'text-slate-500'}`}>{posts.short.length} characters{posts.short.length > 280 ? ', too long for X' : ''}</p>
+                      <p id="p-sh-count" className={`text-[11px] mt-1 ${posts.short.length > 280 ? 'text-red-600' : 'text-slate-500'}`}>{posts.short.length} characters{posts.short.length > 280 ? ', may be too long for X' : ''}</p>
                     </div>
                   </div>
+                )}
+                {posts && (
+                  <SocialPublish key={`${form.slug}|${current?.postsAt || ''}`} slug={form.slug} title={current?.title || form.title}
+                    published={current?.status === 'published'} linkedin={posts.linkedin} short={posts.short} record={current?.social || {}}
+                    call={call} setMsg={setMsg} onPosted={async () => { const list = await call('/api/articles?all=1'); setRows(list.articles) }} />
                 )}
               </div>
             )}

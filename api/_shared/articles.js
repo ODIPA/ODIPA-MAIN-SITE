@@ -147,7 +147,17 @@ const toAdmin = e => ({
   status: e.status, createdAt: e.createdAt, updatedAt: e.updatedAt, publishedAt: e.publishedAt || '',
   emailedAt: e.emailedAt || '', emailedCount: e.emailedCount || 0, emailRemaining: e.emailRemaining || 0,
   postLinkedin: e.postLinkedin || '', postShort: e.postShort || '', postsAt: e.postsAt || '',
+  social: Object.fromEntries(['bluesky', 'linkedin', 'x', 'instagram'].map(p => {
+    const k = socialKeys(p)
+    return [p, { at: e[k.at] || '', unsure: !!e[k.unsure] }]
+  })),
 })
+
+/** Field names for the record of a post to one platform. */
+function socialKeys(platform) {
+  const P = platform.charAt(0).toUpperCase() + platform.slice(1)
+  return { at: `social${P}At`, unsure: `social${P}Unsure`, id: `social${P}Id` }
+}
 
 async function getArticle(slug) {
   if (!validSlug(slug)) return null
@@ -196,6 +206,16 @@ async function claimEmailing(slug, etag) {
   await client.updateEntity({ partitionKey: PARTITION, rowKey: slug, emailedAt: new Date().toISOString(), emailedCount: 0 }, 'Merge', etag ? { etag } : undefined)
 }
 
+/**
+ * Mark a platform as being posted to, only if nobody changed the row since it
+ * was read. It stays "unsure" until the platform confirms the post.
+ */
+async function claimPosting(slug, platform, etag) {
+  const client = getTable()
+  const k = socialKeys(platform)
+  await client.updateEntity({ partitionKey: PARTITION, rowKey: slug, [k.at]: new Date().toISOString(), [k.unsure]: true }, 'Merge', etag ? { etag } : undefined)
+}
+
 async function deleteArticle(slug) {
   const client = getTable()
   await client.deleteEntity(PARTITION, slug)
@@ -203,5 +223,5 @@ async function deleteArticle(slug) {
 
 module.exports = {
   LIMITS, safeUrl, slugify, validSlug, parseBody, parseSources, blocksToHtml, validateFields, publishProblems,
-  toPublic, toFull, toAdmin, getArticle, listArticles, saveArticle, patchArticle, claimEmailing, deleteArticle, esc,
+  toPublic, toFull, toAdmin, getArticle, listArticles, saveArticle, patchArticle, claimEmailing, claimPosting, socialKeys, deleteArticle, esc,
 }
