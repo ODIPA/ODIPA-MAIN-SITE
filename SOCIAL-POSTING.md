@@ -9,13 +9,15 @@ Each platform stays switched off until its settings are added in the Azure Stati
 | Bluesky | `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` | An app password, made in Bluesky settings | None |
 | LinkedIn | `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_ORG_ID` | A LinkedIn developer app with permission to post as the page (`w_organization_social`), authorized by a page admin | The token expires, usually after 60 days. Replace it by hand. |
 | X | `X_CLIENT_ID`, `X_CLIENT_SECRET`, `X_REFRESH_TOKEN` | A developer app using OAuth 2.0 with the scopes `tweet.read`, `tweet.write`, `users.read` and `offline.access`. Posting is paid for per use. | Automatic. Sign in again if posting is refused. |
-| Instagram | `INSTAGRAM_USER_ID`, `INSTAGRAM_ACCESS_TOKEN` | A professional (Business or Creator) account and a Meta app with `instagram_business_basic` and `instagram_business_content_publish`, and a long-lived token | Renewed when you post. If nothing is posted for 60 days, make a new token. |
+| Instagram | `INSTAGRAM_USER_ID` (the Instagram account ID), `INSTAGRAM_ACCESS_TOKEN` | A professional (Business or Creator) account, and a Meta app owned by a business portfolio, set up with Unified login (`instagram_basic`, `instagram_content_publish`). No Facebook Page is needed. | None. The system user token does not expire. |
 
 To get `X_REFRESH_TOKEN`, add `http://127.0.0.1:8765/callback` as a callback URL in the X app, then run `node scripts/x-sign-in.js` on your own computer and follow the prompts.
 
 `LINKEDIN_API_VERSION` is optional (format `YYYYMM`). LinkedIn retires old versions after about a year, so update it if LinkedIn starts refusing posts.
 
-Renewed X and Instagram tokens are stored encrypted in ODIPA's own Azure table.
+To find the Instagram account ID, request `https://graph.facebook.com/v27.0/me/assigned_instagram_accounts?fields=id,username` with the token.
+
+Renewed X tokens are stored encrypted in ODIPA's own Azure table.
 
 X charges more for a post that contains a link. Check the current price in the X developer console and set a spending limit there.
 
