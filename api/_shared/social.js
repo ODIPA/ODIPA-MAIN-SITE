@@ -74,16 +74,21 @@ function tokenTable() {
   return TableClient.fromConnectionString(process.env.SUBSCRIBERS_TABLE_CONNECTION || process.env.AzureWebJobsStorage, 'subscribers')
 }
 const sha = s => crypto.createHash('sha256').update(String(s)).digest()
+// The key is hashed with a different label from seedHash. Instagram uses its
+// token as both seed and secret, so a plain sha(secret) key would equal the
+// seedHash stored next to the sealed token and anyone reading the table could
+// decrypt it.
+const sealKey = secret => sha(`odipa-social-token-key:${secret}`)
 
 function seal(value, secret) {
   const iv = crypto.randomBytes(12)
-  const c = crypto.createCipheriv('aes-256-gcm', sha(secret), iv)
+  const c = crypto.createCipheriv('aes-256-gcm', sealKey(secret), iv)
   const body = Buffer.concat([c.update(value, 'utf8'), c.final()])
   return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64')
 }
 function unseal(sealed, secret) {
   const b = Buffer.from(sealed, 'base64')
-  const d = crypto.createDecipheriv('aes-256-gcm', sha(secret), b.subarray(0, 12))
+  const d = crypto.createDecipheriv('aes-256-gcm', sealKey(secret), b.subarray(0, 12))
   d.setAuthTag(b.subarray(12, 28))
   return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8')
 }
