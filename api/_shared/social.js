@@ -148,7 +148,7 @@ async function linkedinToken() {
     if (!auth.access_token) throw new PostError('LinkedIn sent no access token.')
   } catch (e) {
     if (manual) return manual
-    throw new PostError('LinkedIn would not renew the sign-in. Nothing was posted. Make a new refresh token (see SOCIAL-POSTING.md).')
+    throw new PostError(`LinkedIn would not renew the sign-in (${e.message}) Nothing was posted. Try again, and if it keeps failing make a new refresh token (see SOCIAL-POSTING.md).`)
   }
   if (auth.refresh_token && auth.refresh_token !== saved) {
     // The new access token still works if this save fails, so the post goes ahead.
