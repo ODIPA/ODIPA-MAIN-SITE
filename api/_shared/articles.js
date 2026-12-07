@@ -216,6 +216,13 @@ async function claimPosting(slug, platform, etag) {
   await client.updateEntity({ partitionKey: PARTITION, rowKey: slug, [k.at]: new Date().toISOString(), [k.unsure]: true }, 'Merge', etag ? { etag } : undefined)
 }
 
+/** Write the result of a post. Unlike patchArticle it never recreates a deleted article. */
+async function recordPosting(slug, patch) {
+  try {
+    await getTable().updateEntity(Object.assign({ partitionKey: PARTITION, rowKey: slug }, patch), 'Merge')
+  } catch (e) { if (!e || e.statusCode !== 404) throw e }
+}
+
 async function deleteArticle(slug) {
   const client = getTable()
   await client.deleteEntity(PARTITION, slug)
@@ -223,5 +230,5 @@ async function deleteArticle(slug) {
 
 module.exports = {
   LIMITS, safeUrl, slugify, validSlug, parseBody, parseSources, blocksToHtml, validateFields, publishProblems,
-  toPublic, toFull, toAdmin, getArticle, listArticles, saveArticle, patchArticle, claimEmailing, claimPosting, socialKeys, deleteArticle, esc,
+  toPublic, toFull, toAdmin, getArticle, listArticles, saveArticle, patchArticle, claimEmailing, claimPosting, recordPosting, socialKeys, deleteArticle, esc,
 }

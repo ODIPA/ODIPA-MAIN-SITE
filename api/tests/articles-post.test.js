@@ -17,6 +17,7 @@ tables.TableClient.fromConnectionString = () => ({
   upsertEntity: async (e, mode) => { const k = `${e.partitionKey}|${e.rowKey}`; store.set(k, { ...(mode === 'Replace' ? {} : store.get(k)), ...e, etag: String(++version) }) },
   updateEntity: async (e, mode, opts) => {
     const k = `${e.partitionKey}|${e.rowKey}`, old = store.get(k)
+    if (!old) { const x = new Error('nf'); x.statusCode = 404; throw x }
     if (opts && opts.etag !== old.etag) { const x = new Error('conflict'); x.statusCode = 412; throw x }
     store.set(k, { ...old, ...e, etag: String(++version) })
   },
@@ -96,6 +97,25 @@ async function t(label, fn) { try { seed(); await fn(); console.log('  PASS', la
   })
   await t('LinkedIn markup characters are escaped and hashtags kept', async () => {
     assert.strictEqual(S.linkedinEscape('a (b) @c #Privacy # 1'), 'a \\(b\\) \\@c #Privacy \\# 1')
+  })
+  await t('LinkedIn length is checked after escaping', async () => {
+    assert.strictEqual((await go('linkedin', { text: '('.repeat(1600) })).status, 400); assert.strictEqual(calls.length, 0)
+  })
+  await t('deleting an article while posting does not leave an empty row', async () => {
+    const real = global.fetch
+    global.fetch = async (url, init) => { if (url.includes('createRecord')) store.delete('article|test-article'); return real(url, init) }
+    try { assert.strictEqual((await go('bluesky')).status, 200) } finally { global.fetch = real }
+    assert.strictEqual(row(), undefined)
+  })
+  await t('Instagram does not start publishing close to the request limit', async () => {
+    const real = Date.now; let skew = 0
+    Date.now = () => real() + skew
+    try {
+      const fetched = global.fetch
+      global.fetch = async (url, init) => { if (url.includes('status_code')) skew = 30000; return fetched(url, init) }
+      try { assert.strictEqual((await go('instagram', { image: JPEG })).status, 502) } finally { global.fetch = fetched }
+    } finally { Date.now = real }
+    assert.ok(!calls.some(c => c.url.includes('media_publish'))); assert.strictEqual(row().socialInstagramAt, '')
   })
   await t('posts to Bluesky once and refuses a second click', async () => {
     assert.strictEqual((await go('bluesky')).status, 200)

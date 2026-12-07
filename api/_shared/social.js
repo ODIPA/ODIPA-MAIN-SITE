@@ -11,6 +11,8 @@ const crypto = require('crypto')
 const { TableClient } = require('@azure/data-tables')
 
 const TIMEOUT_MS = 8000
+// API requests are cut off at 45 seconds, so Instagram does not start publishing after this long.
+const PUBLISH_BY_MS = 25000
 
 class PostError extends Error {
   constructor(message, unsure) { super(message); this.unsure = !!unsure }
@@ -43,7 +45,7 @@ function textProblem(platform, text) {
   if (/\u2014/.test(text)) return 'Replace the em dashes with commas or full stops.'
   if (platform === 'bluesky' && graphemes(text) > 300) return 'Too long for Bluesky (300 characters).'
   if (platform === 'x' && xLength(text) > 280) return 'Too long for X (280 characters).'
-  if (platform === 'linkedin' && text.length > 3000) return 'Too long for LinkedIn (3000 characters).'
+  if (platform === 'linkedin' && linkedinEscape(text).length > 3000) return 'Too long for LinkedIn (3000 characters).'
   if (platform === 'instagram' && text.length > 2200) return 'Too long for Instagram (2200 characters).'
   if (platform === 'instagram' && (text.match(/#[\p{L}\p{N}_]+/gu) || []).length > 30) return 'Instagram allows at most 30 hashtags.'
   return ''
@@ -164,6 +166,8 @@ const posters = {
   },
 
   async instagram({ text, imageUrl, wait = ms => new Promise(r => setTimeout(r, ms)) }) {
+    const started = Date.now()
+    const slow = 'Instagram took too long to prepare the picture. Nothing was posted. Try again.'
     const { INSTAGRAM_USER_ID: user, INSTAGRAM_ACCESS_TOKEN: seed } = process.env
     const saved = await readToken('instagram', seed, seed)
     let token = saved.token
@@ -177,11 +181,13 @@ const posters = {
     const base = 'https://graph.instagram.com/v27.0'
     const { data: container } = await request('instagram', `${base}/${user}/media`, json({ image_url: imageUrl, caption: text }, bearer(token)))
     for (let i = 0; i < 4; i++) {
+      if (Date.now() - started > PUBLISH_BY_MS) throw new PostError(slow)
       const { data } = await request('instagram', `${base}/${container.id}?fields=status_code`, { headers: bearer(token) })
       if (data.status_code === 'FINISHED') break
       if (data.status_code !== 'IN_PROGRESS' || i === 3) throw new PostError('Instagram could not prepare the picture. Nothing was posted. Try again.')
       await wait(2000)
     }
+    if (Date.now() - started > PUBLISH_BY_MS) throw new PostError(slow)
     const { data } = await request('instagram', `${base}/${user}/media_publish`, json({ creation_id: container.id }, bearer(token)), true)
     return data.id || ''
   },

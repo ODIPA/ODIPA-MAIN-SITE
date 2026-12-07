@@ -60,11 +60,11 @@ module.exports = async function handler(context, req) {
       const unsure = e instanceof S.PostError && e.unsure
       context.log.error('articles-post failed:', platform, e.message)
       // If it certainly did not go out, put the record back so a plain retry works.
-      if (!unsure) await A.patchArticle(ent.rowKey, { [key.at]: ent[key.at] || '', [key.unsure]: !!ent[key.unsure] }).catch(() => {})
+      if (!unsure) await A.recordPosting(ent.rowKey, { [key.at]: ent[key.at] || '', [key.unsure]: !!ent[key.unsure] }).catch(() => {})
       const reason = e instanceof S.PostError ? e.message : `Posting to ${name} failed.`
       return respond(context, 502, { error: unsure ? `${reason} It may still have posted. Check the account before trying again.` : reason })
     }
-    try { await A.patchArticle(ent.rowKey, { [key.at]: new Date().toISOString(), [key.unsure]: false, [key.id]: String(id).slice(0, 200) }) } catch (e) {
+    try { await A.recordPosting(ent.rowKey, { [key.at]: new Date().toISOString(), [key.unsure]: false, [key.id]: String(id).slice(0, 200) }) } catch (e) {
       context.log.error('articles-post record not saved:', platform, e.message)
     }
     return respond(context, 200, { posted: platform })
