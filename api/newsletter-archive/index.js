@@ -16,6 +16,9 @@ module.exports = async function handler(context, req) {
     try {
       const iter = client.listEntities({ queryOptions: { filter: "PartitionKey eq 'issue'" } })
       for await (const ent of iter) {
+        // Article announcements share this partition but are not digest issues.
+        // Older digests have no kind, so only skip the ones marked as articles.
+        if (ent.kind === 'article') continue
         issues.push({ subject: ent.subject, sentAt: ent.sentAt, html: ent.html })
       }
     } catch (e) { /* table may not exist yet */ }
