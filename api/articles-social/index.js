@@ -2,8 +2,9 @@
  * ODIPA Articles Social, POST /api/articles-social
  * Admin-only (x-admin-key). Body: { slug, save? }
  * Drafts a LinkedIn post and a short post (X, Bluesky, Mastodon) for one saved
- * article, using only the article's own text. Nothing is posted anywhere, an
- * editor copies the text and posts it by hand. One short model call with no web
+ * article, using only the article's own text. This endpoint posts nothing. An
+ * editor reads the text, then copies it or presses a post button
+ * (/api/articles-post). One short model call with no web
  * search, well inside the 45 second limit.
  * With save: true the two posts are also stored on the article, so a draft opens
  * in the admin with its posts ready. The daily draft run uses this.

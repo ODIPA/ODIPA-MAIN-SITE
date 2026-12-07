@@ -1,0 +1,20 @@
+# Posting articles to social media
+
+The Articles admin can post a published article to ODIPA's LinkedIn, X, Bluesky and Instagram accounts. Nothing posts by itself. An editor reads the text, presses a post button, and confirms.
+
+Each platform stays switched off until its settings are added in the Azure Static Web App settings. Never put these values in the repo.
+
+| Platform | Settings | What you need first | Renewal |
+|---|---|---|---|
+| Bluesky | `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` | An app password, made in Bluesky settings | None |
+| LinkedIn | `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_ORG_ID` | A LinkedIn developer app with permission to post as the page (`w_organization_social`), authorized by a page admin | The token expires, usually after 60 days. Replace it by hand. |
+| X | `X_CLIENT_ID`, `X_CLIENT_SECRET`, `X_REFRESH_TOKEN` | A developer app using OAuth 2.0 with the scopes `tweet.read`, `tweet.write`, `users.read` and `offline.access`. Posting is paid for per use. | Automatic. Sign in again if posting is refused. |
+| Instagram | `INSTAGRAM_USER_ID`, `INSTAGRAM_ACCESS_TOKEN` | A professional (Business or Creator) account and a Meta app with `instagram_business_basic` and `instagram_business_content_publish`, and a long-lived token | Renewed when you post. If nothing is posted for 60 days, make a new token. |
+
+`LINKEDIN_API_VERSION` is optional (format `YYYYMM`). LinkedIn retires old versions after about a year, so update it if LinkedIn starts refusing posts.
+
+Renewed X and Instagram tokens are stored encrypted in ODIPA's own Azure table.
+
+X charges more for a post that contains a link. Check the current price in the X developer console and set a spending limit there.
+
+If the admin says a post is unconfirmed, look at the account before trying again, so nothing is posted twice.
