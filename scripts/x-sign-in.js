@@ -11,7 +11,7 @@ const http = require('http')
 const crypto = require('crypto')
 const readline = require('readline')
 const { Writable } = require('stream')
-const { spawnSync } = require('child_process')
+const { spawn, spawnSync } = require('child_process')
 
 const PORT = 8765
 const REDIRECT = `http://127.0.0.1:${PORT}/callback`
@@ -19,6 +19,26 @@ const SCOPES = 'tweet.read tweet.write users.read offline.access'
 const WAIT_MS = 5 * 60 * 1000
 
 const random = () => crypto.randomBytes(32).toString('base64url')
+
+/** Opens the address in the default browser on macOS, Windows or Linux. */
+function openBrowser(url) {
+  const [cmd, args] =
+    process.platform === 'darwin' ? ['open', [url]]
+    : process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+    : ['xdg-open', [url]]
+  const child = spawn(cmd, args, { stdio: 'ignore', detached: true })
+  child.on('error', () => {})
+  child.unref()
+}
+
+/** Puts the text on the clipboard. Returns false if no clipboard tool worked. */
+function copyToClipboard(text) {
+  const tools =
+    process.platform === 'darwin' ? [['pbcopy', []]]
+    : process.platform === 'win32' ? [['clip', []]]
+    : [['wl-copy', []], ['xclip', ['-selection', 'clipboard']], ['xsel', ['--clipboard', '--input']]]
+  return tools.some(([cmd, args]) => spawnSync(cmd, args, { input: text, stdio: ['pipe', 'ignore', 'ignore'] }).status === 0)
+}
 
 /** Reads the answers without showing them on screen. */
 async function askHidden(questions) {
@@ -86,7 +106,7 @@ async function main() {
   const code = await waitForCode(state, () => {
     console.log('\nOpening X in your browser. Sign in as the ODIPA account, not a personal one.')
     console.log(`If nothing opens, visit this address:\n${authorize}\n`)
-    spawnSync('open', [authorize])
+    openBrowser(authorize)
   })
 
   const res = await fetch('https://api.x.com/2/oauth2/token', {
@@ -101,7 +121,7 @@ async function main() {
   if (!res.ok) throw new Error(`X refused the sign-in (${res.status}): ${data.error_description || data.error || 'no reason given'}`)
   if (!data.refresh_token) throw new Error('X sent no refresh token. Check that the app allows offline.access.')
 
-  if (spawnSync('pbcopy', { input: data.refresh_token }).status === 0) {
+  if (copyToClipboard(data.refresh_token)) {
     console.log('The refresh token is on your clipboard. Paste it into Azure as X_REFRESH_TOKEN, then copy something else.')
   } else {
     console.log(`Paste this into Azure as X_REFRESH_TOKEN, then clear the screen:\n${data.refresh_token}`)
