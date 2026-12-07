@@ -31,6 +31,7 @@ global.fetch = async (url, init = {}) => {
   const status = rule ? fail[rule] : 200
   const answers = {
     createSession: { did: 'did:plc:odipa', accessJwt: 'jwt' }, createRecord: { uri: 'at://post/1' },
+    'oauth/v2/accessToken': { access_token: 'li-renewed', refresh_token: 'li-refresh-2' },
     'oauth2/token': { access_token: 'x-access', refresh_token: 'x-refresh-2' }, '2/tweets': { data: { id: '42' } },
     media_publish: { id: 'ig-post' }, status_code: { status_code: 'FINISHED' }, '/media': { id: 'container-1' },
   }
@@ -56,6 +57,7 @@ const TEXT = `Read this. ${LINK} #Privacy`
 function seed(status = 'published') {
   store.clear(); calls = []; fail = {}
   store.set('article|test-article', { partitionKey: 'article', rowKey: 'test-article', title: 'Test', summary: 'Sum', status, etag: String(++version) })
+  for (const k of ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'LINKEDIN_REFRESH_TOKEN']) delete process.env[k]
   Object.assign(process.env, {
     BLUESKY_HANDLE: 'h', BLUESKY_APP_PASSWORD: 'p', LINKEDIN_ACCESS_TOKEN: 'li', LINKEDIN_ORG_ID: '99',
     X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'secret', X_REFRESH_TOKEN: 'x-refresh-1', INSTAGRAM_USER_ID: '7', INSTAGRAM_ACCESS_TOKEN: 'ig-old',
@@ -146,6 +148,29 @@ async function t(label, fn) { try { seed(); await fn(); console.log('  PASS', la
     assert.ok(saved.token && !saved.token.includes('x-refresh-2'))
     calls = []; await go('x', { again: true })
     assert.ok(calls[0].init.body.includes('refresh_token=x-refresh-2'))
+  })
+  await t('LinkedIn renews its token when the renewal settings are there', async () => {
+    delete process.env.LINKEDIN_ACCESS_TOKEN
+    assert.strictEqual((await call(null, { method: 'GET' })).body.configured.linkedin, false)
+    Object.assign(process.env, { LINKEDIN_CLIENT_ID: 'li-id', LINKEDIN_CLIENT_SECRET: 'li-secret', LINKEDIN_REFRESH_TOKEN: 'li-refresh-1' })
+    assert.strictEqual((await call(null, { method: 'GET' })).body.configured.linkedin, true)
+    assert.strictEqual((await go('linkedin')).status, 200)
+    assert.ok(calls[0].init.body.includes('refresh_token=li-refresh-1'))
+    assert.strictEqual(calls[1].init.headers.Authorization, 'Bearer li-renewed')
+    assert.ok(!JSON.stringify([...store.values()]).includes('li-refresh-2'))
+    calls = []; await go('linkedin', { again: true })
+    assert.ok(calls[0].init.body.includes('refresh_token=li-refresh-2'))
+  })
+  await t('a failed LinkedIn renewal falls back to the pasted token, or posts nothing', async () => {
+    Object.assign(process.env, { LINKEDIN_CLIENT_ID: 'li-id', LINKEDIN_CLIENT_SECRET: 'li-secret', LINKEDIN_REFRESH_TOKEN: 'li-refresh-9' })
+    fail = { 'oauth/v2/accessToken': 400 }
+    assert.strictEqual((await go('linkedin')).status, 200)
+    assert.strictEqual(calls[1].init.headers.Authorization, 'Bearer li')
+    delete process.env.LINKEDIN_ACCESS_TOKEN
+    calls = []; const r = await go('linkedin', { again: true })
+    assert.strictEqual(r.status, 502); assert.ok(/would not renew/.test(r.body.error))
+    assert.ok(!calls.some(c => c.url.includes('rest/posts')))
+    fail = {}
   })
   await t('Instagram needs a real JPEG, posts it, and serves it from odipa.org', async () => {
     assert.strictEqual((await go('instagram')).status, 400)
