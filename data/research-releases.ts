@@ -74,10 +74,12 @@ export const releases: ResearchRelease[] = [
           "The NDPC says its investigation began in the second quarter of 2024. It was triggered by a suspected breach of subscribers' privacy rights and suspected illegal cross-border transfer of personal data. The Commission found two core problems.",
           "First, MultiChoice did not only handle data about its paying subscribers. The NDPC found it also violated the privacy rights of people connected to subscribers, who were not necessarily subscribers themselves. Picture a relative who lists you as next of kin on an account you never opened. Or think of sharing a streaming password with a flatmate, and the service starts building a profile on them, even though they never agreed to its terms.",
           "Second, the NDPC found that MultiChoice carried out illegal cross-border transfers of personal data relating to people in Nigeria.",
+          "Section 25 of the Nigeria Data Protection Act 2023 says a company may only process personal data on a lawful basis, such as the person's consent, a contract with them, a legal duty, or the company's legitimate interests. Part VIII of the Act (Sections 41 to 43) sets the rules for sending personal data out of Nigeria. A company may do so when the receiving country or arrangement gives adequate protection. Without that, it needs one of the other grounds the Act lists, such as the person's informed consent to the transfer or a need to carry out a contract with that person. It must also keep a record of the basis it relied on.",
         ],
         links: [
           { label: 'The Nigeria Lawyer, NDPC says MultiChoice breached subscribers\' privacy', href: 'https://thenigerialawyer.com/unfair-and-disproportionate-ndpc-says-multichoice-breached-subscribers-privacy-imposes-₦766-2m-sanction/' },
           { label: 'Bizcommunity, Nigerian agency fines MultiChoice for data privacy breaches', href: 'https://www.bizcommunity.com/article/nigerian-agency-fines-multichoice-for-data-privacy-breaches-478429a' },
+          { label: 'Nigeria Data Protection Act 2023, official Gazette copy (Nigerian Communications Commission)', href: 'https://ncc.gov.ng/media/801/view' },
         ],
       },
       {
@@ -92,10 +94,13 @@ export const releases: ResearchRelease[] = [
         heading: 'Why This Case Matters Beyond Nigeria',
         paragraphs: [
           "Why should someone in Texas or London care about a TV company in Lagos? Because this case raises a question that applies everywhere. Most privacy cases involve a company that broke trust with its own customers. Here, the regulator said the company mishandled data about people who were not its customers. What happens when you are in someone else's database, and you never signed up?",
+          "MultiChoice is not the only company the NDPC has accused of this. In February 2025 the NDPC fined Meta $32.8 million. Premium Times reported that the Commission's allegations included processing data of people who were not Meta users, moving data out of Nigeria without authorisation, and failing to file a compliance audit report. Meta challenged the fine in court. In November 2025 the two sides settled out of court, and the Federal High Court in Abuja adopted the settlement as its judgment. In April 2026 Premium Times reported that under the deal the NDPC set aside its orders against Meta, and that Meta's only cost was covering Nigeria's legal fees.",
           "It also was not the NDPC's only fine. In August 2024 the NDPC fined Fidelity Bank ₦555.8 million for breaching customer data protection rules. Reports said that was about 0.1 per cent of the bank's 2023 earnings. The NDPC's head said at the time that its penalties range from ₦10 million up to two per cent of gross earnings for the previous year. Under the Nigeria Data Protection Act, the maximum penalty for the largest data controllers is the higher of ₦10 million or 2% of the previous year's annual gross revenue.",
           "Privacy is no longer only about what you share online. It is also about the digital trail other people leave for you: a friend, a family member, or a subscriber who put your number down as a next of kin.",
         ],
         links: [
+          { label: 'Premium Times, Meta settles $32.8 million fine dispute with Nigerian government out of court', href: 'https://www.premiumtimesng.com/news/headlines/832580-32-8-million-fine-dispute-meta-settles-with-nigerian-govt-out-of-court.html' },
+          { label: "Premium Times, Inside Nigeria's deal to write off $32.8 million fine against Meta", href: 'https://www.premiumtimesng.com/news/headlines/873350-exclusive-inside-nigerias-deal-to-write-off-32-8-million-fine-against-meta.html' },
           { label: 'The Nigeria Lawyer, NDPC fines Fidelity Bank ₦555.8m', href: 'https://thenigerialawyer.com/ndpc-fines-fidelity-bank-n555-8m-payable-within-14-days-for-breaching-customer-data-protection/' },
           { label: "Future of Privacy Forum, Nigeria's new Data Protection Act explained", href: 'https://fpf.org/blog/nigerias-new-data-protection-act-explained/' },
         ],
@@ -108,6 +113,9 @@ export const releases: ResearchRelease[] = [
       { label: 'Bizcommunity, Nigerian agency fines MultiChoice for data privacy breaches', href: 'https://www.bizcommunity.com/article/nigerian-agency-fines-multichoice-for-data-privacy-breaches-478429a' },
       { label: 'The Nigeria Lawyer, NDPC fines Fidelity Bank ₦555.8m', href: 'https://thenigerialawyer.com/ndpc-fines-fidelity-bank-n555-8m-payable-within-14-days-for-breaching-customer-data-protection/' },
       { label: "Future of Privacy Forum, Nigeria's new Data Protection Act explained", href: 'https://fpf.org/blog/nigerias-new-data-protection-act-explained/' },
+      { label: 'Nigeria Data Protection Act 2023, official Gazette copy (Nigerian Communications Commission)', href: 'https://ncc.gov.ng/media/801/view' },
+      { label: 'Premium Times, Meta settles $32.8 million fine dispute with Nigerian government out of court', href: 'https://www.premiumtimesng.com/news/headlines/832580-32-8-million-fine-dispute-meta-settles-with-nigerian-govt-out-of-court.html' },
+      { label: "Premium Times, Inside Nigeria's deal to write off $32.8 million fine against Meta", href: 'https://www.premiumtimesng.com/news/headlines/873350-exclusive-inside-nigerias-deal-to-write-off-32-8-million-fine-against-meta.html' },
     ],
   },
   {
