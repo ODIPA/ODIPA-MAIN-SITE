@@ -49,7 +49,7 @@ export const releases: ResearchRelease[] = [
   // Add new releases at the top.
   {
     slug: 'nigeria-multichoice-data-protection-fine',
-    title: "You Didn't Sign Up for DStv. DStv Still Had Your Data.",
+    title: 'The People Who Never Signed Up',
     type: 'Research Brief',
     date: '2026-12-03',
     author: 'Nadia Oka',
@@ -57,7 +57,7 @@ export const releases: ResearchRelease[] = [
       "In July 2025, Nigeria's data protection regulator fined MultiChoice Nigeria ₦766,242,500, about $500,000. It said the company mishandled data of people connected to subscribers who were not customers themselves, and moved personal data abroad illegally.",
     sections: [
       {
-        heading: 'The People Who Never Signed Up',
+        heading: 'You Never Signed Up, but They Had Your Data',
         paragraphs: [
           "Imagine you never bought cable or signed a contract with a cable company. Months later you discover the company has your information and has sent it out of the country. That is what Nigeria's privacy regulator says happened with MultiChoice Nigeria, the company behind the pay-TV services DStv and GOtv.",
           "If you are American, think of DStv as Nigeria's version of Comcast. If you are European, think of Sky in the UK or Canal+ in France.",
