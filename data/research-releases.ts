@@ -87,7 +87,6 @@ export const releases: ResearchRelease[] = [
         paragraphs: [
           "The NDPC directed MultiChoice to take remedial measures. The Commission found the company's efforts unsatisfactory.",
           "The NDPC's statement, signed by Babatunde Bamigboye, its Head of Legal, Enforcement and Regulations, put it this way: \"For want of cooperation, the Commission has directed Multichoice to pay N766,242,500 for violating the Nigeria Data Protection Act.\"",
-          "Reports at the time described this as the largest single fine the NDPC had issued since the Nigeria Data Protection Act came into force in 2023.",
         ],
         links: [
           { label: 'Nairametrics, NDPC fines MultiChoice Nigeria', href: 'https://nairametrics.com/2025/07/06/ndpc-fines-multichoice-nigeria-n766-2-million-for-violating-ndp-act/' },
