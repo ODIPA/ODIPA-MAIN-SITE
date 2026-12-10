@@ -89,13 +89,16 @@ export const releases: ResearchRelease[] = [
           "The NDPC's statement, signed by Babatunde Bamigboye, its Head of Legal, Enforcement and Regulations, put it this way: \"For want of cooperation, the Commission has directed Multichoice to pay N766,242,500 for violating the Nigeria Data Protection Act.\"",
           "Reports at the time described this as the largest single fine the NDPC had issued since the Nigeria Data Protection Act came into force in 2023.",
         ],
+        links: [
+          { label: 'Nairametrics, NDPC fines MultiChoice Nigeria', href: 'https://nairametrics.com/2025/07/06/ndpc-fines-multichoice-nigeria-n766-2-million-for-violating-ndp-act/' },
+        ],
       },
       {
         heading: 'Why This Case Matters Beyond Nigeria',
         paragraphs: [
           "Why should someone in Texas or London care about a TV company in Lagos? Because this case raises a question that applies everywhere. Most privacy cases involve a company that broke trust with its own customers. Here, the regulator said the company mishandled data about people who were not its customers. What happens when you are in someone else's database, and you never signed up?",
           "MultiChoice is not the only company the NDPC has accused of this. In February 2025 the NDPC fined Meta $32.8 million. Premium Times reported that the Commission's allegations included processing data of people who were not Meta users, moving data out of Nigeria without authorisation, and failing to file a compliance audit report. Meta challenged the fine in court. In November 2025 the two sides settled out of court, and the Federal High Court in Abuja adopted the settlement as its judgment. In April 2026 Premium Times reported that under the deal the NDPC set aside its orders against Meta, and that Meta's only cost was covering Nigeria's legal fees.",
-          "It also was not the NDPC's only fine. In August 2024 the NDPC fined Fidelity Bank ₦555.8 million for breaching customer data protection rules. Reports said that was about 0.1 per cent of the bank's 2023 earnings. The NDPC's head said at the time that its penalties range from ₦10 million up to two per cent of gross earnings for the previous year. Under the Nigeria Data Protection Act, the maximum penalty for the largest data controllers is the higher of ₦10 million or 2% of the previous year's annual gross revenue.",
+          "It also was not the NDPC's only fine. In August 2024 the NDPC fined Fidelity Bank ₦555.8 million for breaching customer data protection rules. Reports said that was about 0.1 per cent of the bank's annual gross revenue in 2023. The NDPC's head said at the time that its penalties range from ₦10 million up to two per cent of gross earnings for the previous year. Under the Nigeria Data Protection Act, the maximum penalty for data controllers and processors of major importance is the higher of ₦10 million or 2% of the previous year's annual gross revenue.",
           "Privacy is no longer only about what you share online. It is also about the digital trail other people leave for you: a friend, a family member, or a subscriber who put your number down as a next of kin.",
         ],
         links: [
