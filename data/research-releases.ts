@@ -122,8 +122,8 @@ export const releases: ResearchRelease[] = [
   },
   {
     slug: 'privacy-digest-2026-11',
-    title: 'Privacy Digest, November 2026 Edition',
-    type: 'Privacy Digest',
+    title: "Delaware's Privacy Overhaul: What HB 380 Means for Consumers and Businesses",
+    type: 'Research Brief',
     date: '2026-11-23',
     author: 'Nicholas Davis',
     summary:
@@ -179,7 +179,7 @@ export const releases: ResearchRelease[] = [
   },
   {
     slug: 'privacy-digest-2026-10',
-    title: 'Privacy Digest, October 2026 Edition',
+    title: 'Privacy Digest, October 2026: Connecticut Expansion, Massachusetts Bill, California AI Laws',
     type: 'Privacy Digest',
     date: '2026-10-19',
     author: 'Nicholas Davis',
