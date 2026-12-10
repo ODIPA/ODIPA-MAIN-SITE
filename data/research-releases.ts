@@ -49,7 +49,7 @@ export const releases: ResearchRelease[] = [
   // Add new releases at the top.
   {
     slug: 'minnesota-polaris-privacy-settlement',
-    title: "Minnesota's First Wave of Privacy Enforcement: A Compliance Wake-up Call",
+    title: "Minnesota's First Privacy Enforcement Settlement: Polaris Industries",
     type: 'Research Brief',
     date: '2026-12-06',
     author: 'Ijeoma Ezeagwu',
