@@ -48,6 +48,65 @@ export interface ResearchRelease {
 export const releases: ResearchRelease[] = [
   // Add new releases at the top.
   {
+    slug: 'minnesota-polaris-privacy-settlement',
+    title: "Minnesota's First Privacy Enforcement Settlement: Polaris Industries",
+    type: 'Research Brief',
+    date: '2026-12-06',
+    author: 'Ijeoma Ezeagwu',
+    summary:
+      "Minnesota announced its first public settlement under the Minnesota Consumer Data Privacy Act on November 19, 2026. Polaris Industries agreed to pay a total of $1,060,986 to Minnesota and California over alleged failures to honor consumers' opt-out rights.",
+    sections: [
+      {
+        heading: 'The Settlement',
+        paragraphs: [
+          "On November 19, 2026, the Office of the Minnesota Attorney General announced the state's first public settlement under the Minnesota Consumer Data Privacy Act, with Polaris Industries Inc., a powersports, snowmobile and vehicle manufacturer headquartered in Medina, Minnesota. The settlement followed a joint investigation by the Minnesota Attorney General's Office and the California Privacy Protection Agency into the company's alleged violations of consumers' right to opt out of sales and targeted advertising.",
+        ],
+        links: [
+          { label: 'Minnesota Attorney General, settlement with Polaris', href: 'https://www.ag.state.mn.us/Office/Communications/2026/11/19_Polaris.asp' },
+          { label: 'CalPrivacy, joint enforcement against Polaris', href: 'https://privacy.ca.gov/2026/11/calprivacy-and-minnesota-attorney-general-collaborate-on-privacy-enforcement-against-powersports-leader-polaris/' },
+        ],
+      },
+      {
+        heading: 'What the Regulators Alleged',
+        paragraphs: [
+          'The enforcement authorities faulted the company on the following grounds.',
+          "Improperly requiring customers to verify their identities before processing requests to opt out of sales, sharing or targeted advertising. Verification meant responding to the company's email to confirm their email address, and opt-out requests from customers who did not do so were not honored.",
+          'Failing to process opt-out preference signals on its website, including the Global Privacy Control signal.',
+          "Failing to explain in its privacy notice how it processes opt-out preference signals. Minnesota also found that the company's privacy notice did not adequately disclose the opt-out information the law requires.",
+          'Having a misconfigured consent management platform on its website.',
+          'Failing to provide a data privacy and protection assessment conducted before the investigation.',
+        ],
+        links: [
+          { label: 'Minnesota Assurance of Discontinuance (PDF)', href: 'https://www.ag.state.mn.us/Office/Communications/2026/docs/Polaris_AoD.pdf' },
+          { label: 'CalPrivacy decision and stipulated final order (PDF)', href: 'https://privacy.ca.gov/wp-content/uploads/sites/357/2026/11/Polaris_Decision-and-Stipulated-Final-Order.pdf' },
+        ],
+      },
+      {
+        heading: 'Payments and Required Changes',
+        paragraphs: [
+          'Polaris has agreed to take remedial actions, including adopting an internal review process, changing its business practices, conducting quarterly scans to ensure opt-out requests are honored, and training its employees.',
+          'In addition to these non-monetary terms, the company agreed to pay a total of $1,060,986, with $150,000 going to Minnesota and $910,986 to California.',
+        ],
+        links: [
+          { label: 'Holland & Knight, Polaris fined over opt-out failures', href: 'https://www.hklaw.com/en/insights/publications/2026/11/polaris-fined-over-opt-out-failures-in-first-minnesota' },
+        ],
+      },
+      {
+        heading: 'States Working Together',
+        paragraphs: [
+          'This joint enforcement action by the Minnesota Attorney General\'s Office and the California Privacy Protection Agency shows that states are collaborating to make sure data privacy laws are followed.',
+        ],
+      },
+    ],
+    sources: [
+      { label: 'Minnesota Attorney General, Attorney General Ellison reaches settlement with Polaris', href: 'https://www.ag.state.mn.us/Office/Communications/2026/11/19_Polaris.asp' },
+      { label: 'Minnesota Assurance of Discontinuance, Polaris Industries', href: 'https://www.ag.state.mn.us/Office/Communications/2026/docs/Polaris_AoD.pdf' },
+      { label: 'CalPrivacy, joint enforcement against Polaris', href: 'https://privacy.ca.gov/2026/11/calprivacy-and-minnesota-attorney-general-collaborate-on-privacy-enforcement-against-powersports-leader-polaris/' },
+      { label: 'CalPrivacy decision and stipulated final order, Polaris Industries', href: 'https://privacy.ca.gov/wp-content/uploads/sites/357/2026/11/Polaris_Decision-and-Stipulated-Final-Order.pdf' },
+      { label: 'Holland & Knight, Polaris fined over opt-out failures', href: 'https://www.hklaw.com/en/insights/publications/2026/11/polaris-fined-over-opt-out-failures-in-first-minnesota' },
+    ],
+  },
+  {
     slug: 'privacy-digest-2026-11',
     title: 'Privacy Digest, November 2026 Edition',
     type: 'Privacy Digest',
