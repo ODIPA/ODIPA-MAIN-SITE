@@ -294,6 +294,38 @@
         "Python"
       ],
       "reviewNotes": "Reviewed December 2026 at tag v0.8.2, commit 369f5bf, which the maker merged on December 2, 2026. Approval attaches to this tag. The code is under Apache 2.0, while the bundled model weights are under CC BY-SA 4.0, a share alike licence that differs from the code licence. One test file needs the Faker package, which the maker lists only for training, so install it before running the tests. The library can miss personal details, so it should not be the only step used to anonymise text. The repository has no security policy file. The maker confirmed this listing text by email on December 4, 2026, and was told that the hosted BetterPrivacy service is not covered by this listing."
+    },
+    {
+      "id": "subcreep-check",
+      "name": "SubCreep Check",
+      "tagline": "A browser tool that reads a bank statement file on your own device and shows which subscriptions renew, which prices went up and which charges look doubled.",
+      "desc": "A static web app written in JavaScript. You choose a statement CSV file saved on your device, confirm the columns, and the page lists recurring charges, price increases and possible duplicate charges, with the original rows beside each finding. It also offers a sample statement, a cancellation checklist export, an optional summary picture, and a year end expense organizer for freelancers. Our source review found no network code, no cookies, no browser storage and no analytics in the app code, and the page security rules block outside connections. In a test browser the pages made requests only to the site itself, and nothing was sent while the tool was used offline. The maker's own 40 tests pass. A regular payment may be rent or a transfer, and an apparent duplicate may be two real purchases, so check the original rows before disputing a charge. Exported checklists and summary pictures can contain private details, so read them before sharing. The tool has not had an independent security audit. This approval applies only to v1.0.3. The maker's hosted copy of the site and the paid statement cleanup and business audit services, where people send files to the maker, were not reviewed and are not part of this listing.",
+      "category": "Personal Finance Review",
+      "author": "Pulkit Magesh",
+      "authorHandle": "@Pulkittishim",
+      "lang": "JavaScript",
+      "platform": [
+        "Web App"
+      ],
+      "license": "MIT",
+      "github": "https://github.com/Pulkittishim/subcreep-check",
+      "docs": "https://github.com/Pulkittishim/subcreep-check/tree/v1.0.3",
+      "stars": 0,
+      "featured": false,
+      "status": "approved",
+      "maintainer": "community",
+      "approvedDate": "2026-12",
+      "reviewedCommit": "b7921b3",
+      "reviewScope": "Review covered the source files at tag v1.0.3, which is a static site built with Python and run in the browser. A search of the app code found no network calls, no cookies, no browser storage and no analytics or tracking code, and the page security rules set connect-src to none. The maker's source release was unpacked, built to 35 pages with the standard library only, and the maker's 40 tests passed in an isolated session with no credentials. Pages were loaded in a headless browser, which showed requests only to the local server, no cookies and no storage, and no requests while the sample and a test file were used offline. The review was not a line by line read of every file, and the parsing code was not checked for every bank format. The packaged release differs from the repository files only in line endings and image links. The project has no dependencies and no lockfile, so no dependency audit applied. The hosted site, the maker's identity beyond the matching email and name, the paid services and the guide pages were not reviewed. No independent security audit exists.",
+      "tags": [
+        "subscriptions",
+        "bank statements",
+        "local processing",
+        "CSV",
+        "budgeting",
+        "JavaScript"
+      ],
+      "reviewNotes": "Reviewed December 2026 at tag v1.0.3, commit b7921b3, committed by the maker on December 10, 2026. Approval attaches to this tag. The project is run by one independent maintainer and has no stars, forks or outside contributors yet. The README links to a hosted copy of the site and the site offers paid services, and neither is covered by this listing. The security policy file asks for private reports by email and the project includes a self checking source package. Exported files and summary pictures are made on the device but can hold private details once the user saves them."
     }
   ],
   "communityProjects": [
