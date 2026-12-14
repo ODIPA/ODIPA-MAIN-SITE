@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react'
 import NewsletterSignup from '@/components/NewsletterSignup'
 import ArticleBody, { Block } from '@/components/ArticleBody'
+import ArticleLikeShare from '@/components/ArticleLikeShare'
 
 type Summary = { slug: string; title: string; summary: string; author: string; publishedAt: string }
 type Full = Summary & { blocks: Block[]; sources: { label: string; href: string }[] }
@@ -79,6 +80,7 @@ export default function ArticlesPublic() {
               </div>
             )}
           </article>
+          <ArticleLikeShare key={article.slug} slug={article.slug} title={article.title} />
           <div className="bg-white rounded-xl border border-slate-200 p-6">
             <NewsletterSignup variant="inline" source="Article" label="Get new articles" blurb="New ODIPA articles and the Privacy Monthly Digest, by email. Free, no spam." />
           </div>

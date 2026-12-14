@@ -15,6 +15,7 @@
 const { isAdminRequest } = require('../_shared/adminAuth')
 const { respond } = require('../_shared/mailer')
 const A = require('../_shared/articles')
+const { deleteLikes } = require('../_shared/likes')
 
 function reply(context, status, body, cache) {
   context.res = {
@@ -96,6 +97,7 @@ module.exports = async function handler(context, req) {
     }
     if (action === 'delete') {
       await A.deleteArticle(slug)
+      await deleteLikes(slug)
       return reply(context, 200, { ok: true })
     }
     return reply(context, 400, { error: 'Unknown action' })
