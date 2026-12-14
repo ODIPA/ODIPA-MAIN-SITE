@@ -34,13 +34,13 @@ export default function CommentModerationPanel({ call, setMsg }: { call: Call; s
   const row = (c: Item) => (
     <li key={c.id} className="py-3 space-y-1.5">
       <p className="font-mono text-[11px] text-slate-500">
-        {c.name || 'No name'} · {fmt(c.createdAt)} · <a href={`/articles?a=${encodeURIComponent(c.slug)}`} target="_blank" rel="noopener noreferrer" className="underline">{c.slug}</a>
+        {c.name || 'No name'} · {fmt(c.createdAt)} · <a href={`/articles?a=${encodeURIComponent(c.slug)}`} target="_blank" rel="noopener noreferrer" className="underline">{c.slug}<span className="sr-only"> (opens in a new tab)</span></a>
         {c.status === 'pending' && !c.screened && <span className="ml-2 px-2 py-0.5 rounded bg-amber-100 text-amber-800">Not screened, read carefully</span>}
       </p>
       <p className="text-[14px] text-slate-700 whitespace-pre-wrap break-words">{c.text}</p>
       <div className="flex gap-2">
-        {c.status === 'pending' && <button type="button" onClick={() => act('approve', c)} disabled={busy} className={`${btn} bg-navy text-white`}>Approve</button>}
-        <button type="button" onClick={() => act('delete', c)} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>{c.status === 'pending' ? 'Reject' : 'Delete'}</button>
+        {c.status === 'pending' && <button type="button" onClick={() => act('approve', c)} disabled={busy} aria-label={`Approve comment from ${c.name || 'no name'} on ${c.slug}`} className={`${btn} bg-navy text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold`}>Approve</button>}
+        <button type="button" onClick={() => act('delete', c)} disabled={busy} aria-label={`${c.status === 'pending' ? 'Reject' : 'Delete'} comment from ${c.name || 'no name'} on ${c.slug}`} className={`${btn} border border-red-300 text-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold`}>{c.status === 'pending' ? 'Reject' : 'Delete'}</button>
       </div>
     </li>
   )
@@ -49,7 +49,7 @@ export default function CommentModerationPanel({ call, setMsg }: { call: Call; s
     <div className="bg-white rounded-xl border border-slate-200 p-5">
       <div className="flex items-center gap-3 mb-2">
         <h2 className="font-display text-xl font-bold text-navy mr-auto">Comments{items ? `, ${waiting.length} waiting` : ''}</h2>
-        <button type="button" onClick={load} disabled={busy} className={`${btn} border border-navy text-navy`}>Refresh comments</button>
+        <button type="button" onClick={load} disabled={busy} className={`${btn} border border-navy text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-gold`}>Refresh comments</button>
       </div>
       <p className="text-[12px] text-slate-500 mb-2">Reject anything derogatory or politically attacking, even if the automatic screen let it through. Rejected comments are deleted.</p>
       {items && waiting.length === 0 && <p className="text-[14px] text-slate-500">Nothing is waiting.</p>}

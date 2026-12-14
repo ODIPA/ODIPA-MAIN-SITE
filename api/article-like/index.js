@@ -28,7 +28,7 @@ module.exports = async function handler(context, req) {
     const count = req.method === 'GET' ? await L.getLikes(slug) : await L.changeLikes(slug, input.unlike === true ? -1 : 1)
     return respond(context, 200, { count })
   } catch (err) {
-    context.log.error('article-like error:', err.message)
+    context.log.error('article-like error:', err.statusCode || err.name)
     return respond(context, 500, { error: 'Likes are not available right now.' })
   }
 }
