@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   },
 }
 
-const EFFECTIVE_DATE = 'January 1, 2026'
+const EFFECTIVE_DATE = 'December 14, 2026'
 const CONTACT_EMAIL = 'privacy@odipa.org'
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -179,10 +179,6 @@ export default function PrivacyPolicy() {
                 label="Volunteer applications"
                 value="The answers you give on the volunteer form, and a resume file if you choose to attach one. Resume files are stored privately in ODIPA's own Microsoft Azure storage, read only by ODIPA's team to review your application, deleted automatically 90 days after you submit your application, and never sold. You can ask us to delete your file sooner at any time."
               />
-              <InfoBox
-                label="Cookie consent preference"
-                value="Stored locally in your browser's localStorage, never transmitted to our servers"
-              />
             </div>
             <p>
               Apart from the newsletter and community sign ups above, which only collect what you
@@ -233,23 +229,21 @@ export default function PrivacyPolicy() {
 
           <Section id="cookies" title="Cookies & Local Storage">
             <p>
-              This Site does <strong className="text-navy">not</strong> use tracking cookies,
-              advertising cookies, or any third-party cookies.
+              ODIPA does <strong className="text-navy">not</strong> set any cookies, and we do not use
+              tracking or advertising cookies. Our analytics tool, Plausible, is cookieless.
             </p>
             <p>
-              The only browser storage we use is <span className="font-mono text-[14px] bg-slate-100 px-1.5 py-0.5 rounded text-navy">localStorage</span>,
-              and only for one purpose:
+              We do not need to store anything in your browser for you to read this Site. If you
+              visited before December 2026, your browser may still hold an item called{' '}
+              <span className="font-mono text-[14px] bg-slate-100 px-1.5 py-0.5 rounded text-navy">odipa-cookie-consent</span>.
+              We no longer use it, and you can delete it by clearing your site data.
             </p>
-            <div className="my-4">
-              <InfoBox
-                label="odipa-cookie-consent"
-                value="Stores 'accepted' or 'declined' so we don't show the consent banner on every visit. Never transmitted anywhere."
-                green
-              />
-            </div>
             <p>
-              You can clear this at any time by opening your browser&apos;s developer tools and
-              clearing localStorage for odipa.org, or by clearing your browser&apos;s site data.
+              <strong className="text-navy">Donation page:</strong> PayPal&apos;s donate button loads from
+              PayPal when you open the page, so PayPal receives your IP address. Give Lively loads only
+              if you choose its tab. Its form sets a security cookie called datadome, used to block
+              bots, which lasts up to one year. Both services may set other cookies when you donate,
+              under their own privacy policies.
             </p>
           </Section>
 
@@ -273,8 +267,9 @@ export default function PrivacyPolicy() {
                     ['Plausible Analytics', 'Website analytics', 'Aggregate only, no personal data', '✓ Excellent'],
                     ['Azure Static Web Apps', 'Website hosting', 'Standard HTTP request logs (IP, timestamp), retained briefly per Microsoft policy', '~ Standard'],
                     ['Microsoft Azure (Table Storage, Blob Storage and Communication Services)', 'Storing newsletter and community sign ups and volunteer resume files, and sending our email', 'Email address, and for community members their name. Resume files only when a volunteer chooses to attach one. Handled on ODIPA\'s behalf only', '✓ Service provider'],
-                    ['Google Fonts', 'Typography', 'Font file requests only', '~ Standard'],
-                    ['Unsplash', 'Stock photography', 'Image requests only', '~ Standard'],
+                    ['Google Fonts', 'Typography', 'Your IP address and browser details with each font request', '~ Standard'],
+                    ['PayPal', 'Donations', 'Your IP address when the donate page loads, and payment details if you donate', '~ Standard'],
+                    ['Give Lively', 'Donations', 'Your IP address and a security cookie if you choose its tab, and payment details if you donate', '~ Standard'],
                   ].map(([service, purpose, data, privacy], i) => (
                     <tr key={service} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
                       <td className="px-4 py-3 font-semibold text-navy border-b border-slate-100">{service}</td>
@@ -301,8 +296,7 @@ export default function PrivacyPolicy() {
               {[
                 ['Right to access', 'You can request a copy of any personal information we hold about you. Since we collect almost none through the Site, this will typically apply only to email correspondence.'],
                 ['Right to deletion', 'You can request that we delete any personal information we hold, including a newsletter or community sign up. We will act on it within 30 days. Email us at ' + CONTACT_EMAIL + '.'],
-                ['Right to opt out of analytics', 'Plausible respects the "Do Not Track" browser setting. You can also install a browser ad-blocker, which will prevent Plausible from counting your visit.'],
-                ['Right to withdraw consent', 'Clear "odipa-cookie-consent" from your browser\'s localStorage at any time to reset your consent preference.'],
+                ['Right to opt out of analytics', 'You can use a browser ad blocker, which will stop Plausible from counting your visit.'],
                 ['California residents (CCPA)', 'We do not sell personal information. You have the right to know, delete, and opt out of sale, though we have nothing to opt out of.'],
                 ['EU/UK residents (GDPR)', 'Our legal basis for Plausible analytics is Legitimate Interest, given its cookieless and non-personal nature. You may lodge a complaint with your supervisory authority.'],
               ].map(([right, detail]) => (
