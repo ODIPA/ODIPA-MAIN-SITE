@@ -184,12 +184,16 @@ export default function PrivacyPolicy() {
                 value="We store only a like count for each article, with no record of who liked it. Your browser remembers which articles you liked."
               />
               <InfoBox
+                label="Article comments"
+                value="Your comment, the name you choose to show with it (optional), and the date. No email address and no account. An outside AI service, Anthropic, screens each new comment for derogatory language and political attacks, and our team reviews it before it appears. Comments that are rejected are not kept. Ask us to delete yours at any time."
+              />
+              <InfoBox
                 label="Cookie consent preference"
                 value="Stored locally in your browser's localStorage, never transmitted to our servers"
               />
             </div>
             <p>
-              Apart from the newsletter and community sign ups above, which only collect what you
+              Apart from the newsletter and community sign ups and article comments above, which only collect what you
               choose to give us, we do <strong className="text-navy">not</strong> collect names,
               email addresses, IP addresses, location data, device identifiers, behavioral
               profiles, or any other personally identifiable information through the Site itself.
@@ -282,6 +286,7 @@ export default function PrivacyPolicy() {
                     ['Plausible Analytics', 'Website analytics', 'Aggregate only, no personal data', '✓ Excellent'],
                     ['Azure Static Web Apps', 'Website hosting', 'Standard HTTP request logs (IP, timestamp), retained briefly per Microsoft policy', '~ Standard'],
                     ['Microsoft Azure (Table Storage, Blob Storage and Communication Services)', 'Storing newsletter and community sign ups and volunteer resume files, and sending our email', 'Email address, and for community members their name. Resume files only when a volunteer chooses to attach one. Handled on ODIPA\'s behalf only', '✓ Service provider'],
+                    ['Anthropic', 'Screening new article comments before our team reviews them', 'The comment, the name typed with it, and the article title', '~ Standard'],
                     ['Google Fonts', 'Typography', 'Font file requests only', '~ Standard'],
                     ['Unsplash', 'Stock photography', 'Image requests only', '~ Standard'],
                   ].map(([service, purpose, data, privacy], i) => (
@@ -309,7 +314,7 @@ export default function PrivacyPolicy() {
             <div className="space-y-3 my-5">
               {[
                 ['Right to access', 'You can request a copy of any personal information we hold about you. Since we collect almost none through the Site, this will typically apply only to email correspondence.'],
-                ['Right to deletion', 'You can request that we delete any personal information we hold, including a newsletter or community sign up. We will act on it within 30 days. Email us at ' + CONTACT_EMAIL + '.'],
+                ['Right to deletion', 'You can request that we delete any personal information we hold, including a newsletter or community sign up or an article comment. We will act on it within 30 days. Email us at ' + CONTACT_EMAIL + '.'],
                 ['Right to opt out of analytics', 'Plausible respects the "Do Not Track" browser setting. You can also install a browser ad-blocker, which will prevent Plausible from counting your visit.'],
                 ['Right to withdraw consent', 'Clear "odipa-cookie-consent" from your browser\'s localStorage at any time to reset your consent preference.'],
                 ['California residents (CCPA)', 'We do not sell personal information. You have the right to know, delete, and opt out of sale, though we have nothing to opt out of.'],

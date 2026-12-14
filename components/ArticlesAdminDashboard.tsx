@@ -10,6 +10,7 @@
 
 import { useState } from 'react'
 import ArticleBody, { Block } from '@/components/ArticleBody'
+import CommentModerationPanel from '@/components/CommentModerationPanel'
 import SocialPublish, { SocialRecord } from '@/components/SocialPublish'
 import { STARTER_ARTICLE, ID_CHECK_ARTICLE, PHISHING_ARTICLE } from '@/data/articles-starter'
 
@@ -178,6 +179,8 @@ export default function ArticlesAdminDashboard() {
           <p role="status" aria-live="polite" className="flex-1">{msg}</p>
           {msg && <button type="button" onClick={() => setMsg('')} aria-label="Dismiss message" className="font-mono text-[11px] underline flex-shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">Dismiss</button>}
         </div>
+
+        {rows && <CommentModerationPanel call={call} setMsg={setMsg} />}
 
         {rows && (
           <div className="bg-white rounded-xl border border-slate-200 p-5">
