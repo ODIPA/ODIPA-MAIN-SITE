@@ -34,7 +34,8 @@ async function runRound({ issueId, confirmed, subject, html, label, started }) {
         if (e && e.statusCode === 429) { limited = true; stop = true }
         // Unsure whether it went out: keep the reservation and stop, so a fault cannot run through the whole list.
         if (e && e.maybeSent) stop = true
-        else await subs.releaseSend(issueId, s.email)
+        // If the release fails the person is held back as unconfirmed; report the send error, not the release error.
+        else { try { await subs.releaseSend(issueId, s.email) } catch (re) { /* reservation stays */ } }
         throw e
       }
       // The email has gone out. If this write fails twice the reservation still blocks a second copy.

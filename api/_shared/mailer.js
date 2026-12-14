@@ -6,14 +6,14 @@
 
 const { EmailClient } = require('@azure/communication-email')
 
-function getClient() {
+function getClient(options) {
   const connectionString = process.env.COMMUNICATION_SERVICES_CONNECTION_STRING
   if (!connectionString) {
     throw new Error(
       'COMMUNICATION_SERVICES_CONNECTION_STRING is not set. '
     )
   }
-  return new EmailClient(connectionString)
+  return new EmailClient(connectionString, options)
 }
 
 // For list sends. The SDK must not wait and retry by itself: a long wait is cut off by
@@ -170,7 +170,7 @@ function respond(context, status, body) {
 }
 
 async function sendHtmlEmail({ to, subject, html, plainText, replyTo, bcc, bulk }) {
-  const client = bulk ? new EmailClient(process.env.COMMUNICATION_SERVICES_CONNECTION_STRING, BULK_OPTIONS) : getClient()
+  const client = bulk ? getClient(BULK_OPTIONS) : getClient()
   const sender = getSender()
   const content = { subject, html }
   if (plainText) content.plainText = plainText
