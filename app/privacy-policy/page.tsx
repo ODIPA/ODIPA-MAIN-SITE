@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   },
 }
 
-const EFFECTIVE_DATE = 'January 1, 2026'
+const EFFECTIVE_DATE = 'December 14, 2026'
 const CONTACT_EMAIL = 'privacy@odipa.org'
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -180,6 +180,10 @@ export default function PrivacyPolicy() {
                 value="The answers you give on the volunteer form, and a resume file if you choose to attach one. Resume files are stored privately in ODIPA's own Microsoft Azure storage, read only by ODIPA's team to review your application, deleted automatically 90 days after you submit your application, and never sold. You can ask us to delete your file sooner at any time."
               />
               <InfoBox
+                label="Article likes"
+                value="We store only a like count for each article, with no record of who liked it. Your browser remembers which articles you liked."
+              />
+              <InfoBox
                 label="Cookie consent preference"
                 value="Stored locally in your browser's localStorage, never transmitted to our servers"
               />
@@ -238,12 +242,17 @@ export default function PrivacyPolicy() {
             </p>
             <p>
               The only browser storage we use is <span className="font-mono text-[14px] bg-slate-100 px-1.5 py-0.5 rounded text-navy">localStorage</span>,
-              and only for one purpose:
+              for two purposes:
             </p>
             <div className="my-4">
               <InfoBox
                 label="odipa-cookie-consent"
                 value="Stores 'accepted' or 'declined' so we don't show the consent banner on every visit. Never transmitted anywhere."
+                green
+              />
+              <InfoBox
+                label="odipa-liked-articles"
+                value="Stores which articles you liked, only after you press Like, so the button shows your choice. The list stays in your browser."
                 green
               />
             </div>
