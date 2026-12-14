@@ -134,9 +134,11 @@ export default function ArticlesAdminDashboard() {
     }
     const list = await call('/api/articles?all=1')
     setRows(list.articles)
+    const unsure = d.unconfirmed ? ` ${d.unconfirmed} could not be confirmed and will not be sent again.` : ''
+    const limit = d.limited ? " Azure's sending limit was reached. Wait before you resume." : ''
     setMsg(d.done
-      ? `Sent to all ${d.total} confirmed subscribers.`
-      : `Stopped with ${d.remaining} of ${d.total} not yet sent${d.failed ? ` (${d.failed} failed on the last try)` : ''}. Anyone already sent is not sent again. Use Resume on the article to send to the rest.`)
+      ? (unsure ? `Finished. ${d.sent} of ${d.total} sent.${unsure}` : `Sent to all ${d.total} confirmed subscribers.`)
+      : `Stopped with ${d.remaining} of ${d.total} not yet sent${d.failed ? ` (${d.failed} failed on the last try)` : ''}. Anyone already sent is not sent again. Use Resume on the article to send to the rest.${limit}${unsure}`)
   }
 
   const resumeSend = (slug: string) => run(async () => {

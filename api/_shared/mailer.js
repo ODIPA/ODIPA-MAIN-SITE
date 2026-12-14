@@ -16,6 +16,46 @@ function getClient() {
   return new EmailClient(connectionString)
 }
 
+// For list sends. The SDK must not wait and retry by itself: a long wait is cut off by
+// the 45 second API limit, and a retried request can deliver the same email twice.
+const BULK_OPTIONS = { retryOptions: { maxRetries: 0 } }
+const ACCEPT_WAIT_MS = 10000
+const CONFIRM_WAIT_MS = 5000
+
+/**
+ * Send one message of a list send. Returns once Azure has accepted it. A thrown error
+ * has maybeSent set when the message may have gone out anyway, and the caller must
+ * then not send it again on its own.
+ *
+ * The SDK's beginSend also asks for the send status, so an error from it does not mean
+ * the email was refused. The responses themselves are watched instead: once the send
+ * request is accepted, only an explicit Failed or Canceled status counts as not sent.
+ */
+async function sendOnce(client, message) {
+  let accepted = false, failed = ''
+  const onResponse = response => {
+    if (response.request.method === 'POST') { if (response.status === 202) accepted = true; return }
+    try {
+      const status = JSON.parse(response.bodyAsText).status
+      if (/^(failed|canceled)$/i.test(status)) failed = status
+    } catch (e) { /* no readable status */ }
+  }
+  const notSent = () => Object.assign(new Error(`Email was not sent. status ${failed}`), { code: 'EMAIL_NOT_SENT' })
+  try {
+    const poller = await client.beginSend(message, { onResponse, abortSignal: AbortSignal.timeout(ACCEPT_WAIT_MS) })
+    const result = await poller.pollUntilDone({ abortSignal: AbortSignal.timeout(CONFIRM_WAIT_MS) })
+    if (failed) throw notSent()
+    return result && result.id
+  } catch (e) {
+    if (failed) throw notSent()
+    // Accepted, so it is on its way even though the status could not be read.
+    if (accepted) return null
+    // A 4xx answer is a clear refusal. A time out, dropped connection or server error is not.
+    if (!(e && e.statusCode >= 400 && e.statusCode < 500)) e.maybeSent = true
+    throw e
+  }
+}
+
 function getSender() {
   const sender = process.env.ACS_SENDER_EMAIL
   if (!sender) {
@@ -129,8 +169,8 @@ function respond(context, status, body) {
   }
 }
 
-async function sendHtmlEmail({ to, subject, html, plainText, replyTo, bcc }) {
-  const client = getClient()
+async function sendHtmlEmail({ to, subject, html, plainText, replyTo, bcc, bulk }) {
+  const client = bulk ? new EmailClient(process.env.COMMUNICATION_SERVICES_CONNECTION_STRING, BULK_OPTIONS) : getClient()
   const sender = getSender()
   const content = { subject, html }
   if (plainText) content.plainText = plainText
@@ -144,7 +184,7 @@ async function sendHtmlEmail({ to, subject, html, plainText, replyTo, bcc }) {
   if (bcc && String(bcc).toLowerCase() !== String(to).toLowerCase())
     message.recipients.bcc = [{ address: bcc }]
   if (replyTo) message.replyTo = [{ address: replyTo }]
-  return sendAndVerify(client, message)
+  return bulk ? sendOnce(client, message) : sendAndVerify(client, message)
 }
 
-module.exports = { sendFormEmail, sendHtmlEmail, respond, clean }
+module.exports = { sendFormEmail, sendHtmlEmail, respond, clean, sendOnce, BULK_OPTIONS }

@@ -272,8 +272,10 @@ export default function NewsletterAdminDashboard() {
 
   function reportSend(d: any) {
     if (!d) return
-    if (d.done) setComposerMsg(`Done. Every one of the ${d.total} confirmed subscribers was sent this issue.`)
-    else setComposerMsg(`Stopped with ${d.remaining} of ${d.total} not yet sent${d.failed ? ` (${d.failed} failed on the last try)` : ''}. Anyone already sent is not sent again. Use Resume in Past issues to send to the rest.`)
+    const unsure = d.unconfirmed ? ` ${d.unconfirmed} could not be confirmed and will not be sent again.` : ''
+    const limit = d.limited ? " Azure's sending limit was reached. Wait before you resume." : ''
+    if (d.done) setComposerMsg(unsure ? `Finished. ${d.sent} of ${d.total} sent.${unsure}` : `Done. Every one of the ${d.total} confirmed subscribers was sent this issue.`)
+    else setComposerMsg(`Stopped with ${d.remaining} of ${d.total} not yet sent${d.failed ? ` (${d.failed} failed on the last try)` : ''}. Anyone already sent is not sent again. Use Resume in Past issues to send to the rest.${limit}${unsure}`)
   }
 
   async function sendAll() {

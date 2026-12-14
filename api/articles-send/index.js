@@ -103,9 +103,9 @@ async function finish(context, ent, issueId, confirmed, subject, html, label, st
   if (!(await subsLib.acquireRound(issueId))) return respond(context, 409, { error: 'Another round of this send is still running. Wait a minute, then resume.' })
   let round
   try { round = await runRound({ issueId, confirmed, subject, html, label, started }) } finally { await subsLib.releaseRound(issueId) }
-  const { sent, remaining, done, failures } = round
+  const { sent, remaining, done, failures, unconfirmed, limited } = round
   // Only the counts are kept, never who failed.
   try { await subsLib.updateIssue(issueId, { sent, remaining, failed: failures.length, status: done ? 'complete' : 'incomplete', updatedAt: new Date().toISOString() }) } catch (e) { context.log.error('issue totals not saved:', e.message) }
   try { await A.patchArticle(ent.rowKey, { emailedCount: sent, emailRemaining: remaining }) } catch (e) { context.log.error('emailed count not saved:', e.message) }
-  return respond(context, 200, { issueId, sent, failed: failures.length, remaining, done, mode: 'full', total: confirmed.length })
+  return respond(context, 200, { issueId, sent, failed: failures.length, remaining, unconfirmed, limited, done, mode: 'full', total: confirmed.length })
 }
