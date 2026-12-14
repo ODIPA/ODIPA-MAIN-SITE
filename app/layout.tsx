@@ -12,7 +12,6 @@ import '@fontsource/dm-mono/400.css'
 import '@fontsource/dm-mono/500.css'
 import './globals.css'
 import Nav from '@/components/Nav'
-import CookieConsent from '@/components/CookieConsent'
 import Footer from '@/components/Footer'
 
 const SITE_URL = 'https://www.odipa.org'
@@ -185,7 +184,6 @@ export default function RootLayout({
       </head>
       <body>
         <Nav />
-        <CookieConsent />
         <main className="overflow-x-clip">{children}</main>
         <Footer />
       </body>
