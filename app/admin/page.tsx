@@ -18,7 +18,7 @@ const TOOLS = [
   {
     href: '/admin/inquiries',
     name: 'Inquiry Pipeline',
-    desc: 'Kanban board for contact inquiries, from received through meeting scheduled. AI reply drafts await approval here, volunteer prep sheets generate from the cards, and nothing emails without an explicit approve.',
+    desc: 'Kanban board for contact inquiries, from received through meeting scheduled. AI reply drafts await approval here, volunteer prep sheets generate from the cards, board applications get a review before any call is booked, and nothing emails without an explicit approve.',
     tag: 'Daily',
   },
   {
