@@ -10,6 +10,7 @@
 
 import { useState } from 'react'
 import ArticleBody, { Block } from '@/components/ArticleBody'
+import CommentModerationPanel from '@/components/CommentModerationPanel'
 import SocialPublish, { SocialRecord } from '@/components/SocialPublish'
 import { STARTER_ARTICLE, ID_CHECK_ARTICLE, PHISHING_ARTICLE } from '@/data/articles-starter'
 
@@ -133,9 +134,11 @@ export default function ArticlesAdminDashboard() {
     }
     const list = await call('/api/articles?all=1')
     setRows(list.articles)
+    const unsure = d.unconfirmed ? ` ${d.unconfirmed} could not be confirmed and will not be sent again.` : ''
+    const limit = d.limited ? " Azure's sending limit was reached. Wait before you resume." : ''
     setMsg(d.done
-      ? `Sent to all ${d.total} confirmed subscribers.`
-      : `Stopped with ${d.remaining} of ${d.total} not yet sent${d.failed ? ` (${d.failed} failed on the last try)` : ''}. Anyone already sent is not sent again. Use Resume on the article to send to the rest.`)
+      ? (unsure ? `Finished. ${d.sent} of ${d.total} sent.${unsure}` : `Sent to all ${d.total} confirmed subscribers.`)
+      : `Stopped with ${d.remaining} of ${d.total} not yet sent${d.failed ? ` (${d.failed} failed on the last try)` : ''}. Anyone already sent is not sent again. Use Resume on the article to send to the rest.${limit}${unsure}`)
   }
 
   const resumeSend = (slug: string) => run(async () => {
@@ -178,6 +181,8 @@ export default function ArticlesAdminDashboard() {
           <p role="status" aria-live="polite" className="flex-1">{msg}</p>
           {msg && <button type="button" onClick={() => setMsg('')} aria-label="Dismiss message" className="font-mono text-[11px] underline flex-shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">Dismiss</button>}
         </div>
+
+        {rows && <CommentModerationPanel call={call} setMsg={setMsg} />}
 
         {rows && (
           <div className="bg-white rounded-xl border border-slate-200 p-5">

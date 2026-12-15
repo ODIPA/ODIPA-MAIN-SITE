@@ -16,6 +16,7 @@ const oL = Module._load
 Module._load = function (req, parent, ...rest) {
   if (req === '@azure/data-tables') return { TableClient: { fromConnectionString: () => ({
     createTable: async () => {},
+    createEntity: async e => { const k = `${e.partitionKey}|${e.rowKey}`; if (tables.has(k)) { const err = new Error('409'); err.statusCode = 409; throw err } tables.set(k, Object.assign({}, e)) },
     getEntity: async (p, r) => { const e = tables.get(`${p}|${r}`); if (!e) throw new Error('404'); return Object.assign({}, e, { etag: String(e.v || 0) }) },
     updateEntity: async (e, mode, opts) => { const k = `${e.partitionKey}|${e.rowKey}`; const cur = tables.get(k) || {}; if (opts && opts.etag !== String(cur.v || 0)) { const err = new Error('412'); err.statusCode = 412; throw err } tables.set(k, Object.assign({}, cur, e, { v: (cur.v || 0) + 1 })) },
     listEntities: ({ queryOptions }) => {

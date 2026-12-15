@@ -14,6 +14,8 @@ const tables = require(path.join(api, 'node_modules/@azure/data-tables'))
 tables.TableClient.fromConnectionString = (c, name) => ({
   createTable: async () => {},
   getEntity: async (pk, rk) => { const e = store.get(`${name}|${pk}|${rk}`); if (!e) { const x = new Error('nf'); x.statusCode = 404; throw x } return { ...e } },
+  createEntity: async e => { const k = `${name}|${e.partitionKey}|${e.rowKey}`; if (store.has(k)) { const x = new Error('exists'); x.statusCode = 409; throw x } store.set(k, { ...e }) },
+  deleteEntity: async (pk, rk) => { store.delete(`${name}|${pk}|${rk}`) },
   upsertEntity: async (e, mode) => { const k = `${name}|${e.partitionKey}|${e.rowKey}`; store.set(k, mode === 'Replace' ? { ...e } : { ...(store.get(k) || {}), ...e }) },
   listEntities: async function* ({ queryOptions } = {}) {
     const m = /PartitionKey eq '([^']+)'/.exec((queryOptions && queryOptions.filter) || '')

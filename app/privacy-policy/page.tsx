@@ -179,9 +179,17 @@ export default function PrivacyPolicy() {
                 label="Volunteer applications"
                 value="The answers you give on the volunteer form, and a resume file if you choose to attach one. Resume files are stored privately in ODIPA's own Microsoft Azure storage, read only by ODIPA's team to review your application, deleted automatically 90 days after you submit your application, and never sold. You can ask us to delete your file sooner at any time."
               />
+              <InfoBox
+                label="Article likes"
+                value="We store only a like count for each article, with no record of who liked it. Your browser remembers which articles you liked."
+              />
+              <InfoBox
+                label="Article comments"
+                value="Your comment, the name you choose to show with it (optional), and the date. No email address and no account. An outside AI service, Anthropic, screens each new comment for derogatory language and political attacks, and our team reviews it before it appears. Comments that are rejected are not kept. Ask us to delete yours at any time."
+              />
             </div>
             <p>
-              Apart from the newsletter and community sign ups above, which only collect what you
+              Apart from the newsletter and community sign ups and article comments above, which only collect what you
               choose to give us, we do <strong className="text-navy">not</strong> collect names,
               email addresses, IP addresses, location data, device identifiers, behavioral
               profiles, or any other personally identifiable information through the Site itself.
@@ -238,6 +246,13 @@ export default function PrivacyPolicy() {
               <span className="font-mono text-[14px] bg-slate-100 px-1.5 py-0.5 rounded text-navy">odipa-cookie-consent</span>.
               We no longer use it, and you can delete it by clearing your site data.
             </p>
+            <div className="my-4">
+              <InfoBox
+                label="odipa-liked-articles"
+                value="Stores which articles you liked, only after you press Like, so the button shows your choice. The list stays in your browser."
+                green
+              />
+            </div>
             <p>
               <strong className="text-navy">Donation page:</strong> PayPal&apos;s donate button loads from
               PayPal when you open the page, so PayPal receives your IP address. Give Lively loads only
@@ -267,6 +282,7 @@ export default function PrivacyPolicy() {
                     ['Plausible Analytics', 'Website analytics', 'Aggregate only, no personal data', '✓ Excellent'],
                     ['Azure Static Web Apps', 'Website hosting', 'Standard HTTP request logs (IP, timestamp), retained briefly per Microsoft policy', '~ Standard'],
                     ['Microsoft Azure (Table Storage, Blob Storage and Communication Services)', 'Storing newsletter and community sign ups and volunteer resume files, and sending our email', 'Email address, and for community members their name. Resume files only when a volunteer chooses to attach one. Handled on ODIPA\'s behalf only', '✓ Service provider'],
+                    ['Anthropic', 'Screening new article comments before our team reviews them', 'The comment, the name typed with it, and the article title', '~ Standard'],
                     ['Google Fonts', 'Typography', 'Your IP address and browser details with each font request', '~ Standard'],
                     ['PayPal', 'Donations', 'Your IP address when the donate page loads, and payment details if you donate', '~ Standard'],
                     ['Give Lively', 'Donations', 'Your IP address and a security cookie if you choose its tab, and payment details if you donate', '~ Standard'],
@@ -295,7 +311,7 @@ export default function PrivacyPolicy() {
             <div className="space-y-3 my-5">
               {[
                 ['Right to access', 'You can request a copy of any personal information we hold about you. Since we collect almost none through the Site, this will typically apply only to email correspondence.'],
-                ['Right to deletion', 'You can request that we delete any personal information we hold, including a newsletter or community sign up. We will act on it within 30 days. Email us at ' + CONTACT_EMAIL + '.'],
+                ['Right to deletion', 'You can request that we delete any personal information we hold, including a newsletter or community sign up or an article comment. We will act on it within 30 days. Email us at ' + CONTACT_EMAIL + '.'],
                 ['Right to opt out of analytics', 'You can use a browser ad blocker, which will stop Plausible from counting your visit.'],
                 ['California residents (CCPA)', 'We do not sell personal information. You have the right to know, delete, and opt out of sale, though we have nothing to opt out of.'],
                 ['EU/UK residents (GDPR)', 'Our legal basis for Plausible analytics is Legitimate Interest, given its cookieless and non-personal nature. You may lodge a complaint with your supervisory authority.'],
