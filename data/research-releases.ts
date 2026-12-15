@@ -48,6 +48,364 @@ export interface ResearchRelease {
 export const releases: ResearchRelease[] = [
   // Add new releases at the top.
   {
+    "slug": "privacy-digest-2026-12",
+    "title": "Privacy Digest, December 2026: Medical Records Deadline, Meta and Tinder Fines, AI Chatbot Laws",
+    "type": "Privacy Digest",
+    "date": "2026-12-06",
+    "author": "Iram Jafry",
+    "summary": "The December edition covers a 15-day deadline for medical records in the United States, fines for Meta in Italy and for Tinder's operator in Ireland, a Lyft settlement in California, and new laws on artificial intelligence (AI) chatbots for minors and automated decisions about workers.",
+    "sections": [
+      {
+        "heading": "Overview",
+        "paragraphs": [
+          "This edition covers six developments in privacy law, rules, and enforcement in the United States and Europe, followed by brief notes on other news, including from India, Canada, and Australia. The measures covered were adopted, were announced, or took effect between September 30 and December 4, 2026. Items were selected for their bearing on individual privacy rights, organizational responsibility, and emerging uses of personal data."
+        ]
+      },
+      {
+        "heading": "Issued in November. Medical Records Within 15 Days, HIPAA Privacy Rule",
+        "paragraphs": [
+          "The Department of Health and Human Services announced a final rule on November 16, 2026 that changes the Privacy Rule under the Health Insurance Portability and Accountability Act (HIPAA). The rule was published in the Federal Register on November 19, 2026.",
+          "Providers and health plans have had 30 calendar days to answer a patient's request for records. Under the new rule, the answer must come as soon as practicable and within 15 calendar days, with one extension of up to 30 calendar days allowed.",
+          "The rule sets out when electronic records must be provided at no charge and requires fee schedules for copies to be posted. It bars unreasonable identity verification for records requests.",
+          "Health plans and providers may now disclose information for care coordination to certain third parties, such as social services agencies and community-based organizations. The content of a notice of privacy practices also changes, including a contact person for patients."
+        ],
+        "links": [
+          {
+            "label": "Paubox, HIPAA Privacy Rule final rule and the 15-day deadline",
+            "href": "https://www.paubox.com/blog/hipaa-privacy-rule-final-rule-15-day-records-request-deadline"
+          },
+          {
+            "label": "STAT, HIPAA Privacy Rule update aims to improve patient access to records",
+            "href": "https://www.statnews.com/2026/11/17/hipaa-privacy-rule-update-aims-to-improve-patient-access-to-records/"
+          }
+        ]
+      },
+      {
+        "heading": "Decided in November. EUR 805 Million Fine for Meta, Italy",
+        "paragraphs": [
+          "Italy's data protection authority, the Garante, fined Meta Platforms Ireland EUR 805 million in a decision announced on November 14, 2026. The case concerned a Facebook feature on Android phones that showed photos and videos from the user's gallery as suggestions for sharing.",
+          "The investigation began after a complaint from the Bolzano Consumer Protection Centre in July 2025. The Garante found that Facebook asked for a single system permission covering several functions, preceded by a general notice that did not clearly mention gallery suggestions. The feature was switched on by default, and once the permission was granted the app had ongoing access to the phone's photos and videos.",
+          "The authority concluded that Meta had not obtained specific and informed consent, in breach of Article 122 of the Italian Data Protection Code. About 20 million Android users in Italy were potentially affected. The fine reflects the number of users, the duration of the infringement, a previous sanction, and insufficient cooperation.",
+          "Within 60 days of being notified of the decision, Meta must ask for consent to the feature separately and specifically, give clear information, and switch the feature off by default, including for existing users."
+        ],
+        "links": [
+          {
+            "label": "Garante, press release on the Meta fine",
+            "href": "https://www.gpdp.it/home/docweb/-/docweb-display/docweb/10321080"
+          },
+          {
+            "label": "European Data Protection Board, Italian fine against Meta",
+            "href": "https://www.edpb.europa.eu/news/italian-dpa-fines-meta-eur-805-million-for-unlawful-access-to-facebook-users-photo-galleries_en"
+          }
+        ]
+      },
+      {
+        "heading": "Decided in November. Incomplete Data Copies, Tinder Fine in Ireland",
+        "paragraphs": [
+          "Ireland's Data Protection Commission announced a fine of EUR 11 million and a reprimand on November 13, 2026 against MTCH Technology Services, the operator of Tinder. The decision followed an inquiry that the Commission opened on its own initiative in January 2020.",
+          "The inquiry examined Tinder's Download My Data tool, which was presented to users as a way to obtain a copy of their data. The Commission found that the tool left out some categories of personal data without notice and gave others only in summary form. Tens of thousands of people used the tool during the period examined.",
+          "The Commission found that the tool breached Article 15(3) of the General Data Protection Regulation (GDPR), which gives individuals the right to a copy of their personal data, and ordered MTCH to bring its processing into compliance within three months. Deputy Commissioner Graham Doyle said that a company must be fair and transparent about the extent of the data such a tool provides."
+        ],
+        "links": [
+          {
+            "label": "Data Protection Commission, announcement of the Tinder decision",
+            "href": "https://www.dataprotection.ie/en/news-media/latest-news/data-protection-commission-fines-mtch-eu11-million-following-inquiry-tinder-users-personal-data"
+          }
+        ]
+      },
+      {
+        "heading": "Settled in October. In-App Opt-Out, Lyft Settlement in California",
+        "paragraphs": [
+          "The California Attorney General announced a USD 1.8 million settlement with Lyft on October 29, 2026 under the California Consumer Privacy Act (CCPA) and the state's Unfair Competition Law.",
+          "Riders and drivers must download the Lyft app and create an account to use the service. The Attorney General found that Lyft had sold or shared users' personal information for advertising since mid-2023 without offering a way to opt out inside the app. Consumers had to go through the privacy policy, re-enter personal information, and move from the app to a webpage to use their right to opt out.",
+          "The settlement requires Lyft to provide an opt-out option inside the app and to notify California consumers of their right not to have their personal information sold."
+        ],
+        "links": [
+          {
+            "label": "California Attorney General, Lyft settlement",
+            "href": "https://oag.ca.gov/news/press-releases/privacy-rights-can%E2%80%99t-be-left-rearview-attorney-general-bonta-secures-18-million"
+          }
+        ]
+      },
+      {
+        "heading": "Signed in October. AI Chatbot Law for Minors, New York",
+        "paragraphs": [
+          "Governor Kathy Hochul signed New York's law on AI chatbots for minors (S.9051B/A.10379C) on October 28, 2026. The law restricts what a chatbot may do when the user is under 18 and takes effect on January 1, 2027.",
+          "A chatbot may not pretend to be a real person, claim to have human emotions, or claim a personal, romantic, or professional relationship with a child. A chatbot also may not use a child's private health or personal information from earlier conversations. The law bars content that promotes suicide, self-harm, eating disorders, or drug and alcohol use.",
+          "Companies must offer more than one age assurance method, including at least one that does not rely on government-issued identification, and age information must be deleted after it is used. The restrictions apply to any user unless the company has first confirmed that the user is not a minor.",
+          "The New York Attorney General can seek civil penalties of up to USD 25,000 per violation and the destruction of unlawfully collected data and of AI models trained on it."
+        ],
+        "links": [
+          {
+            "label": "New York Governor, AI chatbot law for minors",
+            "href": "https://www.governor.ny.gov/news/governor-hochul-signs-nation-leading-legislation-protect-kids-ai-chatbots-and-ensure-baby"
+          },
+          {
+            "label": "New York State Assembly, text of S.9051B",
+            "href": "https://assembly.state.ny.us/leg/?Text=Y&bn=S9051B&default_fld=&leg_video=&term=2025"
+          }
+        ]
+      },
+      {
+        "heading": "Signed in September. Human Review of Automated Decisions, California SB 947",
+        "paragraphs": [
+          "Governor Gavin Newsom signed Senate Bill (SB) 947, the No Robo Bosses Act of 2026, on September 30, 2026. The law, which the October edition noted briefly, applies from July 1, 2027.",
+          "The law bars employers from relying solely on automated decision systems to discipline or dismiss workers. When an employer uses such a system to assist a decision, a human reviewer must corroborate the system's output before the decision is final.",
+          "Workers must receive written notice when an employer relied primarily on an automated system, and workers can ask for a description of their own data that the system analyzed."
+        ],
+        "links": [
+          {
+            "label": "California Senate District 5, SB 947 signing",
+            "href": "https://sd05.senate.ca.gov/news/newsom-signs-mcnerneys-no-robo-bosses-act-2026-requiring-human-oversight-ai-workplace"
+          },
+          {
+            "label": "Fisher Phillips, SB 947 explained",
+            "href": "https://www.fisherphillips.com/en/insights/insights/california-just-banned-employers-from-letting-ai-fire-workers-on-its-own"
+          }
+        ]
+      },
+      {
+        "heading": "In Brief. United States",
+        "paragraphs": [
+          "The Federal Trade Commission opened an inquiry on October 28, 2026 and ordered nine companies to report how they use personal data to set consumer prices and worker pay.",
+          "The California Privacy Protection Agency took four actions over opt-out failures between November 10 and 19, 2026 against FedEx, Hertz, Filson, and Polaris, with penalties from USD 217,987 to USD 2.975 million. The Polaris case was investigated jointly with the Minnesota Attorney General and produced the first enforcement action under Minnesota's comprehensive privacy law.",
+          "The California Privacy Protection Agency also voted on November 6, 2026 to advance proposed amendments on browser opt-out signals, a browser setting that tells websites not to sell or share a person's data.",
+          "Eight state attorneys general filed suits against OpenAI on October 14, 2026 alleging that ChatGPT lacks safeguards for children and other vulnerable users, and Texas followed on October 23, 2026.",
+          "California's Attorney General announced on November 24, 2026 that a bipartisan coalition of attorneys general had asked a bankruptcy court to reject the planned sale of Character.AI's platform. The sale would include the private chat histories of more than 21 million accounts in the United States, more than 2.1 million of them registered to minors.",
+          "On October 15, 2026, an appeals court ruling cleared the way for Georgia to enforce its law requiring parental consent for social media accounts held by children under 16."
+        ],
+        "links": [
+          {
+            "label": "Hunton, FTC personalized pricing and compensation study",
+            "href": "https://www.hunton.com/insights/legal/ftc-launches-personalized-pricing-and-compensation-6-b-study"
+          },
+          {
+            "label": "Manatt, California privacy enforcement actions",
+            "href": "https://www.manatt.com/insights/newsletters/client-alert/lessons-from-the-accelerated-pace-of-california-s-privacy-enforcement-actions"
+          },
+          {
+            "label": "Minnesota Attorney General, Polaris settlement",
+            "href": "https://ag.state.mn.us/Office/Communications/2026/11/19_Polaris.asp"
+          },
+          {
+            "label": "Hunton, Privacy and Cybersecurity Law Blog, November 2026",
+            "href": "https://www.hunton.com/privacy-and-cybersecurity-law-blog/2026/11"
+          },
+          {
+            "label": "Bloomberg Law, state suits against OpenAI",
+            "href": "https://news.bloomberglaw.com/antitrust/half-dozen-states-hit-openai-with-kids-online-safety-lawsuits"
+          },
+          {
+            "label": "KBTX, Texas suit against OpenAI",
+            "href": "https://www.kbtx.com/2026/10/23/texas-attorney-general-ken-paxton-sues-chatgpt-maker-openai/"
+          },
+          {
+            "label": "California Attorney General, Character.AI asset sale",
+            "href": "https://oag.ca.gov/news/press-releases/attorney-general-bonta-opposes-asset-sale-characterai-amid-child-safety-concerns"
+          },
+          {
+            "label": "Georgia Attorney General, Eleventh Circuit ruling",
+            "href": "https://law.georgia.gov/press-releases/2026-10-15/carr-secures-major-victory-defense-georgias-social-media-law"
+          }
+        ]
+      },
+      {
+        "heading": "In Brief. Europe and the United Kingdom",
+        "paragraphs": [
+          "The Court of Justice of the European Union ruled on November 5, 2026 that a data protection authority handling a complaint must in principle give the complainant access to the personal data it holds.",
+          "The European Parliament voted on November 24, 2026 for a change that would exempt organizations with fewer than 1,000 employees from keeping GDPR processing records where the processing is unlikely to pose a high risk.",
+          "The European Data Protection Board adopted the final version of its guidelines on legitimate interest as a legal basis for processing personal data on November 10, 2026, and chose automated decision-making in recruitment as the topic that national regulators will investigate together in 2027.",
+          "France's data protection authority announced a EUR 5 million fine on November 18, 2026 against an unnamed company that had stored customer passwords in plain text.",
+          "The United Kingdom's Information Commissioner's Office confirmed on November 11, 2026 that an access request remains valid when an AI tool helped to write it.",
+          "The Information Commissioner's Office announced on December 4, 2026 that Reddit had withdrawn its appeal against a GBP 14.47 million fine for failing to use children's personal information lawfully.",
+          "The Information Commissioner's Office also said on December 2, 2026 that OpenAI had committed to a voluntary monitoring and reporting scheme for Dots, an AI product that carries out tasks for users."
+        ],
+        "links": [
+          {
+            "label": "MTR Legal, CJEU ruling in C-205/25",
+            "href": "https://www.mtrlegal.com/magazin/en/cjeu-strengthens-access-rights-against-data-protection-authorities/"
+          },
+          {
+            "label": "ECIJA, GDPR reform approved by the European Parliament",
+            "href": "https://www.ecija.com/en/news-and-insights/data-protection-and-the-omnibus-iv-package-an-analysis-of-the-gdpr-reform/"
+          },
+          {
+            "label": "European Data Protection Board, Guidelines 1/2024 on legitimate interest",
+            "href": "https://www.edpb.europa.eu/documents/guideline/guidelines-12024-on-processing-of-personal-data-based-on-article-61f-gdpr_en"
+          },
+          {
+            "label": "European Data Protection Board, 2027 coordinated enforcement topic",
+            "href": "https://www.edpb.europa.eu/news/edpb-adopts-statement-on-review-of-the-republic-of-korea-adequacy-processor-bcr_en"
+          },
+          {
+            "label": "CNIL, EUR 5 million fine",
+            "href": "https://cnil.fr/fr/conservation-des-mots-de-passe-sanction-5-millions-deuros"
+          },
+          {
+            "label": "Information Commissioner's Office, AI-generated access requests",
+            "href": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/subject-access-requests/subject-access-requests-generated-by-artificial-intelligence/"
+          },
+          {
+            "label": "Information Commissioner's Office, Reddit fine",
+            "href": "https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2026/12/reddit-withdraws-appeal-and-accepts-1447m-fine-for-childrens-privacy-failures"
+          },
+          {
+            "label": "Information Commissioner's Office, statement on OpenAI Dots",
+            "href": "https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2026/12/statement-on-uk-launch-of-openai-dots/"
+          }
+        ]
+      },
+      {
+        "heading": "In Brief. Other Countries",
+        "paragraphs": [
+          "India's registration framework for consent managers, intermediaries that help people manage data permissions, took effect on November 13, 2026.",
+          "The Privacy Commissioner of Canada published the country's first Children's Privacy Code on October 20, 2026 and is accepting comments on it until January 20, 2027.",
+          "Australia's privacy regulator issued its first infringement notices, to Kia Australia and Bayswater Car Rental, and a compliance notice to Rental Car Holdings, over the content of privacy policies."
+        ],
+        "links": [
+          {
+            "label": "Press Information Bureau of India, consent manager framework",
+            "href": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2336151"
+          },
+          {
+            "label": "Privacy Commissioner of Canada, Children's Privacy Code",
+            "href": "https://www.priv.gc.ca/en/opc-news/news-and-announcements/2026/nr-c_261020/"
+          },
+          {
+            "label": "Cyber Daily, first infringement notices in Australia",
+            "href": "https://www.cyberdaily.au/tech/14526-australia-s-privacy-watchdog-issues-first-infringement-notices-under-new-powers"
+          },
+          {
+            "label": "Landers & Rogers, first OAIC infringement notices",
+            "href": "https://landers.com.au/legal-insights-news/oaic-privacy-policy-compliance-sweep-first-infringement-notices-issued-and-common-mistakes-to-avoid"
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Paubox, HIPAA Privacy Rule final rule and the 15-day deadline",
+        "href": "https://www.paubox.com/blog/hipaa-privacy-rule-final-rule-15-day-records-request-deadline"
+      },
+      {
+        "label": "STAT, HIPAA Privacy Rule update aims to improve patient access to records",
+        "href": "https://www.statnews.com/2026/11/17/hipaa-privacy-rule-update-aims-to-improve-patient-access-to-records/"
+      },
+      {
+        "label": "Garante, press release on the Meta fine",
+        "href": "https://www.gpdp.it/home/docweb/-/docweb-display/docweb/10321080"
+      },
+      {
+        "label": "European Data Protection Board, Italian fine against Meta",
+        "href": "https://www.edpb.europa.eu/news/italian-dpa-fines-meta-eur-805-million-for-unlawful-access-to-facebook-users-photo-galleries_en"
+      },
+      {
+        "label": "Data Protection Commission, announcement of the Tinder decision",
+        "href": "https://www.dataprotection.ie/en/news-media/latest-news/data-protection-commission-fines-mtch-eu11-million-following-inquiry-tinder-users-personal-data"
+      },
+      {
+        "label": "California Attorney General, Lyft settlement",
+        "href": "https://oag.ca.gov/news/press-releases/privacy-rights-can%E2%80%99t-be-left-rearview-attorney-general-bonta-secures-18-million"
+      },
+      {
+        "label": "New York Governor, AI chatbot law for minors",
+        "href": "https://www.governor.ny.gov/news/governor-hochul-signs-nation-leading-legislation-protect-kids-ai-chatbots-and-ensure-baby"
+      },
+      {
+        "label": "New York State Assembly, text of S.9051B",
+        "href": "https://assembly.state.ny.us/leg/?Text=Y&bn=S9051B&default_fld=&leg_video=&term=2025"
+      },
+      {
+        "label": "California Senate District 5, SB 947 signing",
+        "href": "https://sd05.senate.ca.gov/news/newsom-signs-mcnerneys-no-robo-bosses-act-2026-requiring-human-oversight-ai-workplace"
+      },
+      {
+        "label": "Fisher Phillips, SB 947 explained",
+        "href": "https://www.fisherphillips.com/en/insights/insights/california-just-banned-employers-from-letting-ai-fire-workers-on-its-own"
+      },
+      {
+        "label": "Hunton, FTC personalized pricing and compensation study",
+        "href": "https://www.hunton.com/insights/legal/ftc-launches-personalized-pricing-and-compensation-6-b-study"
+      },
+      {
+        "label": "Manatt, California privacy enforcement actions",
+        "href": "https://www.manatt.com/insights/newsletters/client-alert/lessons-from-the-accelerated-pace-of-california-s-privacy-enforcement-actions"
+      },
+      {
+        "label": "Minnesota Attorney General, Polaris settlement",
+        "href": "https://ag.state.mn.us/Office/Communications/2026/11/19_Polaris.asp"
+      },
+      {
+        "label": "Hunton, Privacy and Cybersecurity Law Blog, November 2026",
+        "href": "https://www.hunton.com/privacy-and-cybersecurity-law-blog/2026/11"
+      },
+      {
+        "label": "Bloomberg Law, state suits against OpenAI",
+        "href": "https://news.bloomberglaw.com/antitrust/half-dozen-states-hit-openai-with-kids-online-safety-lawsuits"
+      },
+      {
+        "label": "KBTX, Texas suit against OpenAI",
+        "href": "https://www.kbtx.com/2026/10/23/texas-attorney-general-ken-paxton-sues-chatgpt-maker-openai/"
+      },
+      {
+        "label": "California Attorney General, Character.AI asset sale",
+        "href": "https://oag.ca.gov/news/press-releases/attorney-general-bonta-opposes-asset-sale-characterai-amid-child-safety-concerns"
+      },
+      {
+        "label": "Georgia Attorney General, Eleventh Circuit ruling",
+        "href": "https://law.georgia.gov/press-releases/2026-10-15/carr-secures-major-victory-defense-georgias-social-media-law"
+      },
+      {
+        "label": "MTR Legal, CJEU ruling in C-205/25",
+        "href": "https://www.mtrlegal.com/magazin/en/cjeu-strengthens-access-rights-against-data-protection-authorities/"
+      },
+      {
+        "label": "ECIJA, GDPR reform approved by the European Parliament",
+        "href": "https://www.ecija.com/en/news-and-insights/data-protection-and-the-omnibus-iv-package-an-analysis-of-the-gdpr-reform/"
+      },
+      {
+        "label": "European Data Protection Board, Guidelines 1/2024 on legitimate interest",
+        "href": "https://www.edpb.europa.eu/documents/guideline/guidelines-12024-on-processing-of-personal-data-based-on-article-61f-gdpr_en"
+      },
+      {
+        "label": "European Data Protection Board, 2027 coordinated enforcement topic",
+        "href": "https://www.edpb.europa.eu/news/edpb-adopts-statement-on-review-of-the-republic-of-korea-adequacy-processor-bcr_en"
+      },
+      {
+        "label": "CNIL, EUR 5 million fine",
+        "href": "https://cnil.fr/fr/conservation-des-mots-de-passe-sanction-5-millions-deuros"
+      },
+      {
+        "label": "Information Commissioner's Office, AI-generated access requests",
+        "href": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/subject-access-requests/subject-access-requests-generated-by-artificial-intelligence/"
+      },
+      {
+        "label": "Information Commissioner's Office, Reddit fine",
+        "href": "https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2026/12/reddit-withdraws-appeal-and-accepts-1447m-fine-for-childrens-privacy-failures"
+      },
+      {
+        "label": "Information Commissioner's Office, statement on OpenAI Dots",
+        "href": "https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2026/12/statement-on-uk-launch-of-openai-dots/"
+      },
+      {
+        "label": "Press Information Bureau of India, consent manager framework",
+        "href": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2336151"
+      },
+      {
+        "label": "Privacy Commissioner of Canada, Children's Privacy Code",
+        "href": "https://www.priv.gc.ca/en/opc-news/news-and-announcements/2026/nr-c_261020/"
+      },
+      {
+        "label": "Cyber Daily, first infringement notices in Australia",
+        "href": "https://www.cyberdaily.au/tech/14526-australia-s-privacy-watchdog-issues-first-infringement-notices-under-new-powers"
+      },
+      {
+        "label": "Landers & Rogers, first OAIC infringement notices",
+        "href": "https://landers.com.au/legal-insights-news/oaic-privacy-policy-compliance-sweep-first-infringement-notices-issued-and-common-mistakes-to-avoid"
+      }
+    ]
+  },
+  {
     slug: 'nigeria-multichoice-data-protection-fine',
     title: 'The People Who Never Signed Up',
     type: 'Research Brief',
