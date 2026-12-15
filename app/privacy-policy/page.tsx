@@ -287,7 +287,6 @@ export default function PrivacyPolicy() {
                     ['Azure Static Web Apps', 'Website hosting', 'Standard HTTP request logs (IP, timestamp), retained briefly per Microsoft policy', '~ Standard'],
                     ['Microsoft Azure (Table Storage, Blob Storage and Communication Services)', 'Storing newsletter and community sign ups and volunteer resume files, and sending our email', 'Email address, and for community members their name. Resume files only when a volunteer chooses to attach one. Handled on ODIPA\'s behalf only', '✓ Service provider'],
                     ['Anthropic', 'Screening new article comments before our team reviews them', 'The comment, the name typed with it, and the article title', '~ Standard'],
-                    ['Google Fonts', 'Typography', 'Your IP address and browser details with each font request', '~ Standard'],
                     ['PayPal', 'Donations', 'Your IP address when the donate page loads, and payment details if you donate', '~ Standard'],
                     ['Give Lively', 'Donations', 'Your IP address and a security cookie if you choose its tab, and payment details if you donate', '~ Standard'],
                   ].map(([service, purpose, data, privacy], i) => (
