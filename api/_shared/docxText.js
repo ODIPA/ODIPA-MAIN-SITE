@@ -34,7 +34,8 @@ function unzip(buf, wanted) {
     const local = buf.readUInt32LE(p + 42)
     const name = buf.slice(p + 46, p + 46 + nameLen).toString('utf8')
     p += 46 + nameLen + extraLen + commentLen
-    if (!wanted.includes(name)) continue
+    // Only the first copy of each wanted entry is read, so repeated entries cannot multiply the unzip work.
+    if (!wanted.includes(name) || out[name]) continue
     if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) throw new Error('bad zip')
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28)
     const data = buf.slice(start, start + csize)
