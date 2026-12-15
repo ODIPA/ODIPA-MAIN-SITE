@@ -73,12 +73,12 @@ module.exports = async function handler(context, req) {
     if (!(await subs.acquireRound(id))) return respond(context, 409, { error: 'Another round of this send is still running. Wait a minute, then resume.' })
     let round
     try { round = await runRound({ issueId: id, confirmed, subject, html, started }) } finally { await subs.releaseRound(id) }
-    const { sent, sentNow, remaining, done, failures } = round
+    const { sent, sentNow, remaining, done, failures, unconfirmed, limited } = round
     try {
       await subs.updateIssue(id, { sent, remaining, failed: failures.length, status: done ? 'complete' : 'incomplete', updatedAt: new Date().toISOString() })
     } catch (e) { context.log.error('updateIssue failed:', e.message) }
 
-    return respond(context, 200, { issueId: id, mode: 'full', total: confirmed.length, sent, sentNow, remaining, done, failed: failures.length, failures })
+    return respond(context, 200, { issueId: id, mode: 'full', total: confirmed.length, sent, sentNow, remaining, unconfirmed, limited, done, failed: failures.length, failures })
   } catch (err) {
     context.log.error('newsletter-send error:', err.message)
     return respond(context, 500, { error: 'Send failed' })
