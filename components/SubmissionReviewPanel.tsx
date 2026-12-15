@@ -90,7 +90,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
         <h3 className="font-semibold text-navy text-[15px]">Volunteer submission</h3>
         <p className="text-[13px] text-slate-600">From {row.submittedBy} · {row.kindLabel || 'Article'} · {row.topic} · sent {fmt(row.submittedAt)} · version {row.version || 1}</p>
         <ol className="flex flex-wrap gap-2 font-mono text-[11px] mt-2" aria-label="Review status">
-          {STEPS.map(st => <li key={st} className={`px-2 py-0.5 rounded border ${st === review ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'}`}>{REVIEW_LABELS[st]}</li>)}
+          {STEPS.map(st => <li key={st} aria-current={st === review ? 'step' : undefined} className={`px-2 py-0.5 rounded border ${st === review ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'}`}>{REVIEW_LABELS[st]}</li>)}
         </ol>
       </div>
 

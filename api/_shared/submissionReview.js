@@ -60,10 +60,21 @@ function safeToFetch(url) {
 /** { url, state: 'ok' | 'broken' | 'unconfirmed', detail } for one link. */
 async function checkLink(url, timeoutMs) {
   if (!safeToFetch(url)) return { url, state: 'unconfirmed', detail: 'not checked, not a public web address' }
+  // Redirects are followed by hand, so every hop must pass safeToFetch too.
+  // Following them automatically would let a public link redirect to an internal address.
   const attempt = async method => {
-    const res = await fetch(url, { method, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs), headers: { 'User-Agent': 'ODIPA link check (+https://www.odipa.org)' } })
-    if (res.body && res.body.cancel) res.body.cancel().catch(() => {})
-    return res.status
+    let target = url
+    for (let hop = 0; hop < 5; hop++) {
+      const res = await fetch(target, { method, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs), headers: { 'User-Agent': 'ODIPA link check (+https://www.odipa.org)' } })
+      if (res.body && res.body.cancel) res.body.cancel().catch(() => {})
+      const loc = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
+      if (!loc) return res.status
+      let next
+      try { next = new URL(loc, target).toString() } catch (e) { return 400 }
+      if (!safeToFetch(next)) throw Object.assign(new Error('unsafe redirect'), { name: 'UnsafeRedirect' })
+      target = next
+    }
+    throw Object.assign(new Error('too many redirects'), { name: 'TooManyRedirects' })
   }
   try {
     let status = await attempt('HEAD')
@@ -74,6 +85,8 @@ async function checkLink(url, timeoutMs) {
   } catch (e) {
     const name = (e && (e.cause && e.cause.code)) || (e && e.name) || ''
     if (name === 'ENOTFOUND') return { url, state: 'broken', detail: 'the site does not exist' }
+    if (name === 'UnsafeRedirect') return { url, state: 'unconfirmed', detail: 'not checked, it redirects to an address that is not a public web address' }
+    if (name === 'TooManyRedirects') return { url, state: 'unconfirmed', detail: 'too many redirects' }
     return { url, state: 'unconfirmed', detail: name === 'TimeoutError' ? 'no answer in time' : 'could not connect' }
   }
 }

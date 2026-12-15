@@ -240,7 +240,7 @@ export default function VolunteerSubmitPage() {
                       {openSlug === s.slug && (
                         <div className="space-y-3 text-[14px]">
                           <ol className="flex flex-wrap gap-2 font-mono text-[11px]" aria-label="Review steps">
-                            {STEPS.map(st => <li key={st} className={`px-2 py-0.5 rounded border ${st === s.review ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'}`}>{STEP_LABELS[st]}</li>)}
+                            {STEPS.map(st => <li key={st} aria-current={st === s.review ? 'step' : undefined} className={`px-2 py-0.5 rounded border ${st === s.review ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'}`}>{STEP_LABELS[st]}</li>)}
                           </ol>
                           {s.review === 'published' && s.kind === 'article' && <p><a className="underline text-navy" href={`/articles?a=${encodeURIComponent(s.slug)}`}>Read it on the site</a></p>}
                           {s.messages.length > 0 && (
