@@ -124,7 +124,6 @@ ODIPA-MAIN-SITE/
 │   ├── ProgramLayout.tsx             # Shared layout for all 8 program pages
 │   ├── CommunityTools.tsx            # Open-source privacy tools directory
 │   ├── NewsletterSignup.tsx          # Newsletter signup (3 variants)
-│   ├── CookieConsent.tsx             # Cookie consent banner
 │   ├── DonateWidget.tsx              # Full donate page component
 │   ├── BoardApplicationForm.tsx      # Board member application form
 │   ├── SponsorForm.tsx               # Corporate sponsor application
