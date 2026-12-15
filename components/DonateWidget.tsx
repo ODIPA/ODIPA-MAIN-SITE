@@ -62,18 +62,24 @@ export default function DonateWidget() {
         fail()
         return
       }
-      ;(window as any).PayPal.Donation.Button({
-        env: 'production',
-        hosted_button_id: PAYPAL_BUTTON_ID,
-        onComplete: () => {
-          window.location.href = '/donate/thank-you'
-        },
-        image: {
-          src: 'https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif',
-          alt: 'Donate with PayPal',
-          title: 'PayPal - The safer, easier way to pay online!',
-        },
-      }).render(`#${containerId}`)
+      try {
+        ;(window as any).PayPal.Donation.Button({
+          env: 'production',
+          hosted_button_id: PAYPAL_BUTTON_ID,
+          onComplete: () => {
+            window.location.href = '/donate/thank-you'
+          },
+          image: {
+            src: 'https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif',
+            alt: 'Donate with PayPal',
+            title: 'PayPal - The safer, easier way to pay online!',
+          },
+        }).render(`#${containerId}`)
+      } catch {
+        // Without this the visitor would be left on "Loading PayPal…" with no way to retry
+        fail()
+        return
+      }
 
       // PayPal renders a clickable image, which keyboard users cannot reach without these
       const button = document.querySelector<HTMLImageElement>(`#${containerId} img`)
