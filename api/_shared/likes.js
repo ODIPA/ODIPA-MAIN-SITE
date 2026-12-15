@@ -23,6 +23,13 @@ async function getLikes(slug) {
   return row ? Number(row.count) || 0 : 0
 }
 
+/** Like counts for every article that has any, as { slug: count }. One query for the article list. */
+async function allLikes() {
+  const out = {}
+  for await (const e of getTable().listEntities({ queryOptions: { filter: `PartitionKey eq '${PARTITION}'` } })) out[e.rowKey] = Number(e.count) || 0
+  return out
+}
+
 /** Add or take away one like. Retries when two people press at the same moment. */
 async function changeLikes(slug, delta) {
   const client = getTable()
@@ -47,4 +54,4 @@ async function deleteLikes(slug) {
   try { await getTable().deleteEntity(PARTITION, slug) } catch (e) { if (!e || e.statusCode !== 404) throw e }
 }
 
-module.exports = { getLikes, changeLikes, deleteLikes }
+module.exports = { getLikes, allLikes, changeLikes, deleteLikes }

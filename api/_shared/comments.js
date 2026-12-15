@@ -32,6 +32,13 @@ const listApproved = slug => query(` and slug eq '${slug}' and status eq 'approv
 const listAll = () => query()
 const countPending = async () => (await query(` and status eq 'pending'`)).length
 
+/** Approved comment counts as { slug: count }. Pending comments are not counted. */
+async function approvedCounts() {
+  const out = {}
+  for (const c of await query(` and status eq 'approved'`)) out[c.slug] = (out[c.slug] || 0) + 1
+  return out
+}
+
 async function addPending({ slug, name, text, screened }) {
   await getTable().createEntity({
     partitionKey: PARTITION, rowKey: newId(), slug, name, text, screened,
@@ -56,4 +63,4 @@ async function deleteForArticle(slug) {
   for (const c of await query(` and slug eq '${slug}'`)) await remove(c.rowKey)
 }
 
-module.exports = { LIMITS, listApproved, listAll, countPending, addPending, approve, remove, deleteForArticle }
+module.exports = { LIMITS, approvedCounts, listApproved, listAll, countPending, addPending, approve, remove, deleteForArticle }
