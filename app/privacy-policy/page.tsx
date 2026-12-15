@@ -246,6 +246,10 @@ export default function PrivacyPolicy() {
               <span className="font-mono text-[14px] bg-slate-100 px-1.5 py-0.5 rounded text-navy">odipa-cookie-consent</span>.
               We no longer use it, and you can delete it by clearing your site data.
             </p>
+            <p>
+              If you press Like on an article, your browser remembers it, as described below.
+              Clearing your site data removes it.
+            </p>
             <div className="my-4">
               <InfoBox
                 label="odipa-liked-articles"
