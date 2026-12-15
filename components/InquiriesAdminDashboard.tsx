@@ -2,9 +2,12 @@
 
 /**
  * ODIPA Inquiry Pipeline (kanban)
- * Five sequential columns tracking each inquiry's lifecycle:
+ * Six sequential columns tracking each inquiry's lifecycle:
  *   Received (auto-ack sent) > Draft awaiting approval > Needs personal
- *   reply > Replied > Meeting scheduled
+ *   reply > Replied > Ready for call > Meeting scheduled
+ * Board applications get a review on the card (BoardReviewPanel). Only a
+ * finished review moves one to Ready for call, and only then can a call be
+ * booked for it.
  * Cards are compact; clicking one opens a detail panel with the original
  * message, the editable AI draft, approve-and-send, dismiss, prep sheet
  * actions (volunteering only), and move controls. Drag a card between
@@ -15,6 +18,7 @@
 
 import { useState } from 'react'
 import ToolSubmissionsPanel from './ToolSubmissionsPanel'
+import BoardReviewPanel, { BoardReview } from './BoardReviewPanel'
 
 type Inquiry = {
   id: string
@@ -32,6 +36,7 @@ type Inquiry = {
   draftedAt: number
   prepSheetAt: number
   resume?: { name: string } | null
+  boardReview?: BoardReview | null
   sentAt: number
   handledAt: number
 }
@@ -41,10 +46,12 @@ const COLUMNS: { id: string; title: string; hint: string }[] = [
   { id: 'drafted',         title: 'Draft ready',     hint: 'AI draft awaiting your approval' },
   { id: 'needs-attention', title: 'Personal reply',  hint: 'Flagged, reply from your inbox' },
   { id: 'sent',            title: 'Replied',         hint: 'Reply sent or handled personally' },
+  { id: 'ready-call',      title: 'Ready for call',  hint: 'Board review done, book the call' },
   { id: 'meeting',         title: 'Meeting scheduled', hint: 'Call booked, prep sheet lives here' },
 ]
 
 // Drag targets. 'drafted' is excluded, only the drafting run creates drafts.
+// 'ready-call' is excluded too, only a finished board review puts a card there.
 const MOVE_TARGETS = new Set(['acked', 'needs-attention', 'sent', 'meeting'])
 
 const COLUMN_ACCENT: Record<string, string> = {
@@ -52,6 +59,7 @@ const COLUMN_ACCENT: Record<string, string> = {
   'drafted':         'border-t-amber-400',
   'needs-attention': 'border-t-red-400',
   'sent':            'border-t-emerald-400',
+  'ready-call':      'border-t-sky-400',
   'meeting':         'border-t-navy',
 }
 
@@ -100,7 +108,7 @@ export default function InquiriesAdminDashboard() {
   const load = async () => {
     setLoading(true); setError('')
     try {
-      const res = await fetch('/api/inquiries?status=acked,drafted,needs-attention,sent,meeting', { headers: hdrs() })
+      const res = await fetch('/api/inquiries?status=acked,drafted,needs-attention,sent,ready-call,meeting', { headers: hdrs() })
       if (res.status === 401) { setError('Invalid admin key'); setLoading(false); return }
       const data = await res.json()
       setItems(data.inquiries || [])
@@ -212,6 +220,10 @@ export default function InquiriesAdminDashboard() {
     if (!MOVE_TARGETS.has(status)) return
     const item = items.find(i => i.id === id)
     if (!item || item.status === status) return
+    if (status === 'meeting' && item.topic === 'board' && item.boardReview?.problem) {
+      setNotice(`Finish the board review before booking a call with ${item.name}. ${item.boardReview.problem}`)
+      return
+    }
     if (status === 'sent' && !window.confirm(`Mark ${item.name} as replied? This records that you answered from your own inbox. It does not send an email.`)) return
     setBusy(id); setNotice('')
     try {
@@ -307,7 +319,7 @@ export default function InquiriesAdminDashboard() {
           <div>
             <h1 className="font-bold text-xl text-white">Inquiry Pipeline</h1>
             <p className="text-slate-300 text-sm">
-              {byCol('drafted').length} awaiting approval · {byCol('needs-attention').length} flagged · {byCol('acked').length} received · {byCol('meeting').length} meetings
+              {byCol('drafted').length} awaiting approval · {byCol('needs-attention').length} flagged · {byCol('acked').length} received · {byCol('ready-call').length} ready for call · {byCol('meeting').length} meetings
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -362,6 +374,11 @@ export default function InquiriesAdminDashboard() {
                         <span className="text-[10px] font-mono text-slate-400">{inq.topic}</span>
                         {inq.topic === 'volunteer' && !!inq.prepSheetAt && (
                           <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1">prep ✓</span>
+                        )}
+                        {inq.topic === 'board' && (
+                          <span className={`text-[10px] font-mono rounded px-1 border ${inq.boardReview && !inq.boardReview.problem ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-amber-700 bg-amber-50 border-amber-200'}`}>
+                            {inq.boardReview && !inq.boardReview.problem ? 'reviewed' : 'review needed'}
+                          </span>
                         )}
                         {inq.status === 'sent' && (
                           <span className={`text-[10px] font-mono rounded px-1 border ${inq.sentAt ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-amber-700 bg-amber-50 border-amber-200'}`}>
@@ -420,7 +437,9 @@ export default function InquiriesAdminDashboard() {
                   <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                     <p className="text-xs font-semibold text-red-700 mb-1">Flagged for a personal reply</p>
                     <p className="text-sm text-red-800">{open.draftReason}</p>
-                    <p className="text-xs text-slate-500 mt-3">Reply from your own inbox to {open.email}, then drag to Replied or dismiss.</p>
+                    <p className="text-xs text-slate-500 mt-3">{open.topic === 'board'
+                      ? `Reply from your own inbox to ${open.email}. Finish the board review below before booking a call.`
+                      : `Reply from your own inbox to ${open.email}, then drag to Replied or dismiss.`}</p>
                   </div>
                 ) : open.status === 'drafted' ? (
                   <div>
@@ -439,11 +458,21 @@ export default function InquiriesAdminDashboard() {
                       ? (open.sentAt
                         ? `Reply emailed by the system on ${fmtDate(open.sentAt)}. Drag to Meeting scheduled once a call is booked.`
                         : `Marked as handled personally${open.handledAt ? ` on ${fmtDate(open.handledAt)}` : ''}. No email was sent by the system. If that was a mistake, drag the card back to Received.`)
-                      : 'Meeting scheduled. Generate or review the prep sheet below before the call.'}
+                      : open.status === 'ready-call'
+                        ? 'Board review finished. Book the call, then move this to Meeting scheduled.'
+                        : open.topic === 'board'
+                          ? 'Meeting scheduled. The board review is below.'
+                          : 'Meeting scheduled. Generate or review the prep sheet below before the call.'}
                   </p>
                 )}
               </div>
             </div>
+
+            {open.topic === 'board' && (
+              <BoardReviewPanel key={open.id} inquiryId={open.id} review={open.boardReview || null} adminKey={key}
+                setNotice={setNotice}
+                onSaved={(review, status) => setItems(prev => prev.map(i => i.id === open.id ? { ...i, boardReview: review, status: status || i.status } : i))} />
+            )}
 
             <div className="flex flex-wrap items-center gap-2 mt-4">
               {open.status === 'drafted' && (
@@ -478,7 +507,9 @@ export default function InquiriesAdminDashboard() {
                 </button>
               )}
               {open.status !== 'meeting' && (
-                <button onClick={() => move(open.id, 'meeting')} disabled={busy === open.id}
+                <button onClick={() => move(open.id, 'meeting')}
+                  disabled={busy === open.id || (open.topic === 'board' && !!open.boardReview?.problem)}
+                  title={open.topic === 'board' && open.boardReview?.problem ? `Finish the board review first. ${open.boardReview.problem}` : undefined}
                   className="border border-slate-300 text-slate-600 rounded-lg px-4 py-2 text-sm disabled:opacity-50">
                   Meeting scheduled
                 </button>
