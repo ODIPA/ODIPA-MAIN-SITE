@@ -16,6 +16,7 @@ const oL = Module._load
 Module._load = function (req, parent, ...rest) {
   if (req === '@azure/data-tables') return { TableClient: { fromConnectionString: () => ({
     createTable: async () => {},
+    createEntity: async e => { const k = `${e.partitionKey}|${e.rowKey}`; if (tables.has(k)) { const err = new Error('409'); err.statusCode = 409; throw err } tables.set(k, Object.assign({}, e)) },
     getEntity: async (p, r) => { const e = tables.get(`${p}|${r}`); if (!e) throw new Error('404'); return Object.assign({}, e, { etag: String(e.v || 0) }) },
     updateEntity: async (e, mode, opts) => { const k = `${e.partitionKey}|${e.rowKey}`; const cur = tables.get(k) || {}; if (opts && opts.etag !== String(cur.v || 0)) { const err = new Error('412'); err.statusCode = 412; throw err } tables.set(k, Object.assign({}, cur, e, { v: (cur.v || 0) + 1 })) },
     listEntities: ({ queryOptions }) => {
@@ -184,6 +185,17 @@ const call = async (fn, method, { query, body, key } = {}) => {
   assert(!/\u2014/.test(r.body.linkedin), 'em dashes are removed from the result')
   assert(r.body.short.includes('?a=your-vote-is-private') && r.body.published === true)
   assert(seen.system.includes('?a=your-vote-is-private') && seen.messages[0].content.includes('One.'), 'the model gets the link and the article text')
+
+  // With save: true the posts are stored on the article and come back in the admin view.
+  r = await call(articles, 'GET', { key: 'k', query: { slug } })
+  assert(!r.body.article.postLinkedin, 'nothing is stored unless save is asked for')
+  r = await call(social, 'POST', { key: 'k', body: { slug, save: true } })
+  assert.strictEqual(r.status, 200)
+  r = await call(articles, 'GET', { key: 'k', query: { slug } })
+  assert(r.body.article.postLinkedin && r.body.article.postShort && r.body.article.postsAt, 'saved posts are in the admin view')
+  assert(!/\u2014/.test(r.body.article.postLinkedin), 'no em dash is stored')
+  r = await call(articles, 'GET', { query: { slug } })
+  assert(!JSON.stringify(r.body).includes('postLinkedin'), 'the public view never carries the posts')
 
   // Unpublish hides it again; delete removes it.
   await call(articles, 'POST', { key: 'k', body: { action: 'unpublish', slug } })

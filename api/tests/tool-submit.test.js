@@ -92,6 +92,36 @@ const good = {
       assert(/Approved listing/.test(ack.content.plainText))
     } finally { global.fetch = origFetch; delete process.env.GITHUB_TOKEN }
   })
+  await t('the public tracking issue never contains the submitter email address', async () => {
+    process.env.GITHUB_TOKEN = 'x'
+    const origFetch = global.fetch
+    let issueBody = null
+    global.fetch = async (url, opts) => {
+      if (String(url).includes('/issues') && opts && opts.method === 'POST') { issueBody = JSON.parse(opts.body).body; return { ok: true, status: 201, json: async () => ({ number: 44, html_url: 'https://github.com/odipa/odipa-privacy-tools/issues/44' }) } }
+      return { ok: true, status: 200, json: async () => ({ size: 42 }) }
+    }
+    try {
+      const r = await post({ ...good, 'Listing Tier': 'Approved listing' })
+      assert.strictEqual(r.status, 200)
+      assert(issueBody, 'issue was not created')
+      assert(!issueBody.includes('jane@example.com'), 'email must not be in the public issue')
+      assert(issueBody.includes('Jane Smith'))
+    } finally { global.fetch = origFetch; delete process.env.GITHUB_TOKEN }
+  })
+  await t('the team email goes to dev@odipa.org, or to DEV_TEAM_ADDRESS when it is set', async () => {
+    sent.length = 0
+    await post({ ...good, 'Listing Tier': 'Approved listing' })
+    const team = () => sent.find(m => m.content.subject.startsWith('Tool Submission'))
+    assert.deepStrictEqual(team().recipients.to, [{ address: 'dev@odipa.org' }])
+    process.env.DEV_TEAM_ADDRESS = 'dev@team.example'
+    try {
+      sent.length = 0
+      await post({ ...good, 'Listing Tier': 'Approved listing' })
+      assert.deepStrictEqual(team().recipients.to, [{ address: 'dev@team.example' }])
+      const ack = sent.find(m => m.content.subject.startsWith('We received'))
+      assert.deepStrictEqual(ack.replyTo, [{ address: 'dev@odipa.org' }], 'submitters still see the public address')
+    } finally { delete process.env.DEV_TEAM_ADDRESS }
+  })
   await t('the acknowledgment failing never fails the submission', async () => {
     const orig = FakeEmailClient.prototype.beginSend
     FakeEmailClient.prototype.beginSend = async function (m) {
@@ -102,6 +132,38 @@ const good = {
       const r = await post({ ...good, 'Listing Tier': 'Approved listing' })
       assert.strictEqual(r.status, 200)
     } finally { FakeEmailClient.prototype.beginSend = orig }
+  })
+  await t('the team email failing is logged, and with no tracking issue the submitter is told to retry', async () => {
+    const orig = FakeEmailClient.prototype.beginSend
+    FakeEmailClient.prototype.beginSend = async function (m) {
+      if (m.content.subject.startsWith('Tool Submission')) throw new Error('rejected by ACS')
+      return orig.call(this, m)
+    }
+    const errors = []
+    const ctx = { log: Object.assign(() => {}, { warn() {}, info() {}, error: (...a) => errors.push(a.join(' ')) }) }
+    try {
+      await handler(ctx, { method: 'POST', headers: { 'x-forwarded-for': `10.5.0.${++n}` }, body: { ...good, 'Listing Tier': 'Approved listing' } })
+      assert.strictEqual(ctx.res.status, 500)
+      assert(errors.some(e => /team email failed/.test(e) && /rejected by ACS/.test(e)), 'failure not logged')
+      assert(!errors.join(' ').includes('jane@example.com'), 'submitter details must not be logged')
+    } finally { FakeEmailClient.prototype.beginSend = orig }
+  })
+  await t('the team email failing but a tracking issue created still counts as received', async () => {
+    process.env.GITHUB_TOKEN = 'x'
+    const origFetch = global.fetch
+    global.fetch = async (url, opts) => {
+      if (String(url).includes('/issues') && opts && opts.method === 'POST') return { ok: true, status: 201, json: async () => ({ number: 43, html_url: 'https://github.com/odipa/odipa-privacy-tools/issues/43' }) }
+      return { ok: true, status: 200, json: async () => ({ size: 42 }) }
+    }
+    const orig = FakeEmailClient.prototype.beginSend
+    FakeEmailClient.prototype.beginSend = async function (m) {
+      if (m.content.subject.startsWith('Tool Submission')) throw new Error('rejected by ACS')
+      return orig.call(this, m)
+    }
+    try {
+      const r = await post({ ...good, 'Listing Tier': 'Approved listing' })
+      assert.deepStrictEqual([r.status, r.body.issueNumber], [200, 43])
+    } finally { FakeEmailClient.prototype.beginSend = orig; global.fetch = origFetch; delete process.env.GITHUB_TOKEN }
   })
   await t('a submitter cannot inject html into their own acknowledgment', async () => {
     sent.length = 0

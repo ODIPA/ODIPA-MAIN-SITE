@@ -10,7 +10,7 @@ const { checkRateLimit, getClientIp } = require('../_shared/rateLimiter')
 const GITHUB_OWNER = 'odipa'
 const GITHUB_REPO  = 'odipa-privacy-tools'
 
-async function openGitHubIssue({ toolName, github, description, authorName, authorEmail, category, lang, tier }) {
+async function openGitHubIssue({ toolName, github, description, authorName, category, lang, tier }) {
   const token = process.env.GITHUB_TOKEN
   if (!token) {
     // Non-fatal — email still sends, issue just won't be created
@@ -21,7 +21,9 @@ async function openGitHubIssue({ toolName, github, description, authorName, auth
   const body = [
     `## Tool Submission`,
     ``,
-    `**Submitted by:** ${authorName} (${authorEmail})`,
+    // The tools repo is public, so the email address stays out of the issue. The team has it in the submission email.
+    `**Submitted by:** ${authorName}`,
+    `**Contact:** see the submission email sent to the dev team address`,
     `**Category:** ${category || '—'}`,
     `**Language:** ${lang || '—'}`,
     `**GitHub:** ${github}`,
@@ -169,9 +171,9 @@ module.exports = async function handler(context, req) {
     }
 
     // Run email + GitHub issue creation in parallel
-    const [, issue] = await Promise.allSettled([
+    const [mail, issue] = await Promise.allSettled([
       sendFormEmail({
-        to:      'dev@odipa.org',
+        to:      process.env.DEV_TEAM_ADDRESS || 'dev@odipa.org',
         subject: `Tool Submission: ${toolName} — ${authorName}`,
         replyTo: authorEmail,
         fields: {
@@ -193,10 +195,23 @@ module.exports = async function handler(context, req) {
           'Agreed to Standards': agree,
         },
       }),
-      openGitHubIssue({ toolName, github, description, authorName, authorEmail, category, lang }),
+      openGitHubIssue({ toolName, github, description, authorName, category, lang, tier }),
     ])
 
     const issueResult = issue.status === 'fulfilled' ? issue.value : null
+
+    // The team email used to be dropped here without a trace, so a lost submission looked
+    // like a good one. Log the reason (never the submission itself). If the team heard
+    // nothing at all, no email and no tracking issue, tell the submitter to try again.
+    if (mail.status === 'rejected') {
+      context.log.error('Tool submission team email failed:', mail.reason && mail.reason.acsCode, mail.reason && mail.reason.message)
+    }
+    if (issue.status === 'rejected') {
+      context.log.error('Tool submission GitHub issue failed:', issue.reason && issue.reason.message)
+    }
+    if (mail.status === 'rejected' && !issueResult) {
+      return respond(context, 500, { error: 'Failed to send. Please try again.' })
+    }
     context.log.info('Tool submission processed', { toolName, issue: issueResult })
 
     // Acknowledgment to the submitter. Repeats the arrangement they chose, states the

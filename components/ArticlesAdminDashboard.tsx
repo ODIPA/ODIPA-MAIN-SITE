@@ -4,16 +4,21 @@
  * ODIPA Articles Admin Dashboard
  * Draft, preview, publish and email ad hoc articles. The admin key is held in
  * component memory only and sent solely to ODIPA's own API. Nothing is public
- * until Publish, and nothing is emailed until a send button is pressed.
+ * until Publish, nothing is emailed until a send button is pressed, and nothing
+ * is posted to social media until a post button is pressed.
  */
 
 import { useState } from 'react'
 import ArticleBody, { Block } from '@/components/ArticleBody'
-import { STARTER_ARTICLE } from '@/data/articles-starter'
+import CommentModerationPanel from '@/components/CommentModerationPanel'
+import SocialPublish, { SocialRecord } from '@/components/SocialPublish'
+import { STARTER_ARTICLE, ID_CHECK_ARTICLE, PHISHING_ARTICLE } from '@/data/articles-starter'
 
 type Row = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string
   status: 'draft' | 'published'; updatedAt: string; publishedAt: string; emailedAt: string; emailedCount: number; emailRemaining?: number
+  postLinkedin?: string; postShort?: string; postsAt?: string
+  social?: SocialRecord
 }
 type Preview = { blocks: Block[]; sources: { label: string; href: string }[]; problems: string[] }
 
@@ -58,9 +63,15 @@ export default function ArticlesAdminDashboard() {
     return d.articles as Row[]
   })
 
-  const open = (r: Row) => { setPosts(null); setForm({ slug: r.slug, title: r.title, summary: r.summary, author: r.author, body: r.body, sources: r.sources }); setPreview(null); setMsg('') }
+  const open = (r: Row) => {
+    setPosts(r.postLinkedin && r.postShort ? { linkedin: r.postLinkedin, short: r.postShort, published: r.status === 'published' } : null)
+    setForm({ slug: r.slug, title: r.title, summary: r.summary, author: r.author, body: r.body, sources: r.sources }); setPreview(null)
+    setMsg(r.postLinkedin && r.postShort ? 'Social posts were drafted with this article. If you edit the article, regenerate them.' : '')
+  }
   const startNew = () => { setForm(blank); setPreview(null); setPosts(null); setMsg('') }
   const startVoter = () => { setForm({ ...blank, ...STARTER_ARTICLE }); setPreview(null); setPosts(null); setMsg('Loaded the voter privacy article. Confirm the author, check every claim against the sources, then save a draft.') }
+  const startIdCheck = () => { setForm({ ...blank, ...ID_CHECK_ARTICLE }); setPreview(null); setPosts(null); setMsg('Loaded the ID check article. Confirm the author, check every claim against the sources, then save a draft.') }
+  const startPhishing = () => { setForm({ ...blank, ...PHISHING_ARTICLE }); setPreview(null); setPosts(null); setMsg('Loaded the phishing article. Confirm the author, check every claim against the sources, then save a draft.') }
 
   const save = () => run(async () => {
     const d = await call('/api/articles', { method: 'POST', body: { action: 'save', ...form } })
@@ -88,9 +99,11 @@ export default function ArticlesAdminDashboard() {
 
   const genPosts = () => run(async () => {
     setMsg('Drafting the posts from the saved article. This takes about 15 seconds.')
-    const d = await call('/api/articles-social', { method: 'POST', body: { slug: form.slug } })
+    const d = await call('/api/articles-social', { method: 'POST', body: { slug: form.slug, save: true } })
     setPosts({ linkedin: d.linkedin, short: d.short, published: d.published })
-    setMsg(d.published ? 'Posts drafted. Read them, edit if needed, copy and post them yourself.' : 'Posts drafted, but the article is not published yet, so the link will not work until you publish it.')
+    const list = await call('/api/articles?all=1')
+    setRows(list.articles)
+    setMsg(d.published ? 'Posts drafted. Read them, edit if needed, then post them.' : 'Posts drafted, but the article is not published yet, so the link will not work until you publish it.')
   })
 
   const copy = async (which: string, text: string) => {
@@ -121,9 +134,11 @@ export default function ArticlesAdminDashboard() {
     }
     const list = await call('/api/articles?all=1')
     setRows(list.articles)
+    const unsure = d.unconfirmed ? ` ${d.unconfirmed} could not be confirmed and will not be sent again.` : ''
+    const limit = d.limited ? " Azure's sending limit was reached. Wait before you resume." : ''
     setMsg(d.done
-      ? `Sent to all ${d.total} confirmed subscribers.`
-      : `Stopped with ${d.remaining} of ${d.total} not yet sent${d.failed ? ` (${d.failed} failed on the last try)` : ''}. Anyone already sent is not sent again. Use Resume on the article to send to the rest.`)
+      ? (unsure ? `Finished. ${d.sent} of ${d.total} sent.${unsure}` : `Sent to all ${d.total} confirmed subscribers.`)
+      : `Stopped with ${d.remaining} of ${d.total} not yet sent${d.failed ? ` (${d.failed} failed on the last try)` : ''}. Anyone already sent is not sent again. Use Resume on the article to send to the rest.${limit}${unsure}`)
   }
 
   const resumeSend = (slug: string) => run(async () => {
@@ -167,12 +182,16 @@ export default function ArticlesAdminDashboard() {
           {msg && <button type="button" onClick={() => setMsg('')} aria-label="Dismiss message" className="font-mono text-[11px] underline flex-shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">Dismiss</button>}
         </div>
 
+        {rows && <CommentModerationPanel call={call} setMsg={setMsg} />}
+
         {rows && (
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <div className="flex flex-wrap items-center gap-3 mb-4">
               <h2 className="font-display text-xl font-bold text-navy mr-auto">Your articles</h2>
               <button onClick={startNew} className={`${btn} border border-navy text-navy`}>New article</button>
               <button onClick={startVoter} className={`${btn} border border-navy text-navy`}>Start from the voter privacy article</button>
+              <button onClick={startIdCheck} className={`${btn} border border-navy text-navy`}>Start from the ID check article</button>
+              <button onClick={startPhishing} className={`${btn} border border-navy text-navy`}>Start from the phishing article</button>
             </div>
             {rows.length === 0 ? <p className="text-[14px] text-slate-500">No articles yet.</p> : (
               <ul className="divide-y divide-slate-100">
@@ -222,7 +241,7 @@ export default function ArticlesAdminDashboard() {
             {form.slug && (
               <div className="border-t border-slate-200 pt-4 space-y-3">
                 <h3 className="font-semibold text-navy text-[15px]">Social media posts</h3>
-                <p className="text-[13px] text-slate-600">Drafts a LinkedIn post and a short post for X, Bluesky and Mastodon from the saved article. Nothing is posted for you. Save your edits first.</p>
+                <p className="text-[13px] text-slate-600">Drafts a LinkedIn post and a short post for X, Bluesky and Mastodon from the saved article. Nothing is posted until you press a post button. Save your edits first.</p>
                 <button onClick={genPosts} disabled={busy} className={`${btn} border border-navy text-navy`}>{posts ? 'Regenerate posts' : 'Generate social posts'}</button>
                 {posts && (
                   <div className="grid md:grid-cols-2 gap-4">
@@ -239,9 +258,16 @@ export default function ArticlesAdminDashboard() {
                         <button onClick={() => copy('sh', posts.short)} aria-label="Copy the short post" className="font-mono text-[11px] text-navy underline">{copied === 'sh' ? 'Copied' : 'Copy'}</button>
                       </div>
                       <textarea id="p-sh" aria-describedby="p-sh-count" value={posts.short} onChange={e => setPosts({ ...posts, short: e.target.value })} rows={10} className={field} />
-                      <p id="p-sh-count" className={`text-[11px] mt-1 ${posts.short.length > 280 ? 'text-red-600' : 'text-slate-500'}`}>{posts.short.length} characters{posts.short.length > 280 ? ', too long for X' : ''}</p>
+                      <p id="p-sh-count" className={`text-[11px] mt-1 ${posts.short.length > 280 ? 'text-red-600' : 'text-slate-500'}`}>{posts.short.length} characters{posts.short.length > 280 ? ', may be too long for X' : ''}</p>
                     </div>
                   </div>
+                )}
+                {posts && (
+                  <SocialPublish key={`${form.slug}|${current?.postsAt || ''}`} endpoint="/api/articles-post" target={{ slug: form.slug }} noun="article"
+                      cardFooter="Read it at odipa.org/articles" unpublishedNote="Publish the article before posting, so the link works."
+                      title={current?.title || form.title}
+                    published={current?.status === 'published'} linkedin={posts.linkedin} short={posts.short} record={current?.social || {}}
+                    call={call} setMsg={setMsg} onPosted={async () => { const list = await call('/api/articles?all=1'); setRows(list.articles) }} />
                 )}
               </div>
             )}

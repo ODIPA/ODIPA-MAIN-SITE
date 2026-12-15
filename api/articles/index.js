@@ -2,7 +2,8 @@
  * ODIPA Articles, /api/articles
  *
  * Public GET:
- *   /api/articles               published articles, newest first (no body)
+ *   /api/articles               published articles with like and comment counts,
+ *                               most liked first, then newest (no body)
  *   /api/articles?slug=x        one published article with its parsed body
  * Admin (header x-admin-key, same check as every admin endpoint):
  *   GET  /api/articles?all=1            every article including drafts
@@ -15,6 +16,8 @@
 const { isAdminRequest } = require('../_shared/adminAuth')
 const { respond } = require('../_shared/mailer')
 const A = require('../_shared/articles')
+const { allLikes, deleteLikes } = require('../_shared/likes')
+const { approvedCounts, deleteForArticle: deleteComments } = require('../_shared/comments')
 
 function reply(context, status, body, cache) {
   context.res = {
@@ -22,6 +25,15 @@ function reply(context, status, body, cache) {
     headers: { 'Content-Type': 'application/json', 'Cache-Control': cache || 'no-store' },
     body: JSON.stringify(body),
   }
+}
+
+/** Published articles for the list page. If the counts cannot be read, the list still loads. */
+async function publicList(context, published) {
+  const [likes, comments] = await Promise.all([allLikes, approvedCounts].map(read =>
+    read().catch(err => { context.log.warn('article counts unavailable:', err.message); return null })))
+  return published
+    .map(e => Object.assign(A.toPublic(e), likes && { likes: likes[e.rowKey] || 0 }, comments && { comments: comments[e.rowKey] || 0 }))
+    .sort((a, b) => (b.likes || 0) - (a.likes || 0) || String(b.publishedAt).localeCompare(String(a.publishedAt)))
 }
 
 module.exports = async function handler(context, req) {
@@ -43,8 +55,8 @@ module.exports = async function handler(context, req) {
       }
       const all = await A.listArticles()
       if (admin && q.all) return reply(context, 200, { articles: all.map(A.toAdmin) })
-      const published = all.filter(e => e.status === 'published').sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)))
-      return reply(context, 200, { articles: published.map(A.toPublic) }, publicCache)
+      const published = all.filter(e => e.status === 'published')
+      return reply(context, 200, { articles: await publicList(context, published) }, publicCache)
     }
 
     if (req.method !== 'POST') return reply(context, 405, { error: 'Method not allowed' })
@@ -96,6 +108,8 @@ module.exports = async function handler(context, req) {
     }
     if (action === 'delete') {
       await A.deleteArticle(slug)
+      await deleteLikes(slug)
+      await deleteComments(slug)
       return reply(context, 200, { ok: true })
     }
     return reply(context, 400, { error: 'Unknown action' })

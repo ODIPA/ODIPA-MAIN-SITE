@@ -1,10 +1,13 @@
 /**
  * ODIPA Articles Social, POST /api/articles-social
- * Admin-only (x-admin-key). Body: { slug }
+ * Admin-only (x-admin-key). Body: { slug, save? }
  * Drafts a LinkedIn post and a short post (X, Bluesky, Mastodon) for one saved
- * article, using only the article's own text. Nothing is posted anywhere, an
- * editor copies the text and posts it by hand. One short model call with no web
+ * article, using only the article's own text. This endpoint posts nothing. An
+ * editor reads the text, then copies it or presses a post button
+ * (/api/articles-post). One short model call with no web
  * search, well inside the 45 second limit.
+ * With save: true the two posts are also stored on the article, so a draft opens
+ * in the admin with its posts ready. The daily draft run uses this.
  */
 const { isAdminRequest } = require('../_shared/adminAuth')
 const { respond } = require('../_shared/mailer')
@@ -49,7 +52,7 @@ module.exports = async function handler(context, req) {
       headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5',
-        max_tokens: 800,
+        max_tokens: 2500,
         system,
         messages: [{ role: 'user', content: text.slice(0, 20000) }],
       }),
@@ -58,14 +61,24 @@ module.exports = async function handler(context, req) {
     const data = await res.json()
     const out = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').replace(/```json|```/g, '')
     const s = out.indexOf('{'), e = out.lastIndexOf('}')
-    if (s < 0 || e <= s) return respond(context, 502, { error: 'Generation returned an unexpected format. Try again.' })
+    if (s < 0 || e <= s) {
+      // Keep the reason in the log, so a bad reply can be told apart from one that ran out of room.
+      context.log.error('articles-social bad format, stop_reason:', data.stop_reason, 'start:', out.slice(0, 200))
+      return respond(context, 502, { error: data.stop_reason === 'max_tokens' ? 'Generation ran out of room. Try again.' : 'Generation returned an unexpected format. Try again.' })
+    }
     let posts
     try { posts = JSON.parse(out.slice(s, e + 1)) } catch (err) {
-      return respond(context, 502, { error: 'Generated JSON could not be parsed. Try again.' })
+      context.log.error('articles-social bad JSON, stop_reason:', data.stop_reason, 'start:', out.slice(0, 200))
+      return respond(context, 502, { error: data.stop_reason === 'max_tokens' ? 'Generation ran out of room. Try again.' : 'Generated JSON could not be parsed. Try again.' })
+    }
+    const linkedin = noDash(posts.linkedin).slice(0, 3000)
+    const short = noDash(posts.short).slice(0, 500)
+    if ((req.body || {}).save === true && linkedin && short) {
+      await A.patchArticle(ent.rowKey, { postLinkedin: linkedin, postShort: short, postsAt: new Date().toISOString() })
     }
     return respond(context, 200, {
-      linkedin: noDash(posts.linkedin).slice(0, 3000),
-      short: noDash(posts.short).slice(0, 500),
+      linkedin,
+      short,
       published: ent.status === 'published',
       url,
     })

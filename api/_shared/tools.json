@@ -261,6 +261,39 @@
         "JavaScript"
       ],
       "reviewNotes": "Reviewed November 2026 at commit 0066d78, which the maker published on November 17 to upgrade the XML parser dependency after our earlier scan flagged advisories in the version before it. The repository has no release tag, so approval attaches to this pinned commit. The code reads local files, writes only a separate output file and has no network imports. One dependency, pdf-lib, has not been updated since 2022, and the maker has not said whether it will be replaced. The command line help prints referral links to the maker's website, and ODIPA does not promote tools or companies. The maker was told that the hosted website is not covered by this listing."
+    },
+    {
+      "id": "tarnkappe",
+      "name": "Tarnkappe",
+      "tagline": "A small library that finds personal details such as names, addresses, phone numbers and emails in text, so they can be flagged or hidden. It runs on your own computer.",
+      "desc": "A Python library for finding personal data in English, German, French and Spanish text. It marks names, organisations, addresses, postcodes, phone numbers, emails, bank and card numbers, IP addresses and some national ID numbers, and can replace them with labels such as [LAST_NAME]. It runs on a plain CPU with three runtime dependencies, and it can also run as a small local web service. Our source review found no network code, no analytics and no tracking in the library, and the maker's own tests pass. The library can miss personal details, especially in informal text such as social media posts, so do not rely on it alone to make text anonymous. The optional web service has no sign in and no rate limiting, so keep it on a private network. The library has not had an independent security audit, and the repository has no security policy file. The model weights are under a share alike licence that differs from the code licence. This approval applies only to v0.8.2. The maker's separate hosted service, BetterPrivacy, was not reviewed and is not part of this listing.",
+      "category": "Personal Data Detection",
+      "author": "Nader Cserny",
+      "authorHandle": "@ncserny",
+      "lang": "Python",
+      "platform": [
+        "Python Package",
+        "Web API"
+      ],
+      "license": "Apache-2.0 (code), CC BY-SA 4.0 (model weights)",
+      "github": "https://github.com/ncserny/betterprivacy-tarnkappe",
+      "docs": "https://github.com/ncserny/betterprivacy-tarnkappe/tree/v0.8.2",
+      "stars": 0,
+      "featured": false,
+      "status": "approved",
+      "maintainer": "community",
+      "approvedDate": "2026-12",
+      "reviewedCommit": "369f5bf",
+      "reviewScope": "Review covered the Python package in the tarnkappe folder at tag v0.8.2, not the BetterPrivacy hosted service, the training scripts or the model training data. A search of the package source found no network imports, no analytics or tracking code and no sign in or rate limiting on the optional web service. The maker's own test suite passed in an isolated session, with 47 tests passing once the Faker package was installed. The review was not a line by line read of every module. The model's accuracy figures were not reproduced, and the web service was not tested for security. The repository has no lockfile and its dependencies are not pinned, so no dependency audit was run. No independent security audit exists.",
+      "tags": [
+        "PII detection",
+        "personal data",
+        "redaction",
+        "GDPR",
+        "text",
+        "Python"
+      ],
+      "reviewNotes": "Reviewed December 2026 at tag v0.8.2, commit 369f5bf, which the maker merged on December 2, 2026. Approval attaches to this tag. The code is under Apache 2.0, while the bundled model weights are under CC BY-SA 4.0, a share alike licence that differs from the code licence. One test file needs the Faker package, which the maker lists only for training, so install it before running the tests. The library can miss personal details, so it should not be the only step used to anonymise text. The repository has no security policy file. The maker confirmed this listing text by email on December 4, 2026, and was told that the hosted BetterPrivacy service is not covered by this listing."
     }
   ],
   "communityProjects": [

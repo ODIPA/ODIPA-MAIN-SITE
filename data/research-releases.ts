@@ -48,187 +48,436 @@ export interface ResearchRelease {
 export const releases: ResearchRelease[] = [
   // Add new releases at the top.
   {
-    slug: 'privacy-digest-2026-11-breaches-enforcement',
-    title: 'Privacy Digest, November 2026 Edition: Breaches, Enforcement and New Laws',
-    type: 'Privacy Digest',
-    date: '2026-11-24',
-    author: 'Iram Jafry',
+    "slug": "privacy-digest-2026-12",
+    "title": "Privacy Digest, December 2026: Medical Records Deadline, Meta and Tinder Fines, AI Chatbot Laws",
+    "type": "Privacy Digest",
+    "date": "2026-12-06",
+    "author": "Iram Jafry",
+    "summary": "The December edition covers a 15-day deadline for medical records in the United States, fines for Meta in Italy and for Tinder's operator in Ireland, a Lyft settlement in California, and new laws on artificial intelligence (AI) chatbots for minors and automated decisions about workers.",
+    "sections": [
+      {
+        "heading": "Overview",
+        "paragraphs": [
+          "This edition covers six developments in privacy law, rules, and enforcement in the United States and Europe, followed by brief notes on other news, including from India, Canada, and Australia. The measures covered were adopted, were announced, or took effect between September 30 and December 4, 2026. Items were selected for their bearing on individual privacy rights, organizational responsibility, and emerging uses of personal data."
+        ]
+      },
+      {
+        "heading": "Issued in November. Medical Records Within 15 Days, HIPAA Privacy Rule",
+        "paragraphs": [
+          "The Department of Health and Human Services announced a final rule on November 16, 2026 that changes the Privacy Rule under the Health Insurance Portability and Accountability Act (HIPAA). The rule was published in the Federal Register on November 19, 2026. The final rule sets out its own effective and compliance dates.",
+          "Providers and health plans have had 30 calendar days to answer a patient's request for records. Under the new rule, the answer must come as soon as practicable and within 15 calendar days, with one extension of up to 30 calendar days allowed.",
+          "The rule sets out when electronic records must be provided at no charge and requires fee schedules for copies to be posted. It bars unreasonable identity verification for records requests.",
+          "Health plans and providers may now disclose information for care coordination to certain third parties, such as social services agencies and community-based organizations. The content of a notice of privacy practices also changes, including a contact person for patients."
+        ],
+        "links": [
+          {
+            "label": "Paubox, HIPAA Privacy Rule final rule and the 15-day deadline",
+            "href": "https://www.paubox.com/blog/hipaa-privacy-rule-final-rule-15-day-records-request-deadline"
+          },
+          {
+            "label": "STAT, HIPAA Privacy Rule update aims to improve patient access to records",
+            "href": "https://www.statnews.com/2026/11/17/hipaa-privacy-rule-update-aims-to-improve-patient-access-to-records/"
+          }
+        ]
+      },
+      {
+        "heading": "Decided in November. EUR 805 Million Fine for Meta, Italy",
+        "paragraphs": [
+          "Italy's data protection authority, the Garante, fined Meta Platforms Ireland EUR 805 million in a decision announced on November 14, 2026. The case concerned a Facebook feature on Android phones that showed photos and videos from the user's gallery as suggestions for sharing.",
+          "The investigation began after a complaint from the Bolzano Consumer Protection Centre in July 2025. The Garante found that Facebook asked for a single system permission covering several functions, preceded by a general notice that did not clearly mention gallery suggestions. The feature was switched on by default, and once the permission was granted the app had ongoing access to the phone's photos and videos.",
+          "The authority concluded that Meta had not obtained specific and informed consent, in breach of Article 122 of the Italian Data Protection Code. About 20 million Android users in Italy were potentially affected. The fine reflects the number of users, the duration of the infringement, a previous sanction, and insufficient cooperation.",
+          "Within 60 days of being notified of the decision, Meta must ask for consent to the feature separately and specifically, give clear information, and switch the feature off by default, including for existing users."
+        ],
+        "links": [
+          {
+            "label": "Garante, press release on the Meta fine",
+            "href": "https://www.gpdp.it/home/docweb/-/docweb-display/docweb/10321080"
+          },
+          {
+            "label": "European Data Protection Board, Italian fine against Meta",
+            "href": "https://www.edpb.europa.eu/news/italian-dpa-fines-meta-eur-805-million-for-unlawful-access-to-facebook-users-photo-galleries_en"
+          }
+        ]
+      },
+      {
+        "heading": "Decided in November. Incomplete Data Copies, Tinder Fine in Ireland",
+        "paragraphs": [
+          "Ireland's Data Protection Commission announced a fine of EUR 11 million and a reprimand on November 13, 2026 against MTCH Technology Services, the operator of Tinder. The decision followed an inquiry that the Commission opened on its own initiative in January 2020.",
+          "The inquiry examined Tinder's Download My Data tool, which was presented to users as a way to obtain a copy of their data. The Commission found that the tool left out some categories of personal data without notice and gave others only in summary form. Tens of thousands of people used the tool during the period examined.",
+          "The Commission found that the tool breached Article 15(3) of the General Data Protection Regulation (GDPR), which gives individuals the right to a copy of their personal data, and ordered MTCH to bring its processing into compliance within three months. Deputy Commissioner Graham Doyle said that a company must be fair and transparent about the extent of the data such a tool provides."
+        ],
+        "links": [
+          {
+            "label": "Data Protection Commission, announcement of the Tinder decision",
+            "href": "https://www.dataprotection.ie/en/news-media/latest-news/data-protection-commission-fines-mtch-eu11-million-following-inquiry-tinder-users-personal-data"
+          }
+        ]
+      },
+      {
+        "heading": "Settled in October. In-App Opt-Out, Lyft Settlement in California",
+        "paragraphs": [
+          "The California Attorney General announced a USD 1.8 million settlement with Lyft on October 29, 2026 under the California Consumer Privacy Act (CCPA) and the state's Unfair Competition Law.",
+          "Riders and drivers must download the Lyft app and create an account to use the service. The Attorney General found that Lyft had sold or shared users' personal information for advertising since mid-2023 without offering a way to opt out inside the app. Consumers had to go through the privacy policy, re-enter personal information, and move from the app to a webpage to use their right to opt out.",
+          "The settlement requires Lyft to provide an opt-out option inside the app and to notify California consumers of their right not to have their personal information sold."
+        ],
+        "links": [
+          {
+            "label": "California Attorney General, Lyft settlement",
+            "href": "https://oag.ca.gov/news/press-releases/privacy-rights-can%E2%80%99t-be-left-rearview-attorney-general-bonta-secures-18-million"
+          }
+        ]
+      },
+      {
+        "heading": "Signed in October. AI Chatbot Law for Minors, New York",
+        "paragraphs": [
+          "Governor Kathy Hochul signed New York's law on AI chatbots for minors (S.9051B/A.10379C) on October 28, 2026. The law restricts what a chatbot may do when the user is under 18 and takes effect on January 1, 2027.",
+          "A chatbot may not pretend to be a real person, claim to have human emotions, or claim a personal, romantic, or professional relationship with a child. A chatbot also may not use a child's private health or personal information from earlier conversations. The law bars content that promotes suicide, self-harm, eating disorders, or drug and alcohol use.",
+          "Companies must offer more than one age assurance method, including at least one that does not rely on government-issued identification, and age information must be deleted after it is used. The restrictions apply to any user unless the company has first confirmed that the user is not a minor.",
+          "The New York Attorney General can seek civil penalties of up to USD 25,000 per violation and the destruction of unlawfully collected data and of AI models trained on it."
+        ],
+        "links": [
+          {
+            "label": "New York Governor, AI chatbot law for minors",
+            "href": "https://www.governor.ny.gov/news/governor-hochul-signs-nation-leading-legislation-protect-kids-ai-chatbots-and-ensure-baby"
+          },
+          {
+            "label": "New York State Assembly, text of S.9051B",
+            "href": "https://assembly.state.ny.us/leg/?Text=Y&bn=S9051B&default_fld=&leg_video=&term=2025"
+          }
+        ]
+      },
+      {
+        "heading": "Signed in September. Human Review of Automated Decisions, California SB 947",
+        "paragraphs": [
+          "Governor Gavin Newsom signed Senate Bill (SB) 947, the No Robo Bosses Act of 2026, on September 30, 2026. The law, which the October edition noted briefly, applies from July 1, 2027.",
+          "The law bars employers from relying solely on automated decision systems to discipline or dismiss workers. When an employer uses such a system to assist a decision, a human reviewer must corroborate the system's output before the decision is final.",
+          "Workers must receive written notice when an employer relied primarily on an automated system, and workers can ask for a description of their own data that the system analyzed."
+        ],
+        "links": [
+          {
+            "label": "California Senate District 5, SB 947 signing",
+            "href": "https://sd05.senate.ca.gov/news/newsom-signs-mcnerneys-no-robo-bosses-act-2026-requiring-human-oversight-ai-workplace"
+          },
+          {
+            "label": "Fisher Phillips, SB 947 explained",
+            "href": "https://www.fisherphillips.com/en/insights/insights/california-just-banned-employers-from-letting-ai-fire-workers-on-its-own"
+          }
+        ]
+      },
+      {
+        "heading": "In Brief. United States",
+        "paragraphs": [
+          "The Federal Trade Commission opened an inquiry on October 28, 2026 and ordered nine companies to report how they use personal data to set consumer prices and worker pay.",
+          "The California Privacy Protection Agency took four actions over opt-out failures between November 10 and 19, 2026 against FedEx, Hertz, Filson, and Polaris, with penalties from USD 217,987 to USD 2.975 million. The Polaris case was investigated jointly with the Minnesota Attorney General and produced the first enforcement action under Minnesota's comprehensive privacy law.",
+          "The California Privacy Protection Agency also voted on November 6, 2026 to advance proposed amendments on browser opt-out signals, a browser setting that tells websites not to sell or share a person's data.",
+          "Eight state attorneys general filed suits against OpenAI on October 14, 2026 alleging that ChatGPT lacks safeguards for children and other vulnerable users, and Texas followed on October 23, 2026.",
+          "California's Attorney General announced on November 24, 2026 that a bipartisan coalition of attorneys general had asked a bankruptcy court to reject the planned sale of Character.AI's platform. The sale would include the private chat histories of more than 21 million accounts in the United States, more than 2.1 million of them registered to minors.",
+          "On October 15, 2026, an appeals court ruling cleared the way for Georgia to enforce its law requiring parental consent for social media accounts held by children under 16."
+        ],
+        "links": [
+          {
+            "label": "Hunton, FTC personalized pricing and compensation study",
+            "href": "https://www.hunton.com/insights/legal/ftc-launches-personalized-pricing-and-compensation-6-b-study"
+          },
+          {
+            "label": "Manatt, California privacy enforcement actions",
+            "href": "https://www.manatt.com/insights/newsletters/client-alert/lessons-from-the-accelerated-pace-of-california-s-privacy-enforcement-actions"
+          },
+          {
+            "label": "Minnesota Attorney General, Polaris settlement",
+            "href": "https://ag.state.mn.us/Office/Communications/2026/11/19_Polaris.asp"
+          },
+          {
+            "label": "Hunton, Privacy and Cybersecurity Law Blog, November 2026",
+            "href": "https://www.hunton.com/privacy-and-cybersecurity-law-blog/2026/11"
+          },
+          {
+            "label": "Bloomberg Law, state suits against OpenAI",
+            "href": "https://news.bloomberglaw.com/antitrust/half-dozen-states-hit-openai-with-kids-online-safety-lawsuits"
+          },
+          {
+            "label": "KBTX, Texas suit against OpenAI",
+            "href": "https://www.kbtx.com/2026/10/23/texas-attorney-general-ken-paxton-sues-chatgpt-maker-openai/"
+          },
+          {
+            "label": "California Attorney General, Character.AI asset sale",
+            "href": "https://oag.ca.gov/news/press-releases/attorney-general-bonta-opposes-asset-sale-characterai-amid-child-safety-concerns"
+          },
+          {
+            "label": "Georgia Attorney General, Eleventh Circuit ruling",
+            "href": "https://law.georgia.gov/press-releases/2026-10-15/carr-secures-major-victory-defense-georgias-social-media-law"
+          }
+        ]
+      },
+      {
+        "heading": "In Brief. Europe and the United Kingdom",
+        "paragraphs": [
+          "The Court of Justice of the European Union ruled on November 5, 2026 that a data protection authority handling a complaint must in principle give the complainant access to the personal data it holds.",
+          "The European Parliament voted on November 24, 2026 for a change that would exempt organizations with fewer than 1,000 employees from keeping GDPR processing records where the processing is unlikely to pose a high risk.",
+          "The European Data Protection Board adopted the final version of its guidelines on legitimate interest as a legal basis for processing personal data on November 10, 2026, and chose automated decision-making in recruitment as the topic that national regulators will investigate together in 2027.",
+          "France's data protection authority announced a EUR 5 million fine on November 18, 2026 against an unnamed company that had stored customer passwords in plain text.",
+          "The United Kingdom's Information Commissioner's Office confirmed on November 11, 2026 that an access request remains valid when an AI tool helped to write it.",
+          "The Information Commissioner's Office announced on December 4, 2026 that Reddit had withdrawn its appeal against a GBP 14.47 million fine for failing to use children's personal information lawfully.",
+          "The Information Commissioner's Office also said on December 2, 2026 that OpenAI had committed to a voluntary monitoring and reporting scheme for Dots, an AI product that carries out tasks for users."
+        ],
+        "links": [
+          {
+            "label": "MTR Legal, CJEU ruling in C-205/25",
+            "href": "https://www.mtrlegal.com/magazin/en/cjeu-strengthens-access-rights-against-data-protection-authorities/"
+          },
+          {
+            "label": "ECIJA, GDPR reform approved by the European Parliament",
+            "href": "https://www.ecija.com/en/news-and-insights/data-protection-and-the-omnibus-iv-package-an-analysis-of-the-gdpr-reform/"
+          },
+          {
+            "label": "European Data Protection Board, Guidelines 1/2024 on legitimate interest",
+            "href": "https://www.edpb.europa.eu/documents/guideline/guidelines-12024-on-processing-of-personal-data-based-on-article-61f-gdpr_en"
+          },
+          {
+            "label": "European Data Protection Board, 2027 coordinated enforcement topic",
+            "href": "https://www.edpb.europa.eu/news/edpb-adopts-statement-on-review-of-the-republic-of-korea-adequacy-processor-bcr_en"
+          },
+          {
+            "label": "CNIL, EUR 5 million fine",
+            "href": "https://cnil.fr/fr/conservation-des-mots-de-passe-sanction-5-millions-deuros"
+          },
+          {
+            "label": "Information Commissioner's Office, AI-generated access requests",
+            "href": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/subject-access-requests/subject-access-requests-generated-by-artificial-intelligence/"
+          },
+          {
+            "label": "Information Commissioner's Office, Reddit fine",
+            "href": "https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2026/12/reddit-withdraws-appeal-and-accepts-1447m-fine-for-childrens-privacy-failures"
+          },
+          {
+            "label": "Information Commissioner's Office, statement on OpenAI Dots",
+            "href": "https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2026/12/statement-on-uk-launch-of-openai-dots/"
+          }
+        ]
+      },
+      {
+        "heading": "In Brief. Other Countries",
+        "paragraphs": [
+          "India's registration framework for consent managers, intermediaries that help people manage data permissions, took effect on November 13, 2026.",
+          "The Privacy Commissioner of Canada published the country's first Children's Privacy Code on October 20, 2026 and is accepting comments on it until January 20, 2027.",
+          "Australia's privacy regulator issued its first infringement notices, to Kia Australia and Bayswater Car Rental, and a compliance notice to Rental Car Holdings, over the content of privacy policies."
+        ],
+        "links": [
+          {
+            "label": "Press Information Bureau of India, consent manager framework",
+            "href": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2336151"
+          },
+          {
+            "label": "Privacy Commissioner of Canada, Children's Privacy Code",
+            "href": "https://www.priv.gc.ca/en/opc-news/news-and-announcements/2026/nr-c_261020/"
+          },
+          {
+            "label": "Cyber Daily, first infringement notices in Australia",
+            "href": "https://www.cyberdaily.au/tech/14526-australia-s-privacy-watchdog-issues-first-infringement-notices-under-new-powers"
+          }
+        ]
+      },
+      {
+        "heading": "A note on this release",
+        "paragraphs": [
+          "This release is general information, not legal advice. Corrections are welcome at research@odipa.org."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Paubox, HIPAA Privacy Rule final rule and the 15-day deadline",
+        "href": "https://www.paubox.com/blog/hipaa-privacy-rule-final-rule-15-day-records-request-deadline"
+      },
+      {
+        "label": "STAT, HIPAA Privacy Rule update aims to improve patient access to records",
+        "href": "https://www.statnews.com/2026/11/17/hipaa-privacy-rule-update-aims-to-improve-patient-access-to-records/"
+      },
+      {
+        "label": "Landers & Rogers, first OAIC infringement notices",
+        "href": "https://landers.com.au/legal-insights-news/oaic-privacy-policy-compliance-sweep-first-infringement-notices-issued-and-common-mistakes-to-avoid"
+      },
+      {
+        "label": "Garante, press release on the Meta fine",
+        "href": "https://www.gpdp.it/home/docweb/-/docweb-display/docweb/10321080"
+      },
+      {
+        "label": "European Data Protection Board, Italian fine against Meta",
+        "href": "https://www.edpb.europa.eu/news/italian-dpa-fines-meta-eur-805-million-for-unlawful-access-to-facebook-users-photo-galleries_en"
+      },
+      {
+        "label": "Data Protection Commission, announcement of the Tinder decision",
+        "href": "https://www.dataprotection.ie/en/news-media/latest-news/data-protection-commission-fines-mtch-eu11-million-following-inquiry-tinder-users-personal-data"
+      },
+      {
+        "label": "California Attorney General, Lyft settlement",
+        "href": "https://oag.ca.gov/news/press-releases/privacy-rights-can%E2%80%99t-be-left-rearview-attorney-general-bonta-secures-18-million"
+      },
+      {
+        "label": "New York Governor, AI chatbot law for minors",
+        "href": "https://www.governor.ny.gov/news/governor-hochul-signs-nation-leading-legislation-protect-kids-ai-chatbots-and-ensure-baby"
+      },
+      {
+        "label": "New York State Assembly, text of S.9051B",
+        "href": "https://assembly.state.ny.us/leg/?Text=Y&bn=S9051B&default_fld=&leg_video=&term=2025"
+      },
+      {
+        "label": "California Senate District 5, SB 947 signing",
+        "href": "https://sd05.senate.ca.gov/news/newsom-signs-mcnerneys-no-robo-bosses-act-2026-requiring-human-oversight-ai-workplace"
+      },
+      {
+        "label": "Fisher Phillips, SB 947 explained",
+        "href": "https://www.fisherphillips.com/en/insights/insights/california-just-banned-employers-from-letting-ai-fire-workers-on-its-own"
+      },
+      {
+        "label": "Hunton, FTC personalized pricing and compensation study",
+        "href": "https://www.hunton.com/insights/legal/ftc-launches-personalized-pricing-and-compensation-6-b-study"
+      },
+      {
+        "label": "Manatt, California privacy enforcement actions",
+        "href": "https://www.manatt.com/insights/newsletters/client-alert/lessons-from-the-accelerated-pace-of-california-s-privacy-enforcement-actions"
+      },
+      {
+        "label": "Minnesota Attorney General, Polaris settlement",
+        "href": "https://ag.state.mn.us/Office/Communications/2026/11/19_Polaris.asp"
+      },
+      {
+        "label": "Hunton, Privacy and Cybersecurity Law Blog, November 2026",
+        "href": "https://www.hunton.com/privacy-and-cybersecurity-law-blog/2026/11"
+      },
+      {
+        "label": "Bloomberg Law, state suits against OpenAI",
+        "href": "https://news.bloomberglaw.com/antitrust/half-dozen-states-hit-openai-with-kids-online-safety-lawsuits"
+      },
+      {
+        "label": "KBTX, Texas suit against OpenAI",
+        "href": "https://www.kbtx.com/2026/10/23/texas-attorney-general-ken-paxton-sues-chatgpt-maker-openai/"
+      },
+      {
+        "label": "California Attorney General, Character.AI asset sale",
+        "href": "https://oag.ca.gov/news/press-releases/attorney-general-bonta-opposes-asset-sale-characterai-amid-child-safety-concerns"
+      },
+      {
+        "label": "Georgia Attorney General, Eleventh Circuit ruling",
+        "href": "https://law.georgia.gov/press-releases/2026-10-15/carr-secures-major-victory-defense-georgias-social-media-law"
+      },
+      {
+        "label": "MTR Legal, CJEU ruling in C-205/25",
+        "href": "https://www.mtrlegal.com/magazin/en/cjeu-strengthens-access-rights-against-data-protection-authorities/"
+      },
+      {
+        "label": "ECIJA, GDPR reform approved by the European Parliament",
+        "href": "https://www.ecija.com/en/news-and-insights/data-protection-and-the-omnibus-iv-package-an-analysis-of-the-gdpr-reform/"
+      },
+      {
+        "label": "European Data Protection Board, Guidelines 1/2024 on legitimate interest",
+        "href": "https://www.edpb.europa.eu/documents/guideline/guidelines-12024-on-processing-of-personal-data-based-on-article-61f-gdpr_en"
+      },
+      {
+        "label": "European Data Protection Board, 2027 coordinated enforcement topic",
+        "href": "https://www.edpb.europa.eu/news/edpb-adopts-statement-on-review-of-the-republic-of-korea-adequacy-processor-bcr_en"
+      },
+      {
+        "label": "CNIL, EUR 5 million fine",
+        "href": "https://cnil.fr/fr/conservation-des-mots-de-passe-sanction-5-millions-deuros"
+      },
+      {
+        "label": "Information Commissioner's Office, AI-generated access requests",
+        "href": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/subject-access-requests/subject-access-requests-generated-by-artificial-intelligence/"
+      },
+      {
+        "label": "Information Commissioner's Office, Reddit fine",
+        "href": "https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2026/12/reddit-withdraws-appeal-and-accepts-1447m-fine-for-childrens-privacy-failures"
+      },
+      {
+        "label": "Information Commissioner's Office, statement on OpenAI Dots",
+        "href": "https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2026/12/statement-on-uk-launch-of-openai-dots/"
+      },
+      {
+        "label": "Press Information Bureau of India, consent manager framework",
+        "href": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2336151"
+      },
+      {
+        "label": "Privacy Commissioner of Canada, Children's Privacy Code",
+        "href": "https://www.priv.gc.ca/en/opc-news/news-and-announcements/2026/nr-c_261020/"
+      },
+      {
+        "label": "Cyber Daily, first infringement notices in Australia",
+        "href": "https://www.cyberdaily.au/tech/14526-australia-s-privacy-watchdog-issues-first-infringement-notices-under-new-powers"
+      }
+    ]
+  },
+  {
+    slug: 'nigeria-multichoice-data-protection-fine',
+    title: 'The People Who Never Signed Up',
+    type: 'Research Brief',
+    date: '2026-12-03',
+    author: 'Nadia Oka',
     summary:
-      'Four of nine security incidents reviewed in this edition began at a third-party service provider, and some customers waited more than four months to be notified. Regulators in the United States and Europe also penalized companies over consent and access to personal data.',
+      "In July 2025, Nigeria's data protection regulator fined MultiChoice Nigeria ₦766,242,500, about $500,000. It said the company mishandled data of people connected to subscribers who were not customers themselves, and moved personal data abroad illegally.",
     sections: [
       {
-        heading: 'Overview',
+        heading: 'You Never Signed Up, but They Had Your Data',
         paragraphs: [
-          'This edition examines the security incidents, enforcement actions, and new privacy laws reported in the autumn of 2026. Four of the nine incidents began at a third-party service provider, and some customers waited more than four months to be notified. In the same period, regulators in the United States and Europe penalized companies for using personal data without consent and for failing to give people a copy of their own data.',
-          'The period covered runs from September 30 to November 23, 2026, and the analysis draws on nine security incidents, four major outages, and more than 20 laws, rules, court decisions, and enforcement actions in the United States, the European Union, the United Kingdom, Canada, and India.',
-          "The figures in this edition come mainly from company notices and regulators' announcements, and some may change while investigations remain open.",
-        ],
-      },
-      {
-        heading: 'Finding 1. Incidents that began at a service provider',
-        paragraphs: [
-          "SEGA disclosed on November 9 that 2,196,044 email addresses were exposed through ARARA, the service provider that delivers its newsletters. ARARA's own breach reached about 380 client companies and roughly 77 million email addresses. A week after SEGA's disclosure, an attacker used a flaw in Optimizely's website testing tool to place malicious code on its customers' websites, and third-party analysis counted 178 organizations whose pages carried that code on November 16.",
-          "Uber is notifying 149,346 people that images of their driver's licenses, with names, addresses, dates of birth, and license numbers, were taken after attackers stole credentials from one of its service providers and used them to reach Uber data. Cleverbridge, a billing platform that processes payments for online sellers, began telling customers on November 20 that stored payment card data had been copied. Uber and SEGA each learned of the intrusion from the service provider.",
-          "The other two incidents described here began in the companies' own systems. At DigiCert, a server migration in February 2025 left an internal system reachable from the internet, and an unauthorized account used that opening in the summer of 2026. The system held archived records from customer identity checks, and in some cases those records included passports, driver's licenses, and utility bills. At Fandango, card details entered at checkout between October 8 and 11 were exposed, and BleepingComputer reports that skimming code on the checkout page captured them.",
+          "Imagine you never bought cable or signed a contract with a cable company. Months later you discover the company has your information and has sent it out of the country. That is what Nigeria's privacy regulator says happened with MultiChoice Nigeria, the company behind the pay-TV services DStv and GOtv.",
+          "If you are American, think of DStv as Nigeria's version of Comcast. If you are European, think of Sky in the UK or Canal+ in France.",
+          "In July 2025, the Nigeria Data Protection Commission (NDPC), the federal agency that regulates data privacy in Nigeria, fined MultiChoice Nigeria ₦766,242,500, about $500,000, for breaking Nigeria's data protection law.",
         ],
         links: [
-          { label: 'SEGA notice (in Japanese)', href: 'https://www.sega.co.jp/release/261109_1.html' },
-          { label: 'BleepingComputer on SEGA and ARARA', href: 'https://www.bleepingcomputer.com/news/security/sega-newsletter-data-breach-exposes-22-million-email-addresses/' },
-          { label: 'Optimizely advisory', href: 'https://support.optimizely.com/hc/en-us/articles/50521849710605-Security-Advisory-Web-Experimentation-Security-Incident-Updated-November-19-2026' },
-          { label: 'The Hacker News on the Optimizely scripts', href: 'https://thehackernews.com/2026/11/hijacked-optimizely-scripts-served-card.html' },
-          { label: 'The Record on Uber', href: 'https://therecord.media/uber-says-150000-impacted-third-party-breach' },
-          { label: 'Infosecurity Magazine on Cleverbridge', href: 'https://www.infosecurity-magazine.com/news/cleverbridge-payment-card-breached/' },
-          { label: 'BleepingComputer on DigiCert', href: 'https://www.bleepingcomputer.com/news/security/digicert-data-breach-exposes-customer-information-identity-documents/' },
-          { label: 'BleepingComputer on Fandango', href: 'https://www.bleepingcomputer.com/news/security/fandango-says-hackers-stole-payment-card-details-from-checkout-pages/' },
+          { label: 'Nairametrics, NDPC fines MultiChoice Nigeria', href: 'https://nairametrics.com/2025/07/06/ndpc-fines-multichoice-nigeria-n766-2-million-for-violating-ndp-act/' },
+          { label: 'Reuters via MyJoyOnline, Nigerian agency fines MultiChoice', href: 'https://www.myjoyonline.com/nigerian-agency-fines-multichoice-501340-for-data-privacy-breaches/' },
         ],
       },
       {
-        heading: 'Finding 2. Notification took from three days to more than four months',
+        heading: 'What Did MultiChoice Actually Do?',
         paragraphs: [
-          'Capcom detected unauthorized access to its CAPCOM ID service on October 19 and published a notice three days later covering 11,774,247 records. Nitori Holdings detected an intrusion on November 6 and announced on November 9, also three days later, that up to 37.62 million customer records may have been exposed.',
-          "DigiCert took the longest. According to the company's incident report, a reviewer who noticed outside accounts on June 18 concluded that they did not have access to data. DigiCert confirmed on October 19 that archived customer information had been accessed, and later dated that access from June 25 to July 2, 2026. Customers were notified by early November, more than four months after the access took place. These periods are measured from different starting points: the three-day periods run from detection, while DigiCert's period of more than four months runs from the access itself.",
-          "StubHub International and Uber each took up to about a month to notify the people affected. StubHub detected unauthorized access between late October and early November 2026 and was telling customers by November 18, 2026 that names, email addresses, and phone numbers may have been accessed. At Uber, the provider reported the intrusion on October 9, 2026 and notices to the people affected began on November 10, 2026. Uber's letter to the Iowa Attorney General states the dates of the incident and does not explain why notification took about a month.",
-          "At Fandango, the cards were exposed in early October. Fandango's notice, filed with the California Attorney General, states the same, and it was posted on the Attorney General's website on November 13, 2026. The notice does not explain the interval. BleepingComputer reported on November 16 that the company had determined on October 30 that customer information may have been affected, and that it was offering two years of credit monitoring.",
+          "The NDPC says its investigation began in the second quarter of 2024. It was triggered by a suspected breach of subscribers' privacy rights and suspected illegal cross-border transfer of personal data. The Commission found two core problems.",
+          "First, MultiChoice did not only handle data about its paying subscribers. The NDPC found it also violated the privacy rights of people connected to subscribers, who were not necessarily subscribers themselves. Picture a relative who lists you as next of kin on an account you never opened. Or think of sharing a streaming password with a flatmate, and the service starts building a profile on them, even though they never agreed to its terms.",
+          "Second, the NDPC found that MultiChoice carried out illegal cross-border transfers of personal data relating to people in Nigeria.",
+          "Section 25 of the Nigeria Data Protection Act 2023 says a company may only process personal data on a lawful basis, such as the person's consent, a contract with them, a legal duty, or the company's legitimate interests. Part VIII of the Act (Sections 41 to 43) sets the rules for sending personal data out of Nigeria. A company may do so when the receiving country or arrangement gives adequate protection. Without that, it needs one of the other grounds the Act lists, such as the person's informed consent to the transfer or a need to carry out a contract with that person. It must also keep a record of the basis it relied on.",
         ],
         links: [
-          { label: 'Capcom notice', href: 'https://www.capcom.co.jp/ir/english/news/pdf/e261022.pdf' },
-          { label: 'Nitori notice (in Japanese)', href: 'https://www.nitorihd.co.jp/news/items/2b702dbe4d438f7fef74945d68e5bd27_1.pdf' },
-          { label: 'DigiCert incident report', href: 'https://bugzilla.mozilla.org/show_bug.cgi?id=2084460' },
-          { label: 'Uber filing in Iowa', href: 'https://www.iowaattorneygeneral.gov/media/cms/11102026_Uber_Technologies_Inc_089721E61CBAB.pdf' },
-          { label: 'Fandango filing in California', href: 'https://oag.ca.gov/ecrime/databreach/reports/sb24-632866' },
-          { label: 'The Register on StubHub International', href: 'https://www.theregister.com/cyber-crime/2026/11/18/stubhub-international-warns-customer-data-may-have-left-the-venue/5310775' },
-          { label: 'BleepingComputer on the Fandango dates', href: 'https://www.bleepingcomputer.com/news/security/fandango-says-hackers-stole-payment-card-details-from-checkout-pages/' },
+          { label: 'The Nigeria Lawyer, NDPC says MultiChoice breached subscribers\' privacy', href: 'https://thenigerialawyer.com/unfair-and-disproportionate-ndpc-says-multichoice-breached-subscribers-privacy-imposes-₦766-2m-sanction/' },
+          { label: 'Bizcommunity, Nigerian agency fines MultiChoice for data privacy breaches', href: 'https://www.bizcommunity.com/article/nigerian-agency-fines-multichoice-for-data-privacy-breaches-478429a' },
+          { label: 'Nigeria Data Protection Act 2023, official Gazette copy (Nigerian Communications Commission)', href: 'https://ncc.gov.ng/media/801/view' },
         ],
       },
       {
-        heading: 'Finding 3. Regulators focused on access to personal data and on consent',
+        heading: 'Why the Fine Happened',
         paragraphs: [
-          'Regulators in the United States, the European Union, and the United Kingdom acted on the right of individuals to obtain a copy of their own data. In the United States, the Department of Health and Human Services issued a final rule on November 16 that cuts the time providers and health plans have to answer a request for medical records from 30 days to 15. The rule was published in the Federal Register on November 19, takes effect on January 19, 2027, and requires compliance by July 19, 2027.',
-          "In Europe, Ireland's Data Protection Commission fined the operator of Tinder EUR 11 million on November 13 for giving users an incomplete copy of their data. The Court of Justice of the European Union ruled on November 5 that a data protection authority handling a complaint is itself a controller, the legal term for an organization responsible for personal data, and must in principle give the complainant access to the personal data it holds. The United Kingdom's Information Commissioner's Office confirmed on November 11 that an access request remains valid when an AI tool helped to write it.",
-          "Italy's data protection authority announced a EUR 805 million fine against Meta on November 14 after finding that the Facebook app for Android accessed photos and videos without specific consent, affecting about 20 million users there. Lyft agreed on October 29 to pay USD 1.8 million in California for offering no in-app way to opt out of the sale of personal information. The California privacy agency announced four actions between November 10 and 19 against FedEx, Hertz, Filson, and Polaris over opt-out failures, with penalties ranging from about USD 218,000 to USD 2.975 million. The Polaris case was investigated jointly with the Minnesota Attorney General and produced the first enforcement action under Minnesota's comprehensive privacy law.",
-          "Two regulators also advanced rules on how consent is given. The California privacy agency voted on November 6, 2026 to advance proposed amendments on browser opt-out signals (a browser setting that tells websites not to sell or share a person's data), which have yet to be adopted. India's registration framework for consent managers, registered intermediaries that help people manage their permissions, took effect on November 13, 2026 and the government announced the online registration portal on November 14, 2026.",
+          "The NDPC directed MultiChoice to take remedial measures. The Commission found the company's efforts unsatisfactory.",
+          "The NDPC's statement, signed by Babatunde Bamigboye, its Head of Legal, Enforcement and Regulations, put it this way: \"For want of cooperation, the Commission has directed Multichoice to pay N766,242,500 for violating the Nigeria Data Protection Act.\"",
         ],
         links: [
-          { label: 'HIPAA Privacy Rule in the Federal Register', href: 'https://www.federalregister.gov/documents/2026/11/19/2026-23429/hipaa-privacy-rule-changes-to-support-coordinated-care-and-individual-engagement-and-reduce' },
-          { label: 'Data Protection Commission', href: 'https://www.dataprotection.ie/en/news-media/latest-news/data-protection-commission-fines-mtch-eu11-million-following-inquiry-tinder-users-personal-data' },
-          { label: 'MTR Legal on Case C-205/25', href: 'https://www.mtrlegal.com/magazin/en/cjeu-strengthens-access-rights-against-data-protection-authorities/' },
-          { label: 'Garante decision (in Italian)', href: 'https://www.gpdp.it/home/docweb/-/docweb-display/docweb/10321080' },
-          { label: 'California privacy agency decisions', href: 'https://privacy.ca.gov/about-us/board-decisions/' },
-          { label: 'Hunton on the opt-out signal amendments', href: 'https://www.hunton.com/privacy-and-cybersecurity-law-blog/calprivacy-proposes-amendments-to-strengthen-opt-out-preference-signal-compliance' },
-          { label: 'Press Information Bureau of India on consent managers', href: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2336151&reg=48&lang=2' },
+          { label: 'Nairametrics, NDPC fines MultiChoice Nigeria', href: 'https://nairametrics.com/2025/07/06/ndpc-fines-multichoice-nigeria-n766-2-million-for-violating-ndp-act/' },
         ],
       },
       {
-        heading: "Finding 4. New laws and lawsuits addressed children's safety online",
+        heading: 'Why This Case Matters Beyond Nigeria',
         paragraphs: [
-          "Appeals court rulings on October 14 and October 15 cleared the way for Florida and Georgia to enforce their social media age laws. New York's law on AI chatbots for minors, signed on October 28, takes effect on January 1, 2027, and requires more than one way to verify age. The Privacy Commissioner of Canada opened consultation on a Children's Privacy Code on October 20, with comments due by January 20, 2027. Eight state attorneys general filed suits on October 14 alleging that ChatGPT lacks safeguards for children and other vulnerable users, and Texas followed on October 23.",
+          "Why should someone in Texas or London care about a TV company in Lagos? Because this case raises a question that applies everywhere. Most privacy cases involve a company that broke trust with its own customers. Here, the regulator said the company mishandled data about people who were not its customers. What happens when you are in someone else's database, and you never signed up?",
+          "MultiChoice is not the only company the NDPC has accused of this. In February 2025 the NDPC fined Meta $32.8 million. Premium Times reported that the Commission's allegations included processing data of people who were not Meta users, moving data out of Nigeria without authorisation, and failing to file a compliance audit report. Meta challenged the fine in court. In November 2025 the two sides settled out of court, and the Federal High Court in Abuja adopted the settlement as its judgment. In April 2026 Premium Times reported that under the deal the NDPC set aside its orders against Meta, and that Meta's only cost was covering Nigeria's legal fees.",
+          "It also was not the NDPC's only fine. In August 2024 the NDPC fined Fidelity Bank ₦555.8 million for breaching customer data protection rules. Reports said that was about 0.1 per cent of the bank's annual gross revenue in 2023. The NDPC's head said at the time that its penalties range from ₦10 million up to two per cent of gross earnings for the previous year. Under the Nigeria Data Protection Act, the maximum penalty for data controllers and processors of major importance is the higher of ₦10 million or 2% of the previous year's annual gross revenue.",
+          "Privacy is no longer only about what you share online. It is also about the digital trail other people leave for you: a friend, a family member, or a subscriber who put your number down as a next of kin.",
         ],
         links: [
-          { label: 'Florida Trend on the Florida ruling', href: 'https://www.floridatrend.com/articles/2026/10/15/federal-appeals-court-upholds-floridas-social-media-law/' },
-          { label: 'Georgia Attorney General on the Georgia ruling', href: 'https://law.georgia.gov/press-releases/2026-10-15/carr-secures-major-victory-defense-georgias-social-media-law' },
-          { label: 'News4Jax on the New York law', href: 'https://www.news4jax.com/business/2026/10/28/new-york-enacts-ban-on-unsafe-chatbot-behavior-with-kids-as-states-push-ai-regulation-boundaries/' },
-          { label: "Canada's Children's Privacy Code", href: 'https://www.priv.gc.ca/en/opc-news/news-and-announcements/2026/nr-c_261020/' },
-        ],
-      },
-      {
-        heading: 'Finding 5. Lawmakers and regulators turned to automated decisions about workers',
-        paragraphs: [
-          "California's SB 947, signed on September 30, bars employers from relying solely on automated systems to discipline or dismiss workers from July 1, 2027. The European Data Protection Board chose automated decision-making in recruitment as its coordinated enforcement topic for 2027 (a subject that participating national regulators investigate together). The Federal Trade Commission opened an inquiry on October 28 into the use of personal data to set prices and worker pay.",
-        ],
-        links: [
-          { label: 'California SB 947', href: 'https://sd05.senate.ca.gov/news/newsom-signs-mcnerneys-no-robo-bosses-act-2026-requiring-human-oversight-ai-workplace' },
-          { label: 'Proskauer on the SB 947 effective date', href: 'https://www.proskauer.com/blog/the-robots-are-here-california-enacts-ai-restrictions-for-the-workplace' },
-          { label: 'Hunton on the FTC inquiry', href: 'https://www.hunton.com/insights/legal/ftc-launches-personalized-pricing-and-compensation-6-b-study' },
-        ],
-      },
-      {
-        heading: 'Service outages in November',
-        paragraphs: [
-          "Between November 12 and 17, service failures hit Microsoft 365, JPMorgan Chase, the National Security Agency, and the Federal Aviation Administration (FAA). The FAA reported about 12,462 flight cancellations on the day of its nationwide ground stop. Microsoft, JPMorgan Chase, and the FAA gave technical explanations, while the National Security Agency cited temporary degradation during scheduled routine maintenance. On November 13, the day after the Microsoft 365 outage began, Microsoft's security team observed a high-volume phishing campaign that used fake service health notices to target organizations in many sectors.",
-        ],
-        links: [
-          { label: 'FAA questions and answers', href: 'https://www.faa.gov/newsroom/nationwide-ground-stop-questions-and-answers' },
-          { label: 'Microsoft security blog', href: 'https://www.microsoft.com/en-us/security/blog/2026/11/16/high-volume-phishing-campaign-uses-microsoft-365-outage-lures-target-multiple-industry-sectors-2/' },
-          { label: "Report on Microsoft's preliminary findings", href: 'https://www.bleepingcomputer.com/news/microsoft/microsoft-says-months-old-bug-caused-global-microsoft-365-outage/' },
-        ],
-      },
-      {
-        heading: 'Breach notification rules in the United States',
-        paragraphs: [
-          'Each state in the United States has its own breach notification law. In the incidents reviewed here, notification took from three days after detection to more than four months after the access took place.',
-        ],
-        links: [
-          { label: 'NCSL, security breach notification laws', href: 'https://www.ncsl.org/technology-and-communication/security-breach-notification-laws' },
-          { label: 'Congressional Research Service on state breach laws', href: 'https://www.congress.gov/crs-product/R48667' },
-        ],
-      },
-      {
-        heading: 'Questions for organizations',
-        paragraphs: [
-          'Five questions follow from these findings for any organization that holds personal data.',
-          "Which service providers, website scripts, and app components hold our customers' data, and how quickly is each one required to tell us if that data is taken?",
-          'Which identity documents do we still hold from past verification checks, and is there a reason to keep them?',
-          'If our service failed tomorrow, is the message to customers already drafted, and how would they know it is really from us?',
-          "Does our process for access requests return a complete copy of a person's data within the time the law allows?",
-          'When an alert is first logged, who decides whether it is a technical fault or a possible data incident, and does that person ask what data was reachable?',
-        ],
-      },
-      {
-        heading: 'What this means for individuals',
-        paragraphs: [
-          'Phishing emails can follow a publicized breach or outage, and they may refer to the incident in order to appear genuine.',
-        ],
-        links: [
-          { label: 'Microsoft security blog on outage-themed phishing', href: 'https://www.microsoft.com/en-us/security/blog/2026/11/16/high-volume-phishing-campaign-uses-microsoft-365-outage-lures-target-multiple-industry-sectors-2/' },
+          { label: 'Premium Times, Meta settles $32.8 million fine dispute with Nigerian government out of court', href: 'https://www.premiumtimesng.com/news/headlines/832580-32-8-million-fine-dispute-meta-settles-with-nigerian-govt-out-of-court.html' },
+          { label: "Premium Times, Inside Nigeria's deal to write off $32.8 million fine against Meta", href: 'https://www.premiumtimesng.com/news/headlines/873350-exclusive-inside-nigerias-deal-to-write-off-32-8-million-fine-against-meta.html' },
+          { label: 'The Nigeria Lawyer, NDPC fines Fidelity Bank ₦555.8m', href: 'https://thenigerialawyer.com/ndpc-fines-fidelity-bank-n555-8m-payable-within-14-days-for-breaching-customer-data-protection/' },
+          { label: "Future of Privacy Forum, Nigeria's new Data Protection Act explained", href: 'https://fpf.org/blog/nigerias-new-data-protection-act-explained/' },
         ],
       },
     ],
     sources: [
-      { label: 'STAT, HHS issues the HIPAA Privacy Rule update', href: 'https://www.statnews.com/2026/11/17/hipaa-privacy-rule-update-aims-to-improve-patient-access-to-records/' },
-      { label: 'Federal Register, HIPAA Privacy Rule final rule, 91 FR 74848', href: 'https://www.federalregister.gov/documents/2026/11/19/2026-23429/hipaa-privacy-rule-changes-to-support-coordinated-care-and-individual-engagement-and-reduce' },
-      { label: 'Federal Aviation Administration, Nationwide Ground Stop questions and answers', href: 'https://www.faa.gov/newsroom/nationwide-ground-stop-questions-and-answers' },
-      { label: 'Hunton, FTC personalized pricing and compensation study', href: 'https://www.hunton.com/insights/legal/ftc-launches-personalized-pricing-and-compensation-6-b-study' },
-      { label: 'News4Jax, New York chatbot law for minors', href: 'https://www.news4jax.com/business/2026/10/28/new-york-enacts-ban-on-unsafe-chatbot-behavior-with-kids-as-states-push-ai-regulation-boundaries/' },
-      { label: 'National Law Review, New York law effective date', href: 'https://natlawreview.com/article/br-privacy-security-ai-download-november-2026' },
-      { label: 'California Senate District 5, SB 947 signing', href: 'https://sd05.senate.ca.gov/news/newsom-signs-mcnerneys-no-robo-bosses-act-2026-requiring-human-oversight-ai-workplace' },
-      { label: 'Proskauer, California AI restrictions for the workplace', href: 'https://www.proskauer.com/blog/the-robots-are-here-california-enacts-ai-restrictions-for-the-workplace' },
-      { label: 'Hunton, CalPrivacy proposed opt-out signal amendments', href: 'https://www.hunton.com/privacy-and-cybersecurity-law-blog/calprivacy-proposes-amendments-to-strengthen-opt-out-preference-signal-compliance' },
-      { label: 'Georgia Attorney General, Eleventh Circuit ruling', href: 'https://law.georgia.gov/press-releases/2026-10-15/carr-secures-major-victory-defense-georgias-social-media-law' },
-      { label: 'Florida Trend, Eleventh Circuit ruling on the Florida law', href: 'https://www.floridatrend.com/articles/2026/10/15/federal-appeals-court-upholds-floridas-social-media-law/' },
-      { label: 'Bloomberg Law, state suits against OpenAI', href: 'https://news.bloomberglaw.com/antitrust/half-dozen-states-hit-openai-with-kids-online-safety-lawsuits' },
-      { label: 'KBTX and The Texas Tribune, Texas suit against OpenAI', href: 'https://www.kbtx.com/2026/10/23/texas-attorney-general-ken-paxton-sues-chatgpt-maker-openai/' },
-      { label: 'California Attorney General, Lyft settlement', href: 'https://oag.ca.gov/news/press-releases/privacy-rights-can%E2%80%99t-be-left-rearview-attorney-general-bonta-secures-18-million' },
-      { label: 'Press Information Bureau of India, consent manager registration', href: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2336151&reg=48&lang=2' },
-      { label: 'PPC Land, India consent manager registration', href: 'https://ppc.land/india-opens-consent-manager-registration-with-a-2-crore-net-worth-floor/' },
-      { label: 'National Conference of State Legislatures, security breach notification laws', href: 'https://www.ncsl.org/technology-and-communication/security-breach-notification-laws' },
-      { label: 'Congressional Research Service, Preemption and Privacy Law (R48667)', href: 'https://www.congress.gov/crs-product/R48667' },
-      { label: 'MTR Legal, Court of Justice ruling in Case C-205/25', href: 'https://www.mtrlegal.com/magazin/en/cjeu-strengthens-access-rights-against-data-protection-authorities/' },
-      { label: 'Data Protection Commission of Ireland, Tinder decision', href: 'https://www.dataprotection.ie/en/news-media/latest-news/data-protection-commission-fines-mtch-eu11-million-following-inquiry-tinder-users-personal-data' },
-      { label: 'Garante per la protezione dei dati personali, Meta decision (in Italian)', href: 'https://www.gpdp.it/home/docweb/-/docweb-display/docweb/10321080' },
-      { label: 'European Data Protection Board, coordinated enforcement topic for 2027', href: 'https://www.edpb.europa.eu/news/edpb-adopts-statement-on-review-of-the-republic-of-korea-adequacy-processor-bcr_en' },
-      { label: "Information Commissioner's Office, AI-generated subject access requests", href: 'https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/subject-access-requests/subject-access-requests-generated-by-artificial-intelligence/' },
-      { label: "Office of the Privacy Commissioner of Canada, Children's Privacy Code", href: 'https://www.priv.gc.ca/en/opc-news/news-and-announcements/2026/nr-c_261020/' },
-      { label: 'California Privacy Protection Agency, Board enforcement decisions', href: 'https://privacy.ca.gov/about-us/board-decisions/' },
-      { label: 'Minnesota Attorney General, Polaris settlement', href: 'https://ag.state.mn.us/Office/Communications/2026/11/19_Polaris.asp' },
-      { label: 'Legal 500, summary of the four California opt-out actions', href: 'https://www.legal500.com/intelligence/united-states/privacy/takeaways-from-calprivacys-four-november-opt-out-actions-and-minnesotas-first' },
-      { label: 'The Register, StubHub International', href: 'https://www.theregister.com/cyber-crime/2026/11/18/stubhub-international-warns-customer-data-may-have-left-the-venue/5310775' },
-      { label: 'The Record, Uber third-party breach', href: 'https://therecord.media/uber-says-150000-impacted-third-party-breach' },
-      { label: 'Infosecurity Magazine, Cleverbridge data breach', href: 'https://www.infosecurity-magazine.com/news/cleverbridge-payment-card-breached/' },
-      { label: 'Microsoft Security Blog, phishing campaign using outage lures', href: 'https://www.microsoft.com/en-us/security/blog/2026/11/16/high-volume-phishing-campaign-uses-microsoft-365-outage-lures-target-multiple-industry-sectors-2/' },
-      { label: 'BleepingComputer, Microsoft 365 preliminary post-incident report', href: 'https://www.bleepingcomputer.com/news/microsoft/microsoft-says-months-old-bug-caused-global-microsoft-365-outage/' },
-      { label: 'Capcom, notice of October 22, 2026', href: 'https://www.capcom.co.jp/ir/english/news/pdf/e261022.pdf' },
-      { label: 'Nitori Holdings, notice of November 9, 2026 (in Japanese)', href: 'https://www.nitorihd.co.jp/news/items/2b702dbe4d438f7fef74945d68e5bd27_1.pdf' },
-      { label: 'SEGA, notice of November 9, 2026 (in Japanese)', href: 'https://www.sega.co.jp/release/261109_1.html' },
-      { label: 'DigiCert, incident report filed with Mozilla', href: 'https://bugzilla.mozilla.org/show_bug.cgi?id=2084460' },
-      { label: 'California Attorney General, Fandango breach notice', href: 'https://oag.ca.gov/ecrime/databreach/reports/sb24-632866' },
-      { label: 'Iowa Attorney General, Uber breach notification', href: 'https://www.iowaattorneygeneral.gov/media/cms/11102026_Uber_Technologies_Inc_089721E61CBAB.pdf' },
-      { label: 'Optimizely, security advisory on the Web Experimentation incident', href: 'https://support.optimizely.com/hc/en-us/articles/50521849710605-Security-Advisory-Web-Experimentation-Security-Incident-Updated-November-19-2026' },
-      { label: 'BleepingComputer, DigiCert data breach', href: 'https://www.bleepingcomputer.com/news/security/digicert-data-breach-exposes-customer-information-identity-documents/' },
-      { label: 'BleepingComputer, Fandango card skimming', href: 'https://www.bleepingcomputer.com/news/security/fandango-says-hackers-stole-payment-card-details-from-checkout-pages/' },
-      { label: 'BleepingComputer, SEGA newsletter data breach', href: 'https://www.bleepingcomputer.com/news/security/sega-newsletter-data-breach-exposes-22-million-email-addresses/' },
-      { label: 'The Hacker News, hijacked Optimizely scripts', href: 'https://thehackernews.com/2026/11/hijacked-optimizely-scripts-served-card.html' },
-      { label: 'ABC7 News, bank outage coverage', href: 'https://abc7news.com/live-updates/bank-outages-today-live-updates-chase-wells-fargo-america-others-are-reported-down/20045306/' },
-      { label: 'Yahoo Finance, November outages overview', href: 'https://finance.yahoo.com/technology/article/cyberattacks-and-outages-here-are-all-of-the-major-national-disruptions-in-november-181143019.html' },
+      { label: 'Nairametrics, NDPC fines MultiChoice Nigeria', href: 'https://nairametrics.com/2025/07/06/ndpc-fines-multichoice-nigeria-n766-2-million-for-violating-ndp-act/' },
+      { label: 'The Nigeria Lawyer, NDPC says MultiChoice breached subscribers\' privacy', href: 'https://thenigerialawyer.com/unfair-and-disproportionate-ndpc-says-multichoice-breached-subscribers-privacy-imposes-₦766-2m-sanction/' },
+      { label: 'Reuters via MyJoyOnline, Nigerian agency fines MultiChoice', href: 'https://www.myjoyonline.com/nigerian-agency-fines-multichoice-501340-for-data-privacy-breaches/' },
+      { label: 'Bizcommunity, Nigerian agency fines MultiChoice for data privacy breaches', href: 'https://www.bizcommunity.com/article/nigerian-agency-fines-multichoice-for-data-privacy-breaches-478429a' },
+      { label: 'The Nigeria Lawyer, NDPC fines Fidelity Bank ₦555.8m', href: 'https://thenigerialawyer.com/ndpc-fines-fidelity-bank-n555-8m-payable-within-14-days-for-breaching-customer-data-protection/' },
+      { label: "Future of Privacy Forum, Nigeria's new Data Protection Act explained", href: 'https://fpf.org/blog/nigerias-new-data-protection-act-explained/' },
+      { label: 'Nigeria Data Protection Act 2023, official Gazette copy (Nigerian Communications Commission)', href: 'https://ncc.gov.ng/media/801/view' },
+      { label: 'Premium Times, Meta settles $32.8 million fine dispute with Nigerian government out of court', href: 'https://www.premiumtimesng.com/news/headlines/832580-32-8-million-fine-dispute-meta-settles-with-nigerian-govt-out-of-court.html' },
+      { label: "Premium Times, Inside Nigeria's deal to write off $32.8 million fine against Meta", href: 'https://www.premiumtimesng.com/news/headlines/873350-exclusive-inside-nigerias-deal-to-write-off-32-8-million-fine-against-meta.html' },
     ],
   },
   {
