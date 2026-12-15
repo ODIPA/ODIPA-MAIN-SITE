@@ -85,7 +85,10 @@ export default function BoardReviewPanel({ inquiryId, review, adminKey, onSaved,
       const saved: BoardReview = {
         checks, checkNotes, notes, decision,
         savedAt: data.savedAt || Date.now(),
-        gaps: review?.gaps || [],
+        // Mirror applicationGaps on the server: the CV gap goes once the CV item
+        // is marked fine or not needed, without waiting for a reload.
+        gaps: (review?.gaps || []).filter(g =>
+          !(g.startsWith('CV or resume') && (checks.cv === 'ok' || checks.cv === 'na'))),
         problem: data.problem || '',
       }
       onSaved(saved, data.status)
