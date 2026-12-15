@@ -147,7 +147,7 @@ function codeChecks(fields) {
   const plainHttp = [...String(all).matchAll(/http:\/\/[^\s)\]]+/g)].length + A.parseSources(fields.sources).filter(x => /^http:\/\//i.test(x.href)).length
   if (plainHttp) notes.push(`${plainHttp} link${plainHttp === 1 ? ' is' : 's are'} not https. Use the secure version of each page.`)
   const lower = ` ${all.toLowerCase()} `
-  const political = POLITICAL.filter(w => new RegExp(`[^a-z]${w.replace(/[-]/g, '\\-')}[^a-z]`).test(lower))
+  const political = POLITICAL.filter(w => new RegExp(`[^a-z]${w.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}[^a-z]`).test(lower))
   return { notes, political }
 }
 
