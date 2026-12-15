@@ -64,7 +64,7 @@ export const releases: ResearchRelease[] = [
       {
         "heading": "Issued in November. Medical Records Within 15 Days, HIPAA Privacy Rule",
         "paragraphs": [
-          "The Department of Health and Human Services announced a final rule on November 16, 2026 that changes the Privacy Rule under the Health Insurance Portability and Accountability Act (HIPAA). The rule was published in the Federal Register on November 19, 2026. The final rule sets out its own effective and compliance dates.",
+          "The Department of Health and Human Services announced a final rule on November 16, 2026 that changes the Privacy Rule under the Health Insurance Portability and Accountability Act (HIPAA). The rule was published in the Federal Register on November 19, 2026.",
           "Providers and health plans have had 30 calendar days to answer a patient's request for records. Under the new rule, the answer must come as soon as practicable and within 15 calendar days, with one extension of up to 30 calendar days allowed.",
           "The rule sets out when electronic records must be provided at no charge and requires fee schedules for copies to be posted. It bars unreasonable identity verification for records requests.",
           "Health plans and providers may now disclose information for care coordination to certain third parties, such as social services agencies and community-based organizations. The content of a notice of privacy practices also changes, including a contact person for patients."
