@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react'
 export type AuthorEmail = { id: string; status: string; subject: string; body: string; createdAt: string; sentAt: string; discardedAt: string }
 export type Submission = {
   slug: string; title: string; status: 'draft' | 'published'
-  submittedBy?: string; submittedAt?: string; topic?: string; review?: string; version?: number; reviewedVersion?: number; reviewedAt?: string
+  submittedBy?: string; submittedAt?: string; topic?: string; kind?: string; kindLabel?: string; research?: boolean; review?: string; version?: number; reviewedVersion?: number; reviewedAt?: string
   reviewNotes?: string; recommendation?: string; suggestedSubject?: string; suggestedBody?: string
   reviewer?: string; reviewerDecision?: string; reviewerNote?: string; reviewerAt?: string
   emails?: AuthorEmail[]
@@ -88,11 +88,17 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
     <div className="border-t border-slate-200 pt-4 space-y-5">
       <div>
         <h3 className="font-semibold text-navy text-[15px]">Volunteer submission</h3>
-        <p className="text-[13px] text-slate-600">From {row.submittedBy} · {row.topic} · sent {fmt(row.submittedAt)} · version {row.version || 1}</p>
+        <p className="text-[13px] text-slate-600">From {row.submittedBy} · {row.kindLabel || 'Article'} · {row.topic} · sent {fmt(row.submittedAt)} · version {row.version || 1}</p>
         <ol className="flex flex-wrap gap-2 font-mono text-[11px] mt-2" aria-label="Review status">
           {STEPS.map(st => <li key={st} className={`px-2 py-0.5 rounded border ${st === review ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'}`}>{REVIEW_LABELS[st]}</li>)}
         </ol>
       </div>
+
+      {row.kind && row.kind !== 'article' && (
+        <p className="text-[13px] bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-slate-700">
+          This is a {row.kindLabel}, not an Article. Approving it records the decision and drafts the author email. It is not published from here: move the approved text into the research release process.
+        </p>
+      )}
 
       <div>
         <h4 className={label}>Automatic review {row.reviewedAt ? `· ${fmt(row.reviewedAt)}` : ''}</h4>

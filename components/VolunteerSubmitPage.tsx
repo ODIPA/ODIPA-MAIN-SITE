@@ -18,16 +18,16 @@ import { useCallback, useEffect, useState } from 'react'
 type Message = { subject: string; body: string; sentAt: string; status: string }
 type Mine = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string; topic: string
-  review: string; reviewLabel: string; submittedAt: string; updatedAt: string; publishedAt: string; canEdit: boolean; messages: Message[]
+  kind: string; kindLabel: string; review: string; reviewLabel: string; submittedAt: string; updatedAt: string; publishedAt: string; canEdit: boolean; messages: Message[]
 }
 type Assigned = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string; topic: string
-  review: string; reviewLabel: string; reviewNotes: string; reviewerDecision: string; reviewerNote: string; canDecide: boolean
+  kindLabel: string; review: string; reviewLabel: string; reviewNotes: string; reviewerDecision: string; reviewerNote: string; canDecide: boolean
 }
 
 const STEPS = ['submitted', 'in-review', 'changes-requested', 'approved', 'published']
 const STEP_LABELS: Record<string, string> = { submitted: 'Submitted', 'in-review': 'In review', 'changes-requested': 'Changes requested', approved: 'Approved', published: 'Published' }
-const blank = { slug: '', title: '', author: '', topic: 'Other', summary: '', body: '', sources: '' }
+const blank = { slug: '', kind: 'article', title: '', author: '', topic: 'Other', summary: '', body: '', sources: '' }
 const LOGIN = '/.auth/login/aad?post_login_redirect_uri=/admin/submit/'
 const LOGOUT = '/.auth/logout?post_logout_redirect_uri=/admin/submit/'
 const fmt = (iso: string) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
@@ -50,6 +50,7 @@ export default function VolunteerSubmitPage() {
   const [denied, setDenied] = useState('')
   const [me, setMe] = useState<{ email: string; name: string } | null>(null)
   const [topics, setTopics] = useState<string[]>(['Other'])
+  const [kinds, setKinds] = useState<{ value: string; label: string }[]>([{ value: 'article', label: 'Article' }])
   const [mine, setMine] = useState<Mine[]>([])
   const [assigned, setAssigned] = useState<Assigned[]>([])
   const [form, setForm] = useState(blank)
@@ -62,7 +63,7 @@ export default function VolunteerSubmitPage() {
   const load = useCallback(async () => {
     try {
       const d = await call()
-      setMe(d.me); setTopics(d.topics); setMine(d.submissions); setAssigned(d.assigned)
+      setMe(d.me); setTopics(d.topics); if (d.kinds) setKinds(d.kinds); setMine(d.submissions); setAssigned(d.assigned)
       setForm(f => (f.author ? f : { ...f, author: d.me.name || '' }))
       setStage('ready')
     } catch (e) {
@@ -91,9 +92,20 @@ export default function VolunteerSubmitPage() {
     const file = e.target.files && e.target.files[0]
     e.target.value = ''
     if (!file) return
-    if (!/\.docx$/i.test(file.name)) { setMsg('Please choose a Word file that ends in .docx, or paste the text.'); return }
+    if (!/\.(docx|md|txt)$/i.test(file.name)) { setMsg('Please choose a Word file (.docx), a Markdown file (.md) or a text file (.txt), or paste the text. PDF files are not read here, so save it as Word or paste the text.'); return }
     if (file.size > 5 * 1024 * 1024) { setMsg('That file is larger than 5 MB. Paste the text instead.'); return }
     const reader = new FileReader()
+    if (/\.(md|txt)$/i.test(file.name)) {
+      reader.onload = () => {
+        const text = String(reader.result || '').replace(/\r/g, '')
+        const m = /^#\s+(.+)\n+/.exec(text)
+        setForm(f => ({ ...f, title: f.title || (m ? m[1].trim() : ''), body: m ? text.slice(m[0].length) : text }))
+        setMsg('Your file was read into the text box below. Check it, then submit. The file itself is not kept.')
+      }
+      reader.onerror = () => setMsg('The file could not be read. Paste the text instead.')
+      reader.readAsText(file)
+      return
+    }
     reader.onload = () => run(async () => {
       const d = await call({ method: 'POST', body: { action: 'convert', file: String(reader.result || '') } })
       setForm(f => ({ ...f, title: f.title || d.title || '', body: d.body || f.body, sources: f.sources || d.sources || '' }))
@@ -108,11 +120,11 @@ export default function VolunteerSubmitPage() {
     await call({ method: 'POST', body: { action, ...form } })
     setForm({ ...blank, author: form.author })
     await load()
-    setMsg(action === 'resubmit' ? 'Your new version is in. It goes through review again.' : 'Thank you. Your article is in the review queue. You can follow its status below.')
+    setMsg(action === 'resubmit' ? 'Your new version is in. It goes through review again.' : 'Thank you. Your writeup is in the review queue. You can follow its status below.')
   })
 
   const edit = (s: Mine) => {
-    setForm({ slug: s.slug, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.body, sources: s.sources })
+    setForm({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.body, sources: s.sources })
     setMsg('Loaded your article into the form. Make the changes, then send the new version.')
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -173,11 +185,18 @@ export default function VolunteerSubmitPage() {
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
-              <h2 className="font-display text-xl font-bold text-navy">{form.slug ? 'Send a new version' : 'New article'}</h2>
+              <h2 className="font-display text-xl font-bold text-navy">{form.slug ? 'Send a new version' : 'New writeup'}</h2>
               <div>
-                <label htmlFor="s-file" className={label}>Start from a Word file (optional)</label>
-                <input id="s-file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={onFile} disabled={busy} className="text-[13px]" />
-                <p className="text-[11px] text-slate-500 mt-1">A .docx file is turned into text in the form below so you can check it. You can also paste your text straight in.</p>
+                <label htmlFor="s-kind" className={label}>What are you submitting?</label>
+                <select id="s-kind" value={form.kind} onChange={set('kind')} className={field}>
+                  {kinds.map(k => <option key={k.value} value={k.value}>{k.label}</option>)}
+                </select>
+                <p className="text-[11px] text-slate-500 mt-1">Articles are practical guidance for the public. Research Briefs, Privacy Digests, Special Investigations and Annual Reports go through a research review and need a source for every claim.</p>
+              </div>
+              <div>
+                <label htmlFor="s-file" className={label}>Upload your document (optional)</label>
+                <input id="s-file" type="file" accept=".docx,.md,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain" onChange={onFile} disabled={busy} className="text-[13px]" />
+                <p className="text-[11px] text-slate-500 mt-1">A Word (.docx), Markdown (.md) or text (.txt) file is turned into text in the form below so you can check it. You can also paste your text straight in. The file itself is not kept.</p>
               </div>
               <div><label htmlFor="s-title" className={label}>Title</label><input id="s-title" value={form.title} onChange={set('title')} maxLength={160} className={field} /></div>
               <div className="grid md:grid-cols-2 gap-4">
@@ -191,7 +210,7 @@ export default function VolunteerSubmitPage() {
               </div>
               <div><label htmlFor="s-summary" className={label}>Summary (one or two sentences)</label><textarea id="s-summary" value={form.summary} onChange={set('summary')} rows={2} maxLength={400} className={field} /></div>
               <div>
-                <label htmlFor="s-body" className={label}>Article text</label>
+                <label htmlFor="s-body" className={label}>Text of your writeup</label>
                 <textarea id="s-body" value={form.body} onChange={set('body')} rows={18} className={`${field} font-mono text-[13px]`} />
                 <p className="text-[11px] text-slate-500 mt-1">Start a heading with ##. Leave a blank line between paragraphs. Start lines with 1. or - for lists. Links look like [text](https://...). Please do not use em dashes, and keep to privacy topics, not politics.</p>
               </div>
@@ -207,13 +226,14 @@ export default function VolunteerSubmitPage() {
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 p-5">
-              <h2 className="font-display text-xl font-bold text-navy mb-4">Your articles</h2>
+              <h2 className="font-display text-xl font-bold text-navy mb-4">Your writeups</h2>
               {mine.length === 0 ? <p className="text-[14px] text-slate-500">Nothing submitted yet.</p> : (
                 <ul className="divide-y divide-slate-100">
                   {mine.map(s => (
                     <li key={s.slug} className="py-3 space-y-2">
                       <div className="flex flex-wrap items-center gap-3">
                         <button onClick={() => setOpenSlug(openSlug === s.slug ? '' : s.slug)} aria-expanded={openSlug === s.slug} className="text-left text-[15px] font-semibold text-navy underline decoration-gold underline-offset-2">{s.title}</button>
+                        <span className="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-slate-100 text-slate-700">{s.kindLabel}</span>
                         <span className={`font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded ${s.review === 'published' ? 'bg-green-100 text-green-800' : s.review === 'changes-requested' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{s.reviewLabel}</span>
                         <span className="font-mono text-[11px] text-slate-500 ml-auto">sent {fmt(s.submittedAt)}</span>
                       </div>
@@ -222,7 +242,7 @@ export default function VolunteerSubmitPage() {
                           <ol className="flex flex-wrap gap-2 font-mono text-[11px]" aria-label="Review steps">
                             {STEPS.map(st => <li key={st} className={`px-2 py-0.5 rounded border ${st === s.review ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'}`}>{STEP_LABELS[st]}</li>)}
                           </ol>
-                          {s.review === 'published' && <p><a className="underline text-navy" href={`/articles?a=${encodeURIComponent(s.slug)}`}>Read it on the site</a></p>}
+                          {s.review === 'published' && s.kind === 'article' && <p><a className="underline text-navy" href={`/articles?a=${encodeURIComponent(s.slug)}`}>Read it on the site</a></p>}
                           {s.messages.length > 0 && (
                             <div className="space-y-2">
                               <h3 className="font-semibold text-navy">Messages from the editors</h3>
@@ -245,7 +265,7 @@ export default function VolunteerSubmitPage() {
 
             {assigned.length > 0 && (
               <div className="bg-white rounded-xl border border-slate-200 p-5">
-                <h2 className="font-display text-xl font-bold text-navy mb-1">Articles you are reviewing</h2>
+                <h2 className="font-display text-xl font-bold text-navy mb-1">Writeups you are reviewing</h2>
                 <p className="text-[13px] text-slate-600 mb-4">The editor asked you to read these as a second reviewer. Your decision goes to the editor, not to the author.</p>
                 <ul className="divide-y divide-slate-100">
                   {assigned.map(a => (

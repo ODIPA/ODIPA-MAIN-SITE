@@ -105,6 +105,11 @@ module.exports = async function handler(context, req) {
     if (action === 'publish') {
       const problems = A.publishProblems(ent)
       if (problems.length) return reply(context, 400, { error: 'Not ready to publish.', problems })
+      // Only an Article is published from here. Research publications and other writeups
+      // go through the research release process once approved.
+      if (S.isSubmission(ent) && S.kindOf(ent.kind).value !== 'article') {
+        return reply(context, 400, { error: `This is a ${S.kindOf(ent.kind).label}, not an Article. It cannot be published from the Articles Dashboard. After approval it goes through the research release process.` })
+      }
       // A volunteer's piece goes live only after it is approved in its review.
       if (S.isSubmission(ent) && ent.review !== 'approved' && ent.review !== 'published') {
         return reply(context, 400, { error: 'This is a volunteer submission. Approve it in its review before publishing.' })

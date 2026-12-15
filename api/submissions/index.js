@@ -8,11 +8,12 @@
  *   GET                                     my submissions and my review assignments
  *   POST { action: 'convert', file }        a Word (.docx) file as base64, returned as
  *                                           article text for the form. Nothing is stored.
- *   POST { action: 'submit', title, summary, author, body, sources, topic }
+ *   POST { action: 'submit', title, summary, author, body, sources, topic, kind }
  *   POST { action: 'resubmit', slug, ...same fields }   only while Submitted or Changes requested
  *   POST { action: 'second-review', slug, decision: 'approve' | 'changes', note }
  *
- * A submission is saved as a draft article for the Articles Dashboard. Nothing
+ * kind is article, research-brief, privacy-digest, special-investigation,
+ * annual-report or other. A submission is saved as a draft article for the Articles Dashboard. Nothing
  * here publishes or emails anyone. Author emails wait for an admin to press Send.
  */
 const { respond } = require('../_shared/mailer')
@@ -38,6 +39,7 @@ module.exports = async function handler(context, req) {
       return reply(context, 200, {
         me: { email: me, name: who.name },
         topics: S.TOPICS,
+        kinds: S.KINDS.map(k => ({ value: k.value, label: k.label })),
         submissions: all.filter(e => e.submittedBy === me).map(S.toVolunteer),
         assigned: all.filter(e => e.reviewer === me && e.submittedBy !== me && e.status !== 'published').map(S.toReviewer),
       })

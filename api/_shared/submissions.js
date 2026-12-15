@@ -29,6 +29,19 @@ const TOPICS = [
   'Data breaches', 'Scams and phishing', 'Apps, phones and devices', 'Privacy laws and your rights',
   'AI and privacy', 'Kids, teens and families', 'Workplace privacy', 'Health and money privacy', 'Other',
 ]
+// What the writeup is. The volunteer picks one. Only an Article can be published
+// from the Articles Dashboard. The others are research publications: they get the
+// research review and, once approved, go on to the research release process.
+const KINDS = [
+  { value: 'article', label: 'Article', research: false },
+  { value: 'research-brief', label: 'Research Brief', research: true },
+  { value: 'privacy-digest', label: 'Privacy Digest', research: true },
+  { value: 'special-investigation', label: 'Special Investigation', research: true },
+  { value: 'annual-report', label: 'Annual Report', research: true },
+  { value: 'other', label: 'Something else', research: false },
+]
+const kindOf = v => KINDS.find(k => k.value === String(v || '')) || KINDS[0]
+const isResearch = e => kindOf(e && e.kind).research
 const MAX_OPEN_PER_PERSON = 10
 const SITE = () => String(process.env.SITE_URL || 'https://www.odipa.org').replace(/\/+$/, '')
 const SUBMIT_PAGE = () => `${SITE()}/admin/submit/`
@@ -51,6 +64,7 @@ function packEmails(list) {
 
 /** The standard email for each status. The automatic review's reply can replace it. */
 function emailTemplate(status, e) {
+  const noun = kindOf(e.kind).label.toLowerCase().replace('something else', 'writeup')
   const hi = `Hi ${firstName(e.author)},`
   const t = `"${e.title}"`
   const end = 'The ODIPA Team'
@@ -63,7 +77,7 @@ function emailTemplate(status, e) {
     case 'in-review':
       return {
         subject: `${t} is in review`,
-        body: `${hi}\n\nYour article ${t} is in review. We will write again when it is approved or if we need any changes.\n\n${end}`,
+        body: `${hi}\n\nYour ${noun} ${t} is in review. We will write again when it is approved or if we need any changes.\n\n${end}`,
       }
     case 'changes-requested':
       return {
@@ -73,12 +87,12 @@ function emailTemplate(status, e) {
     case 'approved':
       return {
         subject: `${t} is approved`,
-        body: `${hi}\n\nGood news. Your article ${t} is approved. It will go live on the ODIPA site soon, and we will send you the link when it does.\n\nThank you for your work on it.\n\n${end}`,
+        body: `${hi}\n\nGood news. Your ${noun} ${t} is approved. ${kindOf(e.kind).research ? 'It now goes to our publishing step, and we will tell you when it is scheduled.' : 'It will go live on the ODIPA site soon, and we will send you the link when it does.'}\n\nThank you for your work on it.\n\n${end}`,
       }
     case 'published':
       return {
         subject: `${t} is live`,
-        body: `${hi}\n\nYour article ${t} is now live on the ODIPA site.\n\n${SITE()}/articles?a=${encodeURIComponent(e.rowKey || e.slug || '')}\n\nThank you for helping people protect their privacy. Feel free to share it.\n\n${end}`,
+        body: `${hi}\n\nYour ${noun} ${t} is now live on the ODIPA site.\n\n${SITE()}/articles?a=${encodeURIComponent(e.rowKey || e.slug || '')}\n\nThank you for helping people protect their privacy. Feel free to share it.\n\n${end}`,
       }
     default:
       return null
@@ -116,11 +130,12 @@ function validateSubmission(input) {
   const missing = []
   if (!f.author) missing.push('your name as it should appear')
   if (!f.summary) missing.push('a one or two sentence summary')
-  if (!String(f.body).trim()) missing.push('the article text')
+  if (!String(f.body).trim()) missing.push('the text of your writeup')
   if (A.parseSources(f.sources).length < 1) missing.push('at least one source as "Label | https://link"')
   if (missing.length) return { error: `Please add ${missing.join(', ')}.` }
   const topic = TOPICS.includes(String(input && input.topic)) ? String(input.topic) : 'Other'
-  return { value: Object.assign({}, f, { topic }) }
+  const kind = kindOf(input && input.kind).value
+  return { value: Object.assign({}, f, { topic, kind }) }
 }
 
 /** What the author may see about their own piece. Unsent emails stay private. */
@@ -128,7 +143,8 @@ function toVolunteer(e) {
   const messages = parseList(e.emails).filter(m => m.sentAt).map(m => ({ subject: m.subject, body: m.body, sentAt: m.sentAt, status: m.status }))
   return {
     slug: e.rowKey, title: e.title, summary: e.summary, author: e.author, body: e.body, sources: e.sources,
-    topic: e.topic || 'Other', review: e.review, reviewLabel: LABELS[e.review] || e.review,
+    topic: e.topic || 'Other', kind: kindOf(e.kind).value, kindLabel: kindOf(e.kind).label,
+    review: e.review, reviewLabel: LABELS[e.review] || e.review,
     submittedAt: e.submittedAt || '', updatedAt: e.updatedAt || '', publishedAt: e.publishedAt || '',
     canEdit: e.status !== 'published' && (e.review === 'submitted' || e.review === 'changes-requested'),
     messages,
@@ -139,7 +155,8 @@ function toVolunteer(e) {
 function toReviewer(e) {
   return {
     slug: e.rowKey, title: e.title, summary: e.summary, author: e.author, body: e.body, sources: e.sources,
-    topic: e.topic || 'Other', review: e.review, reviewLabel: LABELS[e.review] || e.review,
+    topic: e.topic || 'Other', kind: kindOf(e.kind).value, kindLabel: kindOf(e.kind).label,
+    review: e.review, reviewLabel: LABELS[e.review] || e.review,
     reviewNotes: e.reviewNotes || '', reviewerDecision: e.reviewerDecision || '', reviewerNote: e.reviewerNote || '',
     canDecide: e.review === 'submitted' || e.review === 'in-review',
   }
@@ -149,7 +166,8 @@ function toReviewer(e) {
 function adminFields(e) {
   if (!isSubmission(e)) return {}
   return {
-    submittedBy: e.submittedBy, submittedAt: e.submittedAt || '', topic: e.topic || 'Other', review: e.review || '',
+    submittedBy: e.submittedBy, submittedAt: e.submittedAt || '', topic: e.topic || 'Other',
+    kind: kindOf(e.kind).value, kindLabel: kindOf(e.kind).label, research: isResearch(e), review: e.review || '',
     version: e.version || 1, reviewedVersion: e.reviewedVersion || 0, reviewedAt: e.reviewedAt || '',
     reviewNotes: e.reviewNotes || '', recommendation: e.recommendation || '',
     suggestedSubject: e.suggestedSubject || '', suggestedBody: e.suggestedBody || '',
@@ -177,6 +195,6 @@ async function listSubmissions() {
 }
 
 module.exports = {
-  STATUSES, LABELS, TOPICS, MAX_OPEN_PER_PERSON, SUBMIT_PAGE, parseList, packEmails, isSubmission,
+  STATUSES, LABELS, TOPICS, KINDS, kindOf, isResearch, MAX_OPEN_PER_PERSON, SUBMIT_PAGE, parseList, packEmails, isSubmission,
   emailTemplate, statusPatch, validateSubmission, toVolunteer, toReviewer, adminFields, emailHtml, listSubmissions,
 }

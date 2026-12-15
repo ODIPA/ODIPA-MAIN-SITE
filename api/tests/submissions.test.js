@@ -274,5 +274,40 @@ const piece = {
   assert.strictEqual(r.status, 200)
   assert(r.body.body.startsWith('First para.'))
 
+  // Writeup types: the volunteer picks one, research types get the research review, and only an Article publishes here.
+  r = await call(submissions, 'GET', { as: AMY })
+  assert(r.body.kinds.some(k => k.value === 'research-brief') && r.body.kinds.some(k => k.value === 'article'))
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Polaris Settlement Brief', kind: 'research-brief',
+    body: 'The settlement was announced on 1 May 2026.\n\nSee [the order](https://example.org/order?utm_source=x&id=2).', sources: 'Order | https://example.org/order?utm_source=x&id=2' }) })
+  assert.strictEqual(r.status, 200)
+  const rs = r.body.slug
+  assert.strictEqual(row(rs).kind, 'research-brief')
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Odd Kind', kind: 'bogus' }) })
+  assert.strictEqual(row(r.body.slug).kind, 'article', 'an unknown type falls back to Article')
+  r = await call(submissions, 'GET', { as: AMY })
+  assert.strictEqual(r.body.submissions.find(x => x.slug === rs).kindLabel, 'Research Brief')
+
+  modelReply = { recommendation: 'approve', summary: 'Looks solid.', political: { flag: false, note: '' },
+    claims: [{ claim: 'Settlement date', verdict: 'unsourced', note: 'no source', source: '' }], sources: 'Official.', legal: ['Sentence two reads as advice.'],
+    classification: { verdict: 'article', researchSignals: 2, articleSignals: 4, reason: 'Mostly practical steps.', typeFits: false, suggestedType: 'Article' },
+    reply: { subject: 'Your brief', body: 'Hi Amy,\n\nThanks.\n\nThe ODIPA Team' } }
+  modelCalls.length = 0
+  const rev = await R.reviewSubmission(row(rs), { search: false })
+  assert(/Research Releases page/.test(modelCalls[0].system), 'research writeups use the research review prompt')
+  assert(/Type chosen by the author: Research Brief/.test(modelCalls[0].messages[0].content))
+  assert(/tracking parameters/.test(rev.reviewNotes), 'tracking links are flagged')
+  assert(/Classification/.test(rev.reviewNotes) && /MISMATCH/.test(rev.reviewNotes), 'a type that does not fit is flagged')
+  assert(/Legal wording/.test(rev.reviewNotes))
+  assert.strictEqual(rev.recommendation, 'request-changes', 'unsourced claims and a mismatch block an approve')
+  const art = await R.reviewSubmission(Object.assign({}, row(rs), { kind: 'article' }), { search: false })
+  assert(!/Research Releases page/.test(modelCalls[1].system), 'articles keep the article prompt')
+
+  // Only an Article is published from the Articles Dashboard.
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: rs, status: 'approved' } })
+  r = await call(articles, 'POST', { key: 'k', body: { action: 'publish', slug: rs } })
+  assert.strictEqual(r.status, 400)
+  assert(/Research Brief/.test(r.body.error), 'a research write-up cannot be published as an article')
+  assert.notStrictEqual(row(rs).status, 'published')
+
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })

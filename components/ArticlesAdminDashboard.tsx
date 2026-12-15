@@ -220,6 +220,20 @@ export default function ArticlesAdminDashboard() {
                   <span className="font-semibold text-navy">Volunteer submissions</span>
                   <span className="text-slate-600">{toReview} waiting for the automatic review, {toDecide} waiting for your decision, {emails} author email{emails === 1 ? '' : 's'} waiting to be sent.</span>
                   <button onClick={runReviews} disabled={busy || toReview === 0} className={`${btn} border border-navy text-navy !py-1.5 ml-auto`}>Run the automatic review now</button>
+                  {subs.length > 0 && (
+                    <div className="basis-full grid md:grid-cols-4 gap-3 mt-2" role="list" aria-label="Volunteer submission pipeline">
+                      {(['submitted', 'in-review', 'changes-requested', 'approved'] as const).map(st => (
+                        <div key={st} role="listitem" className="bg-white border border-slate-200 rounded-lg p-2">
+                          <div className="font-mono text-[10px] uppercase tracking-widest text-slate-500 mb-1">{REVIEW_LABELS[st]} ({subs.filter(r => r.review === st).length})</div>
+                          <ul className="space-y-1">
+                            {subs.filter(r => r.review === st).map(r => (
+                              <li key={r.slug}><button onClick={() => open(r)} className="text-left text-[12px] text-navy underline decoration-gold underline-offset-2">{r.title}</button> <span className="text-[11px] text-slate-500">{r.kindLabel || 'Article'}</span></li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )
             })()}
@@ -229,7 +243,7 @@ export default function ArticlesAdminDashboard() {
                   <li key={r.slug} className="py-3 flex flex-wrap items-center gap-3">
                     <button onClick={() => open(r)} className="text-left text-[15px] font-semibold text-navy underline decoration-gold underline-offset-2">{r.title}</button>
                     <span className={`font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded ${r.status === 'published' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>{r.status}</span>
-                    {r.submittedBy && r.review && r.review !== 'published' && <span className="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-blue-100 text-blue-800">Volunteer · {REVIEW_LABELS[r.review] || r.review}</span>}
+                    {r.submittedBy && r.review && r.review !== 'published' && <span className="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-blue-100 text-blue-800">Volunteer {r.kindLabel || 'Article'} · {REVIEW_LABELS[r.review] || r.review}</span>}
                     {r.emailedAt && <span className="font-mono text-[11px] text-slate-500">emailed {fmt(r.emailedAt)} to {r.emailedCount}{r.emailRemaining ? `, ${r.emailRemaining} not yet sent` : ''}</span>}
                     {r.emailedAt && !!r.emailRemaining && (
                       <button type="button" onClick={() => resumeSend(r.slug)} disabled={sendingAll} aria-label={`Resume emailing "${r.title}"`} className={`${btn} border border-navy text-navy !py-1.5`}>Resume</button>
@@ -264,7 +278,7 @@ export default function ArticlesAdminDashboard() {
             <div className="flex flex-wrap gap-3">
               <button onClick={save} disabled={busy || !form.title.trim()} className={`${btn} bg-gold text-navy`}>Save draft</button>
               <button onClick={doPreview} disabled={busy || !form.title.trim()} className={`${btn} border border-navy text-navy`}>Preview</button>
-              {form.slug && current?.status !== 'published' && <button onClick={() => act('publish')} disabled={busy || (!!current?.submittedBy && current?.review !== 'approved')} title={current?.submittedBy && current?.review !== 'approved' ? 'Approve the volunteer submission first' : undefined} className={`${btn} bg-navy text-white`}>Save and publish</button>}
+              {form.slug && current?.status !== 'published' && <button onClick={() => act('publish')} disabled={busy || (!!current?.submittedBy && (current?.review !== 'approved' || (current?.kind || 'article') !== 'article'))} title={current?.submittedBy && (current?.kind || 'article') !== 'article' ? 'Only an Article is published here. Research publications go through the research release process.' : current?.submittedBy && current?.review !== 'approved' ? 'Approve the volunteer submission first' : undefined} className={`${btn} bg-navy text-white`}>Save and publish</button>}
               {form.slug && current?.status === 'published' && <button onClick={() => act('unpublish')} disabled={busy} className={`${btn} border border-navy text-navy`}>Unpublish</button>}
               {form.slug && <button onClick={() => act('delete')} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>Delete</button>}
             </div>
