@@ -45,6 +45,12 @@ const TOOLS = [
     desc: 'Draft, preview, publish and email ad hoc articles. Separate from the Monthly Digest and the Research Releases. Nothing goes public or out by email until you press the button.',
     tag: 'As needed',
   },
+  {
+    href: '/admin/submit',
+    name: 'Submit an Article (volunteers)',
+    desc: 'Volunteers sign in with their odipa.org Microsoft account to submit articles, follow their review status, and send new versions. Second reviewers record their decision here. It gives no access to any other admin tool. Submissions are reviewed in the Articles Dashboard.',
+    tag: 'Volunteers',
+  },
 ]
 
 export default function AdminLandingPage() {

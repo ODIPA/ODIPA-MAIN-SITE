@@ -1,0 +1,182 @@
+/**
+ * Volunteer article submissions.
+ *
+ * A submission is an ordinary article row (see articles.js), saved as a draft,
+ * so it appears in the Articles Dashboard review queue next to every other
+ * draft. These extra fields track the review:
+ *
+ *   submittedBy      the volunteer's odipa.org address (the author contact)
+ *   review           submitted | in-review | changes-requested | approved | published
+ *   version          goes up each time the volunteer sends a new version
+ *   reviewedVersion  the version the automatic review last read
+ *   reviewNotes      the automatic review, as plain text for the editor
+ *   suggestedSubject / suggestedBody   the reply the automatic review drafted
+ *   reviewer, reviewerDecision, reviewerNote   the optional second reviewer
+ *   emails           JSON list of author emails. Each status change adds one,
+ *                    and none is sent until an admin presses Send.
+ *   history          JSON list of status changes, newest last
+ *
+ * Nothing in this file sends email or publishes anything.
+ */
+const A = require('./articles')
+
+const STATUSES = ['submitted', 'in-review', 'changes-requested', 'approved', 'published']
+const LABELS = {
+  submitted: 'Submitted', 'in-review': 'In review', 'changes-requested': 'Changes requested',
+  approved: 'Approved', published: 'Published',
+}
+const TOPICS = [
+  'Data breaches', 'Scams and phishing', 'Apps, phones and devices', 'Privacy laws and your rights',
+  'AI and privacy', 'Kids, teens and families', 'Workplace privacy', 'Health and money privacy', 'Other',
+]
+const MAX_OPEN_PER_PERSON = 10
+const SITE = () => String(process.env.SITE_URL || 'https://www.odipa.org').replace(/\/+$/, '')
+const SUBMIT_PAGE = () => `${SITE()}/admin/submit/`
+
+const parseList = s => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : [] } catch (e) { return [] } }
+const firstName = author => String(author || '').trim().split(/\s+/)[0] || 'there'
+const oneLine = (v, max) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, max)
+const isSubmission = e => !!(e && e.submittedBy)
+
+/**
+ * The email list as JSON, dropping the oldest until it fits. A text field in
+ * Azure Table storage holds at most 64 KB, which is 32,000 characters.
+ */
+function packEmails(list) {
+  let l = list.slice(-20)
+  let json = JSON.stringify(l)
+  while (json.length > 30000 && l.length > 1) { l = l.slice(1); json = JSON.stringify(l) }
+  return json
+}
+
+/** The standard email for each status. The automatic review's reply can replace it. */
+function emailTemplate(status, e) {
+  const hi = `Hi ${firstName(e.author)},`
+  const t = `"${e.title}"`
+  const end = 'The ODIPA Team'
+  switch (status) {
+    case 'submitted':
+      return {
+        subject: `We received ${t}`,
+        body: `${hi}\n\nThank you for sending ${t}. It is in our review queue now. We first check the facts, sources and style, then an editor reads it.\n\nYou can follow its status any time at ${SUBMIT_PAGE()}\n\n${end}`,
+      }
+    case 'in-review':
+      return {
+        subject: `${t} is in review`,
+        body: `${hi}\n\nYour article ${t} is in review. We will write again when it is approved or if we need any changes.\n\n${end}`,
+      }
+    case 'changes-requested':
+      return {
+        subject: `A few changes for ${t}`,
+        body: `${hi}\n\nThank you for ${t}. Before we can publish it, please make the changes below.\n\n1. \n\nWhen you are done, open your article at ${SUBMIT_PAGE()} and send the new version.\n\n${end}`,
+      }
+    case 'approved':
+      return {
+        subject: `${t} is approved`,
+        body: `${hi}\n\nGood news. Your article ${t} is approved. It will go live on the ODIPA site soon, and we will send you the link when it does.\n\nThank you for your work on it.\n\n${end}`,
+      }
+    case 'published':
+      return {
+        subject: `${t} is live`,
+        body: `${hi}\n\nYour article ${t} is now live on the ODIPA site.\n\n${SITE()}/articles?a=${encodeURIComponent(e.rowKey || e.slug || '')}\n\nThank you for helping people protect their privacy. Feel free to share it.\n\n${end}`,
+      }
+    default:
+      return null
+  }
+}
+
+/**
+ * The fields to merge into the row when the review status changes. Adds one
+ * unsent author email for the new status and a history entry. Older unsent
+ * emails stay in the list until an admin sends or discards them.
+ */
+function statusPatch(e, status, opts) {
+  const o = opts || {}
+  const now = new Date().toISOString()
+  const patch = { review: status }
+  const history = parseList(e.history)
+  history.push({ status, at: now, by: o.by || 'admin' })
+  patch.history = JSON.stringify(history.slice(-30))
+  const tpl = emailTemplate(status, Object.assign({}, e, o.fields || {}))
+  if (tpl && !o.noEmail) {
+    const subject = oneLine(o.subject || tpl.subject, 200)
+    const body = String(o.body || tpl.body).slice(0, 4000)
+    const emails = parseList(e.emails)
+    emails.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, status, subject, body, createdAt: now, sentAt: '', discardedAt: '' })
+    patch.emails = packEmails(emails)
+  }
+  return patch
+}
+
+/** Check a volunteer's fields. Returns { error } or { value }. */
+function validateSubmission(input) {
+  const v = A.validateFields(input)
+  if (v.error) return v
+  const f = v.value
+  const missing = []
+  if (!f.author) missing.push('your name as it should appear')
+  if (!f.summary) missing.push('a one or two sentence summary')
+  if (!String(f.body).trim()) missing.push('the article text')
+  if (A.parseSources(f.sources).length < 1) missing.push('at least one source as "Label | https://link"')
+  if (missing.length) return { error: `Please add ${missing.join(', ')}.` }
+  const topic = TOPICS.includes(String(input && input.topic)) ? String(input.topic) : 'Other'
+  return { value: Object.assign({}, f, { topic }) }
+}
+
+/** What the author may see about their own piece. Unsent emails stay private. */
+function toVolunteer(e) {
+  const messages = parseList(e.emails).filter(m => m.sentAt).map(m => ({ subject: m.subject, body: m.body, sentAt: m.sentAt, status: m.status }))
+  return {
+    slug: e.rowKey, title: e.title, summary: e.summary, author: e.author, body: e.body, sources: e.sources,
+    topic: e.topic || 'Other', review: e.review, reviewLabel: LABELS[e.review] || e.review,
+    submittedAt: e.submittedAt || '', updatedAt: e.updatedAt || '', publishedAt: e.publishedAt || '',
+    canEdit: e.status !== 'published' && (e.review === 'submitted' || e.review === 'changes-requested'),
+    messages,
+  }
+}
+
+/** What an assigned second reviewer sees. */
+function toReviewer(e) {
+  return {
+    slug: e.rowKey, title: e.title, summary: e.summary, author: e.author, body: e.body, sources: e.sources,
+    topic: e.topic || 'Other', review: e.review, reviewLabel: LABELS[e.review] || e.review,
+    reviewNotes: e.reviewNotes || '', reviewerDecision: e.reviewerDecision || '', reviewerNote: e.reviewerNote || '',
+    canDecide: e.review === 'submitted' || e.review === 'in-review',
+  }
+}
+
+/** Extra fields the Articles Dashboard shows for a submission. */
+function adminFields(e) {
+  if (!isSubmission(e)) return {}
+  return {
+    submittedBy: e.submittedBy, submittedAt: e.submittedAt || '', topic: e.topic || 'Other', review: e.review || '',
+    version: e.version || 1, reviewedVersion: e.reviewedVersion || 0, reviewedAt: e.reviewedAt || '',
+    reviewNotes: e.reviewNotes || '', recommendation: e.recommendation || '',
+    suggestedSubject: e.suggestedSubject || '', suggestedBody: e.suggestedBody || '',
+    reviewer: e.reviewer || '', reviewerDecision: e.reviewerDecision || '', reviewerNote: e.reviewerNote || '', reviewerAt: e.reviewerAt || '',
+    emails: parseList(e.emails), history: parseList(e.history),
+  }
+}
+
+/** Plain text to email HTML, escaped, one <p> per paragraph. */
+function emailHtml(text, teamAddress) {
+  const paras = String(text).replace(/\r/g, '').split(/\n{2,}/).map(p => p.trim()).filter(Boolean)
+    .map(p => `<p style="font-size:14px;line-height:1.7;color:#1C2536;margin:0 0 14px">${A.esc(p).replace(/\n/g, '<br>')}</p>`).join('')
+  return `
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#1C2536">
+      <div style="background:#0B1F3A;padding:16px 20px;margin-bottom:22px;border-radius:8px">
+        <img src="https://www.odipa.org/logo-dark-sm.png" alt="ODIPA" height="36" style="display:block;height:36px" />
+      </div>
+      ${paras}
+      <p style="font-size:12px;color:#667;margin:20px 0 0">Replies reach our team at ${A.esc(teamAddress)}.</p>
+    </div>`
+}
+
+async function listSubmissions() {
+  return (await A.listArticles()).filter(isSubmission)
+}
+
+module.exports = {
+  STATUSES, LABELS, TOPICS, MAX_OPEN_PER_PERSON, SUBMIT_PAGE, parseList, packEmails, isSubmission,
+  emailTemplate, statusPatch, validateSubmission, toVolunteer, toReviewer, adminFields, emailHtml, listSubmissions,
+}

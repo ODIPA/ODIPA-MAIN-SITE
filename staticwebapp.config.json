@@ -7,6 +7,14 @@
       ]
     },
     {
+      "route": "/.auth/login/github",
+      "statusCode": 404
+    },
+    {
+      "route": "/.auth/login/twitter",
+      "statusCode": 404
+    },
+    {
       "route": "/logo-dark.png",
       "headers": {
         "Cache-Control": "public, max-age=3600, must-revalidate"

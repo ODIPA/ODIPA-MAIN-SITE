@@ -1,0 +1,54 @@
+# Hourly automatic first review of volunteer article submissions.
+# SWA managed functions cannot host timer triggers, so this scheduled workflow
+# calls the admin review endpoint. Uses the existing repo secret
+# ODIPA_ADMIN_KEY (same value as NEWSLETTER_ADMIN_KEY).
+#
+# Each request reviews one submission, because Azure Static Web Apps cuts a
+# request off after 45 seconds. Pieces that fail are skipped for the rest of
+# the run and tried again next hour. When anything was reviewed, it asks for
+# one reminder email to the team. The review never publishes or emails authors.
+name: Volunteer submission reviews
+
+on:
+  schedule:
+    - cron: '20 * * * *'   # every hour at :20
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Run review pass
+        env:
+          ODIPA_ADMIN_KEY: ${{ secrets.ODIPA_ADMIN_KEY }}
+        run: |
+          set -euo pipefail
+          URL="${REVIEW_URL:-https://www.odipa.org/api/submissions-review}"
+          post() {
+            curl -sS --fail-with-body --max-time 50 -X POST "$URL" \
+              -H "x-admin-key: $ODIPA_ADMIN_KEY" -H "Content-Type: application/json" -d "$1"
+          }
+          skip='[]'; reviewed=0; broke=0
+          for run in $(seq 1 20); do
+            if ! resp=$(post "$(jq -nc --argjson skip "$skip" '{limit: 1, skip: $skip}')"); then
+              echo "::warning::Request $run failed, stopping the review pass."
+              broke=1; break
+            fi
+            if ! nums=$(jq -re '[(.reviewed|numbers), (.failed|arrays|length), (.remaining|numbers)] | select(length == 3) | @tsv' <<<"$resp" 2>/dev/null); then
+              echo "::warning::Request $run returned an unexpected reply, stopping the review pass."
+              broke=1; break
+            fi
+            read -r r bad rem <<<"$nums"
+            echo "request $run: $r reviewed, $bad failed, $rem remaining"
+            reviewed=$((reviewed + r))
+            skip=$(jq -nc --argjson a "$skip" --argjson b "$(jq '.failed' <<<"$resp")" '$a + $b')
+            if [ "$rem" -le 0 ] || [ $((r + bad)) -eq 0 ]; then break; fi
+          done
+          echo "Review pass finished: $reviewed reviewed."
+          if [ "$reviewed" -gt 0 ]; then
+            if reminder=$(post '{"nudge": true}'); then echo "Reminder: $reminder"; else echo "::warning::The reminder request failed."; fi
+          fi
+          if [ "$broke" -ne 0 ]; then exit 1; fi
