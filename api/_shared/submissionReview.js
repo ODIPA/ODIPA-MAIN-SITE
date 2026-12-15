@@ -21,6 +21,7 @@
  *   - a recommendation and a draft reply to the author
  */
 const net = require('net')
+const dns = require('dns').promises
 const A = require('./articles')
 const S = require('./submissions')
 
@@ -49,7 +50,7 @@ function linksIn(fields) {
 function safeToFetch(url) {
   try {
     const u = new URL(url)
-    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
     if (u.protocol !== 'https:' || u.username || u.password) return false
     if (net.isIP(host) || !host.includes('.')) return false
     if (/(^|\.)(localhost|local|internal|intranet|lan|home|corp)$/.test(host)) return false
@@ -57,9 +58,41 @@ function safeToFetch(url) {
   } catch (e) { return false }
 }
 
+/** True when an IP address is private, loopback, link-local, shared, multicast or otherwise not public. */
+function isPrivateIp(ip) {
+  const v = net.isIP(ip)
+  if (v === 4) {
+    const [a, b, c] = ip.split('.').map(Number)
+    return a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 192 && b === 0 && c === 0) || (a === 198 && (b === 18 || b === 19))
+  }
+  if (v === 6) {
+    const x = ip.toLowerCase()
+    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(x)
+    if (mapped) return isPrivateIp(mapped[1])
+    return x === '::' || x === '::1' || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || /^ff/.test(x)
+  }
+  return true
+}
+
+/**
+ * A link may be requested only when its host resolves, and every address it
+ * resolves to is public. Checked before each request and each redirect hop.
+ * Names that point at private addresses (for example 127.0.0.1.nip.io) fail.
+ */
+async function resolvesPublic(url) {
+  if (!safeToFetch(url)) return false
+  const host = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
+  try {
+    const addrs = await dns.lookup(host, { all: true })
+    return addrs.length > 0 && addrs.every(a => !isPrivateIp(a.address))
+  } catch (e) { return false }
+}
+
 /** { url, state: 'ok' | 'broken' | 'unconfirmed', detail } for one link. */
 async function checkLink(url, timeoutMs) {
-  if (!safeToFetch(url)) return { url, state: 'unconfirmed', detail: 'not checked, not a public web address' }
+  if (!(await resolvesPublic(url))) return { url, state: 'unconfirmed', detail: 'not checked, not a public web address' }
   // Redirects are followed by hand, so every hop must pass safeToFetch too.
   // Following them automatically would let a public link redirect to an internal address.
   const attempt = async method => {
@@ -71,7 +104,7 @@ async function checkLink(url, timeoutMs) {
       if (!loc) return res.status
       let next
       try { next = new URL(loc, target).toString() } catch (e) { return 400 }
-      if (!safeToFetch(next)) throw Object.assign(new Error('unsafe redirect'), { name: 'UnsafeRedirect' })
+      if (!(await resolvesPublic(next))) throw Object.assign(new Error('unsafe redirect'), { name: 'UnsafeRedirect' })
       target = next
     }
     throw Object.assign(new Error('too many redirects'), { name: 'TooManyRedirects' })
@@ -195,7 +228,7 @@ function cleanLink(u) {
 }
 function reviseText(fields) {
   const fix = text => String(text || '').replace(new RegExp(`[ \\t]*${EM_DASH}[ \\t]*`, 'g'), ', ')
-  const dashes = [fields.body, fields.summary, fields.title].join('').split(EM_DASH).length - 1
+  const dashes = String(fields.body || '').split(EM_DASH).length - 1
   let trackedFixed = 0
   const stripLinks = text => String(text || '').replace(/https:\/\/[^\s)\]]+/g, u => { const c = cleanLink(u); if (c !== u) trackedFixed++; return c })
   const body = stripLinks(fix(fields.body))
@@ -295,4 +328,4 @@ async function reviewSubmission(ent, opts) {
   }
 }
 
-module.exports = { reviewSubmission, reviseText, codeChecks, checkLinks, linksIn, safeToFetch, compose }
+module.exports = { reviewSubmission, reviseText, isPrivateIp, resolvesPublic, checkLink, codeChecks, checkLinks, linksIn, safeToFetch, compose }

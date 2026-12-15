@@ -28,6 +28,7 @@ Module._load = function (req, parent, ...rest) {
     updateEntity: async (e) => { const k = `${e.partitionKey}|${e.rowKey}`; tables.set(k, Object.assign({}, tables.get(k) || {}, e)) },
     deleteEntity: async (p, r) => { tables.delete(`${p}|${r}`) },
   }) } }
+  if (req === 'dns') return { promises: { lookup: async host => { if (/nip\.io$|^localhost$|\.internal$/.test(host)) return [{ address: '127.0.0.1', family: 4 }]; if (/^nxdomain\./.test(host)) throw Object.assign(new Error('no'), { code: 'ENOTFOUND' }); return [{ address: '93.184.216.34', family: 4 }] } } }
   if (req === '@azure/communication-email') return { EmailClient: function () {} }
   if (/_shared\/mailer$/.test(req)) {
     const real = oL.call(this, req, parent, ...rest)
@@ -240,6 +241,16 @@ const piece = {
   assert.deepStrictEqual(c.political, ['trump', 'vote for'])
   assert(!R.safeToFetch('https://127.0.0.1/a') && !R.safeToFetch('https://localhost/a') && !R.safeToFetch('https://[::1]/') && !R.safeToFetch('https://intranet/x'))
   assert(R.safeToFetch('https://www.ftc.gov/x'))
+  assert(!R.safeToFetch('https://localhost./') && !R.safeToFetch('https://foo.internal./'), 'a trailing dot does not get past the blocklist')
+  for (const ip of ['10.1.2.3', '127.0.0.1', '169.254.169.254', '172.20.0.1', '192.168.1.1', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1']) assert(R.isPrivateIp(ip), ip)
+  for (const ip of ['93.184.216.34', '8.8.8.8', '2606:4700::1111']) assert(!R.isPrivateIp(ip), ip)
+  assert(await R.resolvesPublic('https://www.ftc.gov/x'))
+  assert(!(await R.resolvesPublic('https://127.0.0.1.nip.io/x')), 'a public name that points at a private address is refused')
+  const lc = await R.checkLink('https://127.0.0.1.nip.io/x', 1000)
+  assert.strictEqual(lc.state, 'unconfirmed')
+  assert(/not a public web address/.test(lc.detail))
+  const dashOnlyTitle = R.reviseText({ title: `T ${String.fromCharCode(0x2014)} t`, summary: '', body: 'See [x](https://e.org/a?utm_source=z).', sources: '' })
+  assert(dashOnlyTitle && !/em dash/.test(dashOnlyTitle.revisedChanges), 'dashes outside the body are not claimed as fixed')
 
   // Word files.
   const zip = files => {
