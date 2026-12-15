@@ -1,4 +1,4 @@
-# Hourly automatic first review of volunteer article submissions.
+# Hourly automatic first review of volunteer submissions.
 # SWA managed functions cannot host timer triggers, so this scheduled workflow
 # calls the admin review endpoint. Uses the existing repo secret
 # ODIPA_ADMIN_KEY (same value as NEWSLETTER_ADMIN_KEY).

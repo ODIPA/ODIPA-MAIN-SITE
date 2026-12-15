@@ -6,8 +6,6 @@
  * component memory only and sent solely to ODIPA's own API. Nothing is public
  * until Publish, nothing is emailed until a send button is pressed, and nothing
  * is posted to social media until a post button is pressed.
- * Volunteer submissions (from /admin/submit) are drafts here too, with a
- * review panel. They can be published only once approved.
  */
 
 import { useState } from 'react'
@@ -15,14 +13,13 @@ import ArticleBody, { Block } from '@/components/ArticleBody'
 import CommentModerationPanel from '@/components/CommentModerationPanel'
 import SocialPublish, { SocialRecord } from '@/components/SocialPublish'
 import { STARTER_ARTICLE, ID_CHECK_ARTICLE, PHISHING_ARTICLE } from '@/data/articles-starter'
-import SubmissionReviewPanel, { Submission, REVIEW_LABELS } from '@/components/SubmissionReviewPanel'
 
 type Row = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string
   status: 'draft' | 'published'; updatedAt: string; publishedAt: string; emailedAt: string; emailedCount: number; emailRemaining?: number
   postLinkedin?: string; postShort?: string; postsAt?: string
   social?: SocialRecord
-} & Omit<Submission, 'slug' | 'title' | 'status'>
+}
 type Preview = { blocks: Block[]; sources: { label: string; href: string }[]; problems: string[] }
 
 const blank = { slug: '', title: '', summary: '', author: '', body: '', sources: '' }
@@ -144,20 +141,6 @@ export default function ArticlesAdminDashboard() {
       : `Stopped with ${d.remaining} of ${d.total} not yet sent${d.failed ? ` (${d.failed} failed on the last try)` : ''}. Anyone already sent is not sent again. Use Resume on the article to send to the rest.${limit}${unsure}`)
   }
 
-  // The automatic first review of volunteer submissions, one per request because requests stop at 45 seconds.
-  const runReviews = () => run(async () => {
-    let reviewed = 0, skip: string[] = []
-    for (let i = 0; i < 20; i++) {
-      setMsg(`Running the automatic review. ${reviewed} done so far. This takes up to 40 seconds a piece.`)
-      const d = await call('/api/submissions-review', { method: 'POST', body: { limit: 1, skip } })
-      reviewed += d.reviewed; skip = skip.concat(d.failed || [])
-      if (!d.remaining || (d.reviewed === 0 && !(d.failed || []).length)) break
-    }
-    const list = await call('/api/articles?all=1')
-    setRows(list.articles)
-    setMsg(`Automatic review finished. ${reviewed} reviewed${skip.length ? `, ${skip.length} could not be reviewed this time and will be tried again within the hour` : ''}.`)
-  })
-
   const resumeSend = (slug: string) => run(async () => {
     if (!window.confirm('Resume this send? Only people who have not received the article yet will get it.')) return
     setSendingAll(true)
@@ -210,40 +193,12 @@ export default function ArticlesAdminDashboard() {
               <button onClick={startIdCheck} className={`${btn} border border-navy text-navy`}>Start from the ID check article</button>
               <button onClick={startPhishing} className={`${btn} border border-navy text-navy`}>Start from the phishing article</button>
             </div>
-            {(() => {
-              const subs = rows.filter(r => r.submittedBy && r.status !== 'published')
-              const toReview = subs.filter(r => r.review === 'submitted' && Number(r.reviewedVersion || 0) !== Number(r.version || 1)).length
-              const toDecide = subs.filter(r => r.review === 'in-review').length
-              const emails = rows.reduce((n, r) => n + (r.emails || []).filter(m => !m.sentAt && !m.discardedAt).length, 0)
-              return (
-                <div className="flex flex-wrap items-center gap-3 bg-cream border border-slate-200 rounded-lg px-4 py-3 mb-4 text-[13px]">
-                  <span className="font-semibold text-navy">Volunteer submissions</span>
-                  <span className="text-slate-600">{toReview} waiting for the automatic review, {toDecide} waiting for your decision, {emails} author email{emails === 1 ? '' : 's'} waiting to be sent.</span>
-                  <button onClick={runReviews} disabled={busy || toReview === 0} className={`${btn} border border-navy text-navy !py-1.5 ml-auto`}>Run the automatic review now</button>
-                  {subs.length > 0 && (
-                    <div className="basis-full grid md:grid-cols-4 gap-3 mt-2" role="list" aria-label="Volunteer submission pipeline">
-                      {(['submitted', 'in-review', 'changes-requested', 'approved'] as const).map(st => (
-                        <div key={st} role="listitem" className="bg-white border border-slate-200 rounded-lg p-2">
-                          <div className="font-mono text-[10px] uppercase tracking-widest text-slate-500 mb-1">{REVIEW_LABELS[st]} ({subs.filter(r => r.review === st).length})</div>
-                          <ul className="space-y-1">
-                            {subs.filter(r => r.review === st).map(r => (
-                              <li key={r.slug}><button onClick={() => open(r)} className="text-left text-[12px] text-navy underline decoration-gold underline-offset-2">{r.title}</button> <span className="text-[11px] text-slate-500">{r.kindLabel || 'Article'}</span></li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )
-            })()}
             {rows.length === 0 ? <p className="text-[14px] text-slate-500">No articles yet.</p> : (
               <ul className="divide-y divide-slate-100">
                 {rows.map(r => (
                   <li key={r.slug} className="py-3 flex flex-wrap items-center gap-3">
                     <button onClick={() => open(r)} className="text-left text-[15px] font-semibold text-navy underline decoration-gold underline-offset-2">{r.title}</button>
                     <span className={`font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded ${r.status === 'published' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>{r.status}</span>
-                    {r.submittedBy && r.review && r.review !== 'published' && <span className="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-blue-100 text-blue-800">Volunteer {r.kindLabel || 'Article'} · {REVIEW_LABELS[r.review] || r.review}</span>}
                     {r.emailedAt && <span className="font-mono text-[11px] text-slate-500">emailed {fmt(r.emailedAt)} to {r.emailedCount}{r.emailRemaining ? `, ${r.emailRemaining} not yet sent` : ''}</span>}
                     {r.emailedAt && !!r.emailRemaining && (
                       <button type="button" onClick={() => resumeSend(r.slug)} disabled={sendingAll} aria-label={`Resume emailing "${r.title}"`} className={`${btn} border border-navy text-navy !py-1.5`}>Resume</button>
@@ -278,14 +233,10 @@ export default function ArticlesAdminDashboard() {
             <div className="flex flex-wrap gap-3">
               <button onClick={save} disabled={busy || !form.title.trim()} className={`${btn} bg-gold text-navy`}>Save draft</button>
               <button onClick={doPreview} disabled={busy || !form.title.trim()} className={`${btn} border border-navy text-navy`}>Preview</button>
-              {form.slug && current?.status !== 'published' && <button onClick={() => act('publish')} disabled={busy || (!!current?.submittedBy && (current?.review !== 'approved' || (current?.kind || 'article') !== 'article'))} title={current?.submittedBy && (current?.kind || 'article') !== 'article' ? 'Only an Article is published here. Research publications go through the research release process.' : current?.submittedBy && current?.review !== 'approved' ? 'Approve the volunteer submission first' : undefined} className={`${btn} bg-navy text-white`}>Save and publish</button>}
+              {form.slug && current?.status !== 'published' && <button onClick={() => act('publish')} disabled={busy} className={`${btn} bg-navy text-white`}>Save and publish</button>}
               {form.slug && current?.status === 'published' && <button onClick={() => act('unpublish')} disabled={busy} className={`${btn} border border-navy text-navy`}>Unpublish</button>}
               {form.slug && <button onClick={() => act('delete')} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>Delete</button>}
             </div>
-
-            {form.slug && current?.submittedBy && (
-              <SubmissionReviewPanel row={current} call={call} run={run} reload={load} setMsg={setMsg} busy={busy} />
-            )}
 
             {form.slug && (
               <div className="border-t border-slate-200 pt-4 space-y-3">

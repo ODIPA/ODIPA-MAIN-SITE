@@ -1,12 +1,12 @@
 /**
- * Volunteer article submissions.
+ * Volunteer submissions.
  *
- * A submission is an ordinary article row (see articles.js), saved as a draft,
- * so it appears in the Articles Dashboard review queue next to every other
- * draft. These extra fields track the review:
+ * A submission of any type (article, research brief and so on) is kept in its
+ * own store (submissionStore.js) and reviewed in the Submissions Pipeline.
+ * These fields track the review:
  *
  *   submittedBy      the volunteer's odipa.org address (the author contact)
- *   review           submitted | in-review | changes-requested | approved | published
+ *   review           submitted | in-review | changes-requested | approved | handed-off
  *   version          goes up each time the volunteer sends a new version
  *   reviewedVersion  the version the automatic review last read
  *   reviewNotes      the automatic review, as plain text for the editor
@@ -19,19 +19,20 @@
  * Nothing in this file sends email or publishes anything.
  */
 const A = require('./articles')
+const store = require('./submissionStore')
 
-const STATUSES = ['submitted', 'in-review', 'changes-requested', 'approved', 'published']
+const STATUSES = ['submitted', 'in-review', 'changes-requested', 'approved', 'handed-off']
 const LABELS = {
   submitted: 'Submitted', 'in-review': 'In review', 'changes-requested': 'Changes requested',
-  approved: 'Approved', published: 'Published',
+  approved: 'Approved', 'handed-off': 'Handed off',
 }
 const TOPICS = [
   'Data breaches', 'Scams and phishing', 'Apps, phones and devices', 'Privacy laws and your rights',
   'AI and privacy', 'Kids, teens and families', 'Workplace privacy', 'Health and money privacy', 'Other',
 ]
-// What the writeup is. The volunteer picks one. Only an Article can be published
-// from the Articles Dashboard. The others are research publications: they get the
-// research review and, once approved, go on to the research release process.
+// What the writeup is. The volunteer picks one. Research types get the research
+// review and, once approved, go on to the research release process. An approved
+// Article is handed off as a draft in the Articles Dashboard.
 const KINDS = [
   { value: 'article', label: 'Article', research: false },
   { value: 'research-brief', label: 'Research Brief', research: true },
@@ -89,10 +90,15 @@ function emailTemplate(status, e) {
         subject: `${t} is approved`,
         body: `${hi}\n\nGood news. Your ${noun} ${t} is approved. ${kindOf(e.kind).research ? 'It now goes to our publishing step, and we will tell you when it is scheduled.' : 'It will go live on the ODIPA site soon, and we will send you the link when it does.'}\n\nThank you for your work on it.\n\n${end}`,
       }
-    case 'published':
+    case 'clarification':
       return {
-        subject: `${t} is live`,
-        body: `${hi}\n\nYour ${noun} ${t} is now live on the ODIPA site.\n\n${SITE()}/articles?a=${encodeURIComponent(e.rowKey || e.slug || '')}\n\nThank you for helping people protect their privacy. Feel free to share it.\n\n${end}`,
+        subject: `A question about ${t}`,
+        body: `${hi}\n\nThank you for ${t}. Before we can move it forward we need a little more from you.\n\n${(e.questions || []).length ? e.questions.map((q, n) => `${n + 1}. ${q}`).join('\n') : '1. '}\n\nYou can reply to this email, or open your writeup at ${SUBMIT_PAGE()} and send a new version.\n\n${end}`,
+      }
+    case 'revised-draft':
+      return {
+        subject: `A revised draft of ${t} for your review`,
+        body: `${hi}\n\nWe made small edits to ${t}: ${e.revisedChanges || 'wording and link fixes'}. Nothing about your facts or findings was changed.\n\nYour revised draft is waiting for you at ${SUBMIT_PAGE()}. We do not send documents by email. Please open the page, read the revised draft, load it into the form if you are happy with it, and send it as your new version. If you disagree with any edit, change it back and tell us why.\n\n${end}`,
       }
     default:
       return null
@@ -145,8 +151,9 @@ function toVolunteer(e) {
     slug: e.rowKey, title: e.title, summary: e.summary, author: e.author, body: e.body, sources: e.sources,
     topic: e.topic || 'Other', kind: kindOf(e.kind).value, kindLabel: kindOf(e.kind).label,
     review: e.review, reviewLabel: LABELS[e.review] || e.review,
-    submittedAt: e.submittedAt || '', updatedAt: e.updatedAt || '', publishedAt: e.publishedAt || '',
-    canEdit: e.status !== 'published' && (e.review === 'submitted' || e.review === 'changes-requested'),
+    submittedAt: e.submittedAt || '', updatedAt: e.updatedAt || '', handedOffAt: e.handedOffAt || '',
+    canEdit: (e.review === 'submitted' || e.review === 'changes-requested'),
+    revised: e.revisedSharedAt && e.revisedBody ? { body: e.revisedBody, sources: e.revisedSources || e.sources, changes: e.revisedChanges || '' } : null,
     messages,
   }
 }
@@ -162,10 +169,14 @@ function toReviewer(e) {
   }
 }
 
-/** Extra fields the Articles Dashboard shows for a submission. */
+/** A submission as the Submissions Pipeline shows it to an admin. */
 function adminFields(e) {
   if (!isSubmission(e)) return {}
   return {
+    slug: e.rowKey, title: e.title, summary: e.summary, author: e.author, body: e.body, sources: e.sources,
+    questions: parseList(e.authorQuestions), revisedChanges: e.revisedChanges || '', hasRevised: !!e.revisedBody,
+    revisedBody: e.revisedBody || '', revisedSources: e.revisedSources || '', revisedSharedAt: e.revisedSharedAt || '',
+    exportedAt: e.exportedAt || '', handedOffAt: e.handedOffAt || '', handedOffSlug: e.handedOffSlug || '',
     submittedBy: e.submittedBy, submittedAt: e.submittedAt || '', topic: e.topic || 'Other',
     kind: kindOf(e.kind).value, kindLabel: kindOf(e.kind).label, research: isResearch(e), review: e.review || '',
     version: e.version || 1, reviewedVersion: e.reviewedVersion || 0, reviewedAt: e.reviewedAt || '',
@@ -191,10 +202,24 @@ function emailHtml(text, teamAddress) {
 }
 
 async function listSubmissions() {
-  return (await A.listArticles()).filter(isSubmission)
+  return (await store.list()).filter(isSubmission)
+}
+
+/**
+ * The text file the research intake task reads. Plain markdown: the writer's
+ * headline, byline, type, date, summary, the text and the sources. Sections use
+ * ## headings, lists use 1. and -, links use [text](https://...).
+ */
+function exportMarkdown(e) {
+  const date = String(e.submittedAt || '').slice(0, 10)
+  const sources = A.parseSources(e.sources).map(x => `- ${x.label}: ${x.href}`).join('\n')
+  const text = [`# ${e.title}`, '', `By ${e.author}`, `Type: ${kindOf(e.kind).label}`, date ? `Date: ${date}` : '', '', e.summary, '', e.body, '', '## Sources', '', sources]
+    .filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n') + '\n'
+  const stem = A.slugify(e.title).slice(0, 60).replace(/-+$/, '') || 'writeup'
+  return { filename: `${stem}.md`, text }
 }
 
 module.exports = {
   STATUSES, LABELS, TOPICS, KINDS, kindOf, isResearch, MAX_OPEN_PER_PERSON, SUBMIT_PAGE, parseList, packEmails, isSubmission,
-  emailTemplate, statusPatch, validateSubmission, toVolunteer, toReviewer, adminFields, emailHtml, listSubmissions,
+  emailTemplate, exportMarkdown, statusPatch, validateSubmission, toVolunteer, toReviewer, adminFields, emailHtml, listSubmissions,
 }

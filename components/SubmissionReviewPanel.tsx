@@ -1,9 +1,11 @@
 'use client'
 
 /**
- * The review panel for a volunteer submission, shown in the Articles Dashboard
- * under the article editor. It shows the automatic review, moves the piece
- * between statuses, assigns a second reviewer, and holds the author emails.
+ * The review panel for a volunteer submission of any type, shown in the
+ * Submissions Pipeline. It shows the automatic review, moves the piece between
+ * statuses, drafts a clarification email, shares a revised draft with the
+ * author, exports the writeup for the research intake task, hands it off,
+ * assigns a second reviewer, and holds the author emails.
  * An author email goes out only when "Send to author" is pressed on it.
  */
 
@@ -11,7 +13,8 @@ import { useEffect, useState } from 'react'
 
 export type AuthorEmail = { id: string; status: string; subject: string; body: string; createdAt: string; sentAt: string; discardedAt: string }
 export type Submission = {
-  slug: string; title: string; status: 'draft' | 'published'
+  slug: string; title: string; summary?: string; author?: string; body?: string; sources?: string
+  questions?: string[]; hasRevised?: boolean; revisedChanges?: string; revisedSharedAt?: string; exportedAt?: string; handedOffAt?: string; handedOffSlug?: string
   submittedBy?: string; submittedAt?: string; topic?: string; kind?: string; kindLabel?: string; research?: boolean; review?: string; version?: number; reviewedVersion?: number; reviewedAt?: string
   reviewNotes?: string; recommendation?: string; suggestedSubject?: string; suggestedBody?: string
   reviewer?: string; reviewerDecision?: string; reviewerNote?: string; reviewerAt?: string
@@ -19,9 +22,9 @@ export type Submission = {
 }
 
 export const REVIEW_LABELS: Record<string, string> = {
-  submitted: 'Submitted', 'in-review': 'In review', 'changes-requested': 'Changes requested', approved: 'Approved', published: 'Published',
+  submitted: 'Submitted', 'in-review': 'In review', 'changes-requested': 'Changes requested', approved: 'Approved', 'handed-off': 'Handed off',
 }
-const STEPS = ['submitted', 'in-review', 'changes-requested', 'approved', 'published']
+const STEPS = ['submitted', 'in-review', 'changes-requested', 'approved', 'handed-off']
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 
 type Props = {
@@ -72,6 +75,36 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
     setMsg(`Sent to ${row.submittedBy}.`)
   })
 
+  const draftClarification = () => run(async () => {
+    await post({ action: 'draft-email' })
+    await reload()
+    setMsg('A clarification email is drafted below, built from the review\'s questions. Edit it, then press Send to author. Nothing is sent yet.')
+  })
+
+  const shareRevised = () => run(async () => {
+    if (!window.confirm('Show the revised draft to the author on their page and draft an email that points them to it? The email is not sent until you press Send.')) return
+    await post({ action: 'share-revised' })
+    await reload()
+    setMsg('The revised draft is on the author\'s page. The email telling them is drafted below and waits for you.')
+  })
+
+  const exportFile = () => run(async () => {
+    const d = await post({ action: 'export' })
+    const url = URL.createObjectURL(new Blob([d.text], { type: 'text/markdown' }))
+    const a = document.createElement('a')
+    a.href = url; a.download = d.filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+    await reload()
+    setMsg(`Downloaded ${d.filename}. Put it in Documents/odipapublish so the research intake task reviews it. It does not move to approved/ until you decide.`)
+  })
+
+  const handOff = () => run(async () => {
+    const isArticle = (row.kind || 'article') === 'article'
+    if (!window.confirm(isArticle ? 'Create a draft in the Articles Dashboard from this approved article? Nothing is published or emailed.' : 'Mark this as handed off to the research release process?')) return
+    const d = await post({ action: 'hand-off' })
+    await reload()
+    setMsg(isArticle ? `A draft article was created (${d.draftSlug}). Publish it from the Articles Dashboard.` : 'Marked as handed off.')
+  })
+
   const discard = (m: AuthorEmail) => run(async () => {
     await post({ action: 'discard-email', id: m.id })
     await reload()
@@ -81,7 +114,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   const field = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-gold'
   const label = 'font-mono text-[10px] uppercase tracking-[2px] text-slate-500 block mb-1.5'
   const btn = 'font-mono text-[12px] font-semibold px-4 py-2.5 rounded-lg disabled:opacity-40 hover:opacity-90 transition-opacity'
-  const live = row.status === 'published'
+  const live = row.review === 'handed-off'
   const needsReviewer = !!row.reviewer && row.reviewerDecision !== 'approved'
 
   return (
@@ -96,7 +129,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
 
       {row.kind && row.kind !== 'article' && (
         <p className="text-[13px] bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-slate-700">
-          This is a {row.kindLabel}, not an Article. Approving it records the decision and drafts the author email. It is not published from here: move the approved text into the research release process.
+          This is a {row.kindLabel}. It follows the research intake process: download it for the intake task after the automatic review, and hand it off once you have approved it there.
         </p>
       )}
 
@@ -119,7 +152,29 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
             {['submitted', 'in-review'].includes(review) && <button onClick={() => move('approved')} disabled={busy || needsReviewer} className={`${btn} bg-navy text-white`}>Approve</button>}
           </div>
           {needsReviewer && ['submitted', 'in-review'].includes(review) && <p className="text-[12px] text-amber-800">Approve unlocks when the second reviewer approves, or remove them.</p>}
-          {review === 'approved' && <p className="text-[12px] text-slate-600">Approved. Use Save and publish above when it is ready to go live.</p>}
+          {review === 'approved' && <p className="text-[12px] text-slate-600">Approved. {(row.kind || 'article') === 'article' ? 'Hand it off to create a draft in the Articles Dashboard.' : 'Hand it off once it has been through the research release process.'}</p>}
+        </div>
+      )}
+
+      {live && <p className="text-[13px] text-slate-600">Handed off {fmt(row.handedOffAt)}{row.handedOffSlug ? `. Its draft article is ${row.handedOffSlug} in the Articles Dashboard.` : '.'}</p>}
+
+      {!live && (
+        <div className="space-y-2">
+          <h4 className={label}>Next steps</h4>
+          {(row.questions || []).length > 0 && (
+            <div className="text-[13px] bg-slate-50 border border-slate-200 rounded-lg p-3">
+              <p className="font-semibold text-navy mb-1">Questions for the author from the review</p>
+              <ol className="list-decimal ml-5 space-y-0.5">{(row.questions || []).map((q, n) => <li key={n}>{q}</li>)}</ol>
+            </div>
+          )}
+          {row.hasRevised && <p className="text-[13px] text-slate-600">A revised draft is ready: {row.revisedChanges || 'small fixes'}. {row.revisedSharedAt ? `Shared with the author ${fmt(row.revisedSharedAt)}.` : 'The author does not see it until you share it.'}</p>}
+          <div className="flex flex-wrap gap-3">
+            <button onClick={draftClarification} disabled={busy} className={`${btn} border border-navy text-navy`}>Draft a clarification email</button>
+            {row.hasRevised && !row.revisedSharedAt && ['in-review', 'changes-requested'].includes(review) && <button onClick={shareRevised} disabled={busy} className={`${btn} border border-navy text-navy`}>Share the revised draft with the author</button>}
+            {['in-review', 'approved'].includes(review) && <button onClick={exportFile} disabled={busy} className={`${btn} border border-navy text-navy`}>Download for the research intake task</button>}
+            {review === 'approved' && <button onClick={handOff} disabled={busy || needsReviewer} className={`${btn} bg-gold text-navy`}>Hand off</button>}
+          </div>
+          {row.exportedAt && <p className="text-[12px] text-slate-500">Downloaded {fmt(row.exportedAt)}.</p>}
         </div>
       )}
 
@@ -145,7 +200,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           const setD = (k: 'subject' | 'body') => (e: { target: { value: string } }) => setDrafts(x => ({ ...x, [m.id]: { ...d, [k]: e.target.value } }))
           return (
             <div key={m.id} className="border border-slate-200 rounded-lg p-3 space-y-2">
-              <p className="font-mono text-[11px] text-slate-500">For {REVIEW_LABELS[m.status] || m.status} · drafted {fmt(m.createdAt)} · to {row.submittedBy}</p>
+              <p className="font-mono text-[11px] text-slate-500">For {REVIEW_LABELS[m.status] || (m.status === 'clarification' ? 'a question' : m.status === 'revised-draft' ? 'the revised draft' : m.status)} · drafted {fmt(m.createdAt)} · to {row.submittedBy}</p>
               <input aria-label="Email subject" value={d.subject} onChange={setD('subject')} className={field} />
               <textarea aria-label="Email message" value={d.body} onChange={setD('body')} rows={7} className={field} />
               <div className="flex flex-wrap gap-3">

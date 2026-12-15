@@ -18,15 +18,15 @@ import { useCallback, useEffect, useState } from 'react'
 type Message = { subject: string; body: string; sentAt: string; status: string }
 type Mine = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string; topic: string
-  kind: string; kindLabel: string; review: string; reviewLabel: string; submittedAt: string; updatedAt: string; publishedAt: string; canEdit: boolean; messages: Message[]
+  kind: string; kindLabel: string; review: string; reviewLabel: string; submittedAt: string; updatedAt: string; handedOffAt: string; canEdit: boolean; revised: { body: string; sources: string; changes: string } | null; messages: Message[]
 }
 type Assigned = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string; topic: string
   kindLabel: string; review: string; reviewLabel: string; reviewNotes: string; reviewerDecision: string; reviewerNote: string; canDecide: boolean
 }
 
-const STEPS = ['submitted', 'in-review', 'changes-requested', 'approved', 'published']
-const STEP_LABELS: Record<string, string> = { submitted: 'Submitted', 'in-review': 'In review', 'changes-requested': 'Changes requested', approved: 'Approved', published: 'Published' }
+const STEPS = ['submitted', 'in-review', 'changes-requested', 'approved', 'handed-off']
+const STEP_LABELS: Record<string, string> = { submitted: 'Submitted', 'in-review': 'In review', 'changes-requested': 'Changes requested', approved: 'Approved', 'handed-off': 'Handed off' }
 const blank = { slug: '', kind: 'article', title: '', author: '', topic: 'Other', summary: '', body: '', sources: '' }
 const LOGIN = '/.auth/login/aad?post_login_redirect_uri=/admin/submit/'
 const LOGOUT = '/.auth/logout?post_logout_redirect_uri=/admin/submit/'
@@ -234,7 +234,7 @@ export default function VolunteerSubmitPage() {
                       <div className="flex flex-wrap items-center gap-3">
                         <button onClick={() => setOpenSlug(openSlug === s.slug ? '' : s.slug)} aria-expanded={openSlug === s.slug} className="text-left text-[15px] font-semibold text-navy underline decoration-gold underline-offset-2">{s.title}</button>
                         <span className="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-slate-100 text-slate-700">{s.kindLabel}</span>
-                        <span className={`font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded ${s.review === 'published' ? 'bg-green-100 text-green-800' : s.review === 'changes-requested' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{s.reviewLabel}</span>
+                        <span className={`font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded ${s.review === 'handed-off' ? 'bg-green-100 text-green-800' : s.review === 'changes-requested' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{s.reviewLabel}</span>
                         <span className="font-mono text-[11px] text-slate-500 ml-auto">sent {fmt(s.submittedAt)}</span>
                       </div>
                       {openSlug === s.slug && (
@@ -242,7 +242,13 @@ export default function VolunteerSubmitPage() {
                           <ol className="flex flex-wrap gap-2 font-mono text-[11px]" aria-label="Review steps">
                             {STEPS.map(st => <li key={st} aria-current={st === s.review ? 'step' : undefined} className={`px-2 py-0.5 rounded border ${st === s.review ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'}`}>{STEP_LABELS[st]}</li>)}
                           </ol>
-                          {s.review === 'published' && s.kind === 'article' && <p><a className="underline text-navy" href={`/articles?a=${encodeURIComponent(s.slug)}`}>Read it on the site</a></p>}
+                          {s.revised && s.canEdit && (
+                            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
+                              <p className="font-semibold text-navy">We made small edits for you to review</p>
+                              <p>{s.revised.changes || 'Wording and link fixes.'} Nothing about your facts or findings was changed.</p>
+                              <button onClick={() => { setForm({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.revised!.body, sources: s.revised!.sources }); setMsg('Loaded the revised draft into the form. Read it, change anything you disagree with, then send it as your new version.'); if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' }) }} className={`${btn} bg-gold text-navy`}>Load the revised draft into the form</button>
+                            </div>
+                          )}
                           {s.messages.length > 0 && (
                             <div className="space-y-2">
                               <h3 className="font-semibold text-navy">Messages from the editors</h3>

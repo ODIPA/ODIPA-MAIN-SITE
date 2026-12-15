@@ -11,8 +11,6 @@
  *   POST { action: 'save', slug?, title, summary, author, body, sources }
  *   POST { action: 'preview', title, summary, author, body, sources }
  *   POST { action: 'publish' | 'unpublish' | 'delete', slug }
- * A volunteer submission (see _shared/submissions.js) can be published only
- * once it is Approved, and publishing it queues an unsent "it is live" email.
  * Nothing here emails anyone. Sending is /api/articles-send.
  */
 const { isAdminRequest } = require('../_shared/adminAuth')
@@ -20,10 +18,6 @@ const { respond } = require('../_shared/mailer')
 const A = require('../_shared/articles')
 const { allLikes, deleteLikes } = require('../_shared/likes')
 const { approvedCounts, deleteForArticle: deleteComments } = require('../_shared/comments')
-const S = require('../_shared/submissions')
-
-// Admin view of a row: the article, plus the review fields when a volunteer submitted it.
-const adminView = e => Object.assign(A.toAdmin(e), S.adminFields(e))
 
 function reply(context, status, body, cache) {
   context.res = {
@@ -55,12 +49,12 @@ module.exports = async function handler(context, req) {
       if (q.slug) {
         const ent = await A.getArticle(String(q.slug))
         if (!ent) return reply(context, 404, { error: 'Not found' })
-        if (admin) return reply(context, 200, { article: adminView(ent) })
+        if (admin) return reply(context, 200, { article: A.toAdmin(ent) })
         if (ent.status !== 'published') return reply(context, 404, { error: 'Not found' })
         return reply(context, 200, { article: A.toFull(ent) }, publicCache)
       }
       const all = await A.listArticles()
-      if (admin && q.all) return reply(context, 200, { articles: all.map(adminView) })
+      if (admin && q.all) return reply(context, 200, { articles: all.map(A.toAdmin) })
       const published = all.filter(e => e.status === 'published')
       return reply(context, 200, { articles: await publicList(context, published) }, publicCache)
     }
@@ -105,26 +99,11 @@ module.exports = async function handler(context, req) {
     if (action === 'publish') {
       const problems = A.publishProblems(ent)
       if (problems.length) return reply(context, 400, { error: 'Not ready to publish.', problems })
-      // Only an Article is published from here. Research publications and other writeups
-      // go through the research release process once approved.
-      if (S.isSubmission(ent) && S.kindOf(ent.kind).value !== 'article') {
-        return reply(context, 400, { error: `This is a ${S.kindOf(ent.kind).label}, not an Article. It cannot be published from the Articles Dashboard. After approval it goes through the research release process.` })
-      }
-      // A volunteer's piece goes live only after it is approved in its review.
-      if (S.isSubmission(ent) && ent.review !== 'approved' && ent.review !== 'published') {
-        return reply(context, 400, { error: 'This is a volunteer submission. Approve it in its review before publishing.' })
-      }
-      const patch = { status: 'published', publishedAt: ent.publishedAt || new Date().toISOString() }
-      // The author's "it is live" email waits for an admin to press Send.
-      if (S.isSubmission(ent) && ent.review !== 'published') Object.assign(patch, S.statusPatch(ent, 'published', { by: 'admin' }))
-      await A.patchArticle(slug, patch)
+      await A.patchArticle(slug, { status: 'published', publishedAt: ent.publishedAt || new Date().toISOString() })
       return reply(context, 200, { ok: true })
     }
     if (action === 'unpublish') {
-      const patch = { status: 'draft' }
-      // Back to Approved, so it can go live again. No email for this step.
-      if (S.isSubmission(ent)) Object.assign(patch, S.statusPatch(ent, 'approved', { by: 'admin', noEmail: true }))
-      await A.patchArticle(slug, patch)
+      await A.patchArticle(slug, { status: 'draft' })
       return reply(context, 200, { ok: true })
     }
     if (action === 'delete') {

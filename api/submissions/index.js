@@ -13,7 +13,7 @@
  *   POST { action: 'second-review', slug, decision: 'approve' | 'changes', note }
  *
  * kind is article, research-brief, privacy-digest, special-investigation,
- * annual-report or other. A submission is saved as a draft article for the Articles Dashboard. Nothing
+ * annual-report or other. A submission is saved in the Submissions Pipeline. Nothing
  * here publishes or emails anyone. Author emails wait for an admin to press Send.
  */
 const { respond } = require('../_shared/mailer')
@@ -21,6 +21,7 @@ const { volunteerFromRequest } = require('../_shared/volunteerAuth')
 const { docxToArticle } = require('../_shared/docxText')
 const A = require('../_shared/articles')
 const S = require('../_shared/submissions')
+const store = require('../_shared/submissionStore')
 
 function reply(context, status, body) {
   respond(context, status, body)
@@ -41,7 +42,7 @@ module.exports = async function handler(context, req) {
         topics: S.TOPICS,
         kinds: S.KINDS.map(k => ({ value: k.value, label: k.label })),
         submissions: all.filter(e => e.submittedBy === me).map(S.toVolunteer),
-        assigned: all.filter(e => e.reviewer === me && e.submittedBy !== me && e.status !== 'published').map(S.toReviewer),
+        assigned: all.filter(e => e.reviewer === me && e.submittedBy !== me && e.review !== 'handed-off').map(S.toReviewer),
       })
     }
     if (req.method !== 'POST') return reply(context, 405, { error: 'Method not allowed' })
@@ -61,38 +62,38 @@ module.exports = async function handler(context, req) {
       const now = new Date().toISOString()
 
       if (action === 'submit') {
-        const open = (await S.listSubmissions()).filter(e => e.submittedBy === me && e.status !== 'published')
+        const open = (await S.listSubmissions()).filter(e => e.submittedBy === me && e.review !== 'handed-off')
         if (open.length >= S.MAX_OPEN_PER_PERSON) return reply(context, 429, { error: `You have ${open.length} articles waiting already. Please wait for some to be reviewed first.` })
         const base = A.slugify(v.value.title) || 'article'
         const stem = base.slice(0, 55).replace(/-+$/, '') || 'article'
         let slug = base
-        for (let n = 2; await A.getArticle(slug); n++) slug = `${stem}-${n}`
+        for (let n = 2; await store.get(slug); n++) slug = `${stem}-${n}`
         const row = Object.assign({}, v.value, { rowKey: slug, submittedBy: me, submittedAt: now, version: 1, reviewedVersion: 0, reviewAttempts: 0, reviewer: '', reviewerDecision: '' })
         const fields = Object.assign({}, v.value, { submittedBy: me, submittedAt: now, version: 1, reviewedVersion: 0, reviewAttempts: 0, reviewer: '', reviewerDecision: '', reviewerNote: '' },
           S.statusPatch(row, 'submitted', { by: me }))
-        await A.saveArticle(slug, fields)
+        await store.save(slug, fields)
         return reply(context, 200, { ok: true, slug, review: 'submitted' })
       }
 
-      const ent = await A.getArticle(String(b.slug || ''))
+      const ent = await store.get(String(b.slug || ''))
       if (!ent || ent.submittedBy !== me) return reply(context, 404, { error: 'Article not found' })
       if (!S.toVolunteer(ent).canEdit) return reply(context, 409, { error: 'This article is with the editors now, so it cannot be changed here. Reply to their email if something needs fixing.' })
       const version = Number(ent.version || 1) + 1
-      const fields = Object.assign({}, v.value, { version, reviewAttempts: 0, reviewerDecision: '', reviewerNote: '' },
+      const fields = Object.assign({}, v.value, { version, reviewAttempts: 0, reviewerDecision: '', reviewerNote: '', revisedBody: '', revisedSources: '', revisedChanges: '', revisedSharedAt: '' },
         S.statusPatch(Object.assign({}, ent, v.value), 'submitted', { by: me }))
-      await A.saveArticle(ent.rowKey, fields)
+      await store.save(ent.rowKey, fields)
       return reply(context, 200, { ok: true, slug: ent.rowKey, review: 'submitted' })
     }
 
     if (action === 'second-review') {
-      const ent = await A.getArticle(String(b.slug || ''))
+      const ent = await store.get(String(b.slug || ''))
       if (!ent || ent.reviewer !== me || ent.submittedBy === me) return reply(context, 404, { error: 'Article not found' })
       if (!S.toReviewer(ent).canDecide) return reply(context, 409, { error: 'This article has moved on, so a review can no longer be recorded.' })
       const decision = b.decision === 'approve' ? 'approved' : b.decision === 'changes' ? 'changes' : ''
       if (!decision) return reply(context, 400, { error: 'Choose approve or request changes.' })
       const note = String(b.note || '').slice(0, 3000)
       if (decision === 'changes' && !note.trim()) return reply(context, 400, { error: 'Say what should change.' })
-      await A.patchArticle(ent.rowKey, { reviewerDecision: decision, reviewerNote: note, reviewerAt: new Date().toISOString() })
+      await store.patch(ent.rowKey, { reviewerDecision: decision, reviewerNote: note, reviewerAt: new Date().toISOString() })
       return reply(context, 200, { ok: true })
     }
 

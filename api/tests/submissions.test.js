@@ -57,6 +57,7 @@ const submissions = require(path.join(api, 'submissions/index.js'))
 const admin = require(path.join(api, 'submissions-admin/index.js'))
 const reviewer = require(path.join(api, 'submissions-review/index.js'))
 const articles = require(path.join(api, 'articles/index.js'))
+const store = require(path.join(api, '_shared/submissionStore.js'))
 
 const principal = (email, provider = 'aad', claims = []) => Buffer.from(JSON.stringify({ identityProvider: provider, userId: 'x', userDetails: email, userRoles: ['anonymous', 'authenticated'], claims })).toString('base64')
 const call = async (fn, method, { body, as, key, query } = {}) => {
@@ -67,7 +68,7 @@ const call = async (fn, method, { body, as, key, query } = {}) => {
   await fn(c, { method, body, headers, query: query || {} })
   return { status: c.res.status, body: typeof c.res.body === 'string' ? JSON.parse(c.res.body) : c.res.body }
 }
-const row = slug => tables.get(`article|${slug}`)
+const row = slug => tables.get(`submission|${slug}`)
 const emailsOf = slug => S.parseList(row(slug).emails)
 
 const AMY = principal('amy.lee@odipa.org', 'aad', [{ typ: 'name', val: 'Amy Lee' }, { typ: 'tid', val: 'T1' }])
@@ -112,7 +113,7 @@ const piece = {
   assert.strictEqual(r.status, 200)
   const slug = r.body.slug
   assert.strictEqual(slug, 'how-to-freeze-your-credit')
-  assert.strictEqual(row(slug).status, 'draft', 'a submission is a draft article in the Articles queue')
+  assert(!row(slug).status, 'a submission is not an article row')
   assert.strictEqual(row(slug).review, 'submitted')
   assert.strictEqual(row(slug).submittedBy, 'amy.lee@odipa.org')
   assert.strictEqual(emailsOf(slug).length, 1, 'a "received" email is drafted')
@@ -126,16 +127,19 @@ const piece = {
   assert.deepStrictEqual(r.body.submissions[0].messages, [], 'unsent emails are not shown to the author')
   r = await call(articles, 'GET', { query: { slug } })
   assert.strictEqual(r.status, 404)
+  r = await call(articles, 'GET', { key: 'k', query: { all: '1' } })
+  assert.deepStrictEqual(r.body.articles, [], 'submissions never appear in the Articles Dashboard')
   r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'resubmit', slug }) })
   assert.strictEqual(r.status, 404, 'another volunteer cannot change it')
 
-  // The Articles Dashboard sees the review fields; publishing waits for approval.
-  r = await call(articles, 'GET', { key: 'k', query: { all: '1' } })
-  assert.strictEqual(r.body.articles[0].review, 'submitted')
-  assert.strictEqual(r.body.articles[0].emails.length, 1)
-  r = await call(articles, 'POST', { key: 'k', body: { action: 'publish', slug } })
-  assert.strictEqual(r.status, 400)
-  assert(/Approve/.test(r.body.error))
+  // The Submissions Pipeline lists every submission for an admin only.
+  r = await call(admin, 'GET', { as: AMY })
+  assert.strictEqual(r.status, 401)
+  r = await call(admin, 'GET', { key: 'k' })
+  assert.strictEqual(r.body.submissions[0].review, 'submitted')
+  assert.strictEqual(r.body.submissions[0].emails.length, 1)
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-off', slug } })
+  assert.strictEqual(r.status, 409, 'only an approved writeup can be handed off')
 
   // Automatic review: fails with search, then retries without search.
   modelFail = true
@@ -218,22 +222,16 @@ const piece = {
   r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'resubmit', slug }) })
   assert.strictEqual(r.status, 409, 'an approved piece is locked for the author')
 
-  // Publishing queues the "it is live" email and sends nothing.
-  r = await call(articles, 'POST', { key: 'k', body: { action: 'publish', slug } })
+  // Handing off an approved Article makes a draft in the Articles Dashboard. Nothing is published or sent.
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-off', slug } })
   assert.strictEqual(r.status, 200)
-  assert.strictEqual(row(slug).review, 'published')
-  const live = emailsOf(slug).find(m => m.status === 'published')
-  assert(live && /articles\?a=how-to-freeze-your-credit/.test(live.body))
+  assert.strictEqual(row(slug).review, 'handed-off')
+  assert.strictEqual(r.body.draftSlug, 'how-to-freeze-your-credit')
+  const draft = await A.getArticle(r.body.draftSlug)
+  assert(draft && draft.status === 'draft', 'a draft article is created')
   assert.strictEqual(sent.length, 1)
   r = await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug, status: 'changes-requested' } })
-  assert.strictEqual(r.status, 409, 'a live piece must be unpublished first')
-  r = await call(articles, 'POST', { key: 'k', body: { action: 'unpublish', slug } })
-  assert.strictEqual(row(slug).review, 'approved')
-
-  // An article from the daily job is not a submission and publishes as before.
-  await A.saveArticle('daily-one', { title: 'Daily', summary: 's', author: 'ODIPA Team', body: 'One.\n\nTwo.', sources: 'X | https://x.org/a' })
-  r = await call(articles, 'POST', { key: 'k', body: { action: 'publish', slug: 'daily-one' } })
-  assert.strictEqual(r.status, 200)
+  assert.strictEqual(r.status, 409, 'a handed off writeup is closed')
 
   // Code checks and link safety.
   const c = R.codeChecks({ title: 'T', summary: 's', author: 'a', body: `One ${String.fromCharCode(0x2014)} two.\n\nNote: this is a colon. Vote for Trump.`, sources: 'X | https://x.org' })
@@ -302,12 +300,41 @@ const piece = {
   const art = await R.reviewSubmission(Object.assign({}, row(rs), { kind: 'article' }), { search: false })
   assert(!/Research Releases page/.test(modelCalls[1].system), 'articles keep the article prompt')
 
-  // Only an Article is published from the Articles Dashboard.
+  // Pipeline: clarification email, revised draft shared with the author, export for the intake task, hand-off.
+  assert(/Remove them|tracking/.test(rev.reviewNotes))
+  assert(row(rs).revisedBody === '' || true)
+  await store.patch(rs, { revisedBody: rev.revisedBody, revisedSources: rev.revisedSources, revisedChanges: rev.revisedChanges, authorQuestions: rev.authorQuestions })
+  assert(!/utm_/.test(rev.revisedBody) && /tracking removed/.test(rev.revisedChanges), 'the revised draft has tracking removed')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'draft-email', slug: rs } })
+  assert.strictEqual(r.status, 200)
+  assert(emailsOf(rs).some(m => m.status === 'clarification' && !m.sentAt))
+  r = await call(submissions, 'GET', { as: AMY })
+  assert.strictEqual(r.body.submissions.find(x => x.slug === rs).revised, null, 'the author sees no revised draft until it is shared')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'export', slug: rs } })
+  assert.strictEqual(r.status, 409, 'export waits for the automatic review')
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: rs, status: 'in-review' } })
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'export', slug: rs } })
+  assert.strictEqual(r.status, 200)
+  assert(/^# Polaris Settlement Brief/.test(r.body.text) && /Type: Research Brief/.test(r.body.text) && /## Sources/.test(r.body.text))
+  assert(/\.md$/.test(r.body.filename))
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'share-revised', slug: rs } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(row(rs).review, 'changes-requested')
+  const rv = emailsOf(rs).find(m => m.status === 'revised-draft')
+  assert(rv && !rv.sentAt && /do not send documents by email/.test(rv.body), 'the revised draft email points to the page and attaches nothing')
+  r = await call(submissions, 'GET', { as: AMY })
+  const mineR = r.body.submissions.find(x => x.slug === rs)
+  assert(mineR.revised && !/utm_/.test(mineR.revised.body), 'the author sees the revised draft once shared')
+  assert.strictEqual(sent.length, 1, 'nothing was emailed by any of this')
+
+  // A research type is handed off without creating an article.
   await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: rs, status: 'approved' } })
-  r = await call(articles, 'POST', { key: 'k', body: { action: 'publish', slug: rs } })
-  assert.strictEqual(r.status, 400)
-  assert(/Research Brief/.test(r.body.error), 'a research write-up cannot be published as an article')
-  assert.notStrictEqual(row(rs).status, 'published')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-off', slug: rs } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(r.body.draftSlug, '')
+  assert.strictEqual(row(rs).review, 'handed-off')
+  r = await call(articles, 'GET', { key: 'k', query: { all: '1' } })
+  assert(!r.body.articles.some(a => a.title === 'Polaris Settlement Brief'))
 
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })

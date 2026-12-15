@@ -3,7 +3,7 @@
  *
  * It reads the piece, checks it, and writes notes and a draft reply for the
  * editor. It never publishes, never changes the text and never emails anyone.
- * The editor decides what happens next in the Articles Dashboard.
+ * The editor decides what happens next in the Submissions Pipeline.
  *
  * Checks done in code (always run):
  *   - the site's own publishing rules (author, summary, two paragraphs, a source)
@@ -130,7 +130,7 @@ const SYSTEM = [
   '5. Recommend "approve" when the facts hold up and only small edits are needed that an editor can make, otherwise "request-changes".',
   '6. Write a reply to the author for the editor to send. Warm, plain, under 200 words, start with "Hi" and their first name, thank them for one specific thing. For request-changes, list the specific changes as a short numbered list. For approve, say it is approved and will go live on the ODIPA site soon. Never promise a date. Never use em dashes. Sign it "The ODIPA Team".',
   'End your reply with ONLY a JSON object, no markdown fences, in exactly this shape.',
-  '{"recommendation":"approve or request-changes","summary":"two or three sentences for the editor","political":{"flag":false,"note":""},"claims":[{"claim":"","verdict":"supported","note":"","source":"https://..."}],"sources":"one or two sentences","style":["short specific notes"],"reply":{"subject":"","body":""}}',
+  '{"recommendation":"approve or request-changes","summary":"two or three sentences for the editor","political":{"flag":false,"note":""},"claims":[{"claim":"","verdict":"supported","note":"","source":"https://..."}],"sources":"one or two sentences","style":["short specific notes"],"questions":["a question for the author, only when something is unclear or missing"],"reply":{"subject":"","body":""}}',
 ].join(' ')
 
 const SYSTEM_RESEARCH = [
@@ -148,7 +148,7 @@ const SYSTEM_RESEARCH = [
   '8. Recommend "approve" only when the facts hold up, nothing blocking remains and only small edits are needed, otherwise "request-changes". A write-up that does not read as a research publication is "request-changes".',
   '9. Write a reply to the author for the editor to send. Warm, plain, under 200 words, start with "Hi" and their first name, thank them for one specific thing. For request-changes, list the specific changes as a short numbered list. For approve, say it is approved and goes to the publishing step. Never promise a date. Never use em dashes. Sign it "The ODIPA Team".',
   'End your reply with ONLY a JSON object, no markdown fences, in exactly this shape.',
-  '{"recommendation":"approve or request-changes","summary":"two or three sentences for the editor","political":{"flag":false,"note":""},"claims":[{"claim":"","verdict":"supported","note":"","source":"https://..."}],"sources":"one or two sentences","legal":["short specific notes"],"style":["short specific notes"],"classification":{"verdict":"research","researchSignals":0,"articleSignals":0,"reason":"one line","typeFits":true,"suggestedType":""},"reply":{"subject":"","body":""}}',
+  '{"recommendation":"approve or request-changes","summary":"two or three sentences for the editor","political":{"flag":false,"note":""},"claims":[{"claim":"","verdict":"supported","note":"","source":"https://..."}],"sources":"one or two sentences","legal":["short specific notes"],"style":["short specific notes"],"questions":["a question for the author, only when something is unclear or missing"],"classification":{"verdict":"research","researchSignals":0,"articleSignals":0,"reason":"one line","typeFits":true,"suggestedType":""},"reply":{"subject":"","body":""}}',
 ].join(' ')
 
 function parseObject(text) {
@@ -176,6 +176,35 @@ async function askModel(apiKey, fields, opts) {
   const out = parseObject(text)
   if (!out || !out.reply || !out.recommendation) throw new Error('model reply was not usable')
   return out
+}
+
+/**
+ * A revised copy for the author to review, made only by safe, mechanical fixes:
+ * em dashes become commas and tracking parameters are removed from links.
+ * Facts, numbers, names and wording are never changed. Returns null when
+ * nothing needed fixing.
+ */
+const TRACKING = /^(utm_[a-z]+|fbclid|gclid|mc_cid|mc_eid|igshid|ref_src)$/i
+function cleanLink(u) {
+  try {
+    const x = new URL(u)
+    let changed = false
+    for (const k of [...x.searchParams.keys()]) if (TRACKING.test(k)) { x.searchParams.delete(k); changed = true }
+    return changed ? x.toString() : u
+  } catch (e) { return u }
+}
+function reviseText(fields) {
+  const fix = text => String(text || '').replace(new RegExp(`[ \\t]*${EM_DASH}[ \\t]*`, 'g'), ', ')
+  const dashes = [fields.body, fields.summary, fields.title].join('').split(EM_DASH).length - 1
+  let trackedFixed = 0
+  const stripLinks = text => String(text || '').replace(/https:\/\/[^\s)\]]+/g, u => { const c = cleanLink(u); if (c !== u) trackedFixed++; return c })
+  const body = stripLinks(fix(fields.body))
+  const sources = stripLinks(fields.sources)
+  if (body === String(fields.body || '') && sources === String(fields.sources || '')) return null
+  const parts = []
+  if (dashes) parts.push(`${dashes} em dash${dashes === 1 ? '' : 'es'} replaced with commas`)
+  if (trackedFixed) parts.push(`tracking removed from ${trackedFixed} link${trackedFixed === 1 ? '' : 's'}`)
+  return { revisedBody: body.slice(0, 20000), revisedSources: sources.slice(0, 3000), revisedChanges: parts.join(', ') }
 }
 
 const clip = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n)
@@ -235,7 +264,8 @@ function compose(fields, code, links, model, modelError) {
   if (links.skipped) lines.push(`- ${links.skipped} more links were not checked.`)
 
   const reply = model && model.reply ? { subject: clip(noDash(model.reply.subject), 200), body: noDash(model.reply.body).slice(0, 4000) } : { subject: '', body: '' }
-  return { notes: noDash(lines.join('\n')).slice(0, 12000), recommendation: rec, reply, political: !!political }
+  const questions = model && Array.isArray(model.questions) ? model.questions.map(q => clip(noDash(q), 300)).filter(Boolean).slice(0, 8) : []
+  return { notes: noDash(lines.join('\n')).slice(0, 12000), recommendation: rec, reply, political: !!political, questions }
 }
 
 /**
@@ -258,8 +288,11 @@ async function reviewSubmission(ent, opts) {
     reviewNotes: c.notes, recommendation: c.recommendation,
     suggestedSubject: c.reply.subject, suggestedBody: c.reply.body,
     reviewJson: JSON.stringify({ model: run.m || null, links: links.checked, code }).slice(0, 30000),
+    authorQuestions: JSON.stringify(c.questions),
+    ...(reviseText(fields) || { revisedBody: '', revisedSources: '', revisedChanges: '' }),
+    revisedSharedAt: '',
     reviewedAt: new Date().toISOString(), reviewedVersion: Number(ent.version || 1), reviewAttempts: 0,
   }
 }
 
-module.exports = { reviewSubmission, codeChecks, checkLinks, linksIn, safeToFetch, compose }
+module.exports = { reviewSubmission, reviseText, codeChecks, checkLinks, linksIn, safeToFetch, compose }
