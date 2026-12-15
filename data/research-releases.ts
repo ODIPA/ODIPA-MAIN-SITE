@@ -274,6 +274,10 @@ export const releases: ResearchRelease[] = [
           {
             "label": "Cyber Daily, first infringement notices in Australia",
             "href": "https://www.cyberdaily.au/tech/14526-australia-s-privacy-watchdog-issues-first-infringement-notices-under-new-powers"
+          },
+          {
+            "label": "Landers & Rogers, first OAIC infringement notices",
+            "href": "https://landers.com.au/legal-insights-news/oaic-privacy-policy-compliance-sweep-first-infringement-notices-issued-and-common-mistakes-to-avoid"
           }
         ]
       }
