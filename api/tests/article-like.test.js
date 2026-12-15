@@ -6,7 +6,7 @@ const path = require('path'), assert = require('assert')
 const api = path.join(__dirname, '..')
 process.env.SUBSCRIBERS_TABLE_CONNECTION = 'x'
 process.env.NEWSLETTER_ADMIN_KEY = 'test-key'
-const { rows, store } = require('./fake-tables')
+const { rows, store, client } = require('./fake-tables')
 
 const like = require(path.join(api, 'article-like/index.js'))
 const articles = require(path.join(api, 'articles/index.js'))
@@ -70,6 +70,33 @@ const reset = () => {
     const r = await call(articles, { method: 'POST', headers: { 'x-admin-key': 'test-key' }, body: { action: 'delete', slug: 'live' } })
     assert.strictEqual(r.status, 200)
     assert(![...rows.values()].some(r2 => r2.partitionKey === 'article-like'))
+  })
+
+  await t('the article list shows counts and puts the most liked first, then the newest', async () => {
+    reset()
+    store({ partitionKey: 'article', rowKey: 'live', status: 'published', title: 'Live', publishedAt: '2026-01-01' })
+    store({ partitionKey: 'article', rowKey: 'newer', status: 'published', title: 'Newer', publishedAt: '2026-02-01' })
+    store({ partitionKey: 'article', rowKey: 'newest', status: 'published', title: 'Newest', publishedAt: '2026-03-01' })
+    store({ partitionKey: 'article-comment', rowKey: 'a', slug: 'live', status: 'approved' })
+    store({ partitionKey: 'article-comment', rowKey: 'b', slug: 'live', status: 'pending' })
+    await post({ slug: 'live' })
+    const r = await call(articles, { method: 'GET' })
+    assert.deepStrictEqual(r.body.articles.map(a => [a.slug, a.likes, a.comments]), [['live', 1, 1], ['newest', 0, 0], ['newer', 0, 0]])
+  })
+  await t('the article list still loads, newest first, when counts cannot be read', async () => {
+    reset()
+    store({ partitionKey: 'article', rowKey: 'live', status: 'published', title: 'Live', publishedAt: '2026-01-01' })
+    store({ partitionKey: 'article', rowKey: 'newer', status: 'published', title: 'Newer', publishedAt: '2026-02-01' })
+    const real = client.listEntities
+    client.listEntities = function (opts) {
+      if (/article-(like|comment)/.test(opts.queryOptions.filter)) throw new Error('down')
+      return real.call(this, opts)
+    }
+    try {
+      const r = await call(articles, { method: 'GET' })
+      assert.strictEqual(r.status, 200)
+      assert.deepStrictEqual(r.body.articles.map(a => [a.slug, 'likes' in a, 'comments' in a]), [['newer', false, false], ['live', false, false]])
+    } finally { client.listEntities = real }
   })
 
   console.log(`\n${pass} passed, ${fail} failed`)
