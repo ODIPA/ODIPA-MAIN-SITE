@@ -198,9 +198,9 @@ export default function VolunteerSubmitPage() {
                 <input id="s-file" type="file" accept=".docx,.md,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain" onChange={onFile} disabled={busy} className="text-[13px]" />
                 <p className="text-[11px] text-slate-500 mt-1">A Word (.docx), Markdown (.md) or text (.txt) file is turned into text in the form below so you can check it. You can also paste your text straight in. The file itself is not kept.</p>
               </div>
-              <div><label htmlFor="s-title" className={label}>Title</label><input id="s-title" value={form.title} onChange={set('title')} maxLength={160} className={field} /></div>
+              <div><label htmlFor="s-title" className={label}>Title</label><input id="s-title" aria-required="true" value={form.title} onChange={set('title')} maxLength={160} className={field} /></div>
               <div className="grid md:grid-cols-2 gap-4">
-                <div><label htmlFor="s-author" className={label}>Your name as it should appear</label><input id="s-author" value={form.author} onChange={set('author')} maxLength={120} className={field} /></div>
+                <div><label htmlFor="s-author" className={label}>Your name as it should appear</label><input id="s-author" aria-required="true" value={form.author} onChange={set('author')} maxLength={120} className={field} /></div>
                 <div>
                   <label htmlFor="s-topic" className={label}>Topic</label>
                   <select id="s-topic" value={form.topic} onChange={set('topic')} className={field}>
@@ -208,15 +208,15 @@ export default function VolunteerSubmitPage() {
                   </select>
                 </div>
               </div>
-              <div><label htmlFor="s-summary" className={label}>Summary (one or two sentences)</label><textarea id="s-summary" value={form.summary} onChange={set('summary')} rows={2} maxLength={400} className={field} /></div>
+              <div><label htmlFor="s-summary" className={label}>Summary (one or two sentences)</label><textarea id="s-summary" aria-required="true" value={form.summary} onChange={set('summary')} rows={2} maxLength={400} className={field} /></div>
               <div>
                 <label htmlFor="s-body" className={label}>Text of your writeup</label>
-                <textarea id="s-body" value={form.body} onChange={set('body')} rows={18} className={`${field} font-mono text-[13px]`} />
+                <textarea id="s-body" aria-required="true" value={form.body} onChange={set('body')} rows={18} className={`${field} font-mono text-[13px]`} />
                 <p className="text-[11px] text-slate-500 mt-1">Start a heading with ##. Leave a blank line between paragraphs. Start lines with 1. or - for lists. Links look like [text](https://...). Please do not use em dashes, and keep to privacy topics, not politics.</p>
               </div>
               <div>
                 <label htmlFor="s-sources" className={label}>Sources, one per line, written as Name of the page | https://link</label>
-                <textarea id="s-sources" value={form.sources} onChange={set('sources')} rows={4} className={`${field} font-mono text-[13px]`} />
+                <textarea id="s-sources" aria-required="true" value={form.sources} onChange={set('sources')} rows={4} className={`${field} font-mono text-[13px]`} />
                 <p className="text-[11px] text-slate-500 mt-1">Every number and fact needs a source. Prefer the original report, company or government page.</p>
               </div>
               <div className="flex flex-wrap gap-3">

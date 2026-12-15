@@ -61,7 +61,7 @@ module.exports = async function handler(context, req) {
       const now = new Date().toISOString()
 
       if (action === 'submit') {
-        const open = (await S.listSubmissions()).filter(e => e.submittedBy === me && e.status !== 'published')
+        const open = (await S.listSubmissions()).filter(e => e.submittedBy === me && e.status !== 'published' && e.review !== 'approved')
         if (open.length >= S.MAX_OPEN_PER_PERSON) return reply(context, 429, { error: `You have ${open.length} articles waiting already. Please wait for some to be reviewed first.` })
         const base = A.slugify(v.value.title) || 'article'
         const stem = base.slice(0, 55).replace(/-+$/, '') || 'article'
