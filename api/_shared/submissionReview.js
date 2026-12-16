@@ -169,8 +169,10 @@ const SYSTEM = [
   '4. Politics. ODIPA publishes nothing political. Flag content about parties, candidates, elected officials, campaigns or elections, or that argues for a political side. Explaining a privacy law, a privacy setting or how voter data is used, in a neutral way, is not political.',
   '5. Recommend "approve" when the facts hold up and only small edits are needed that an editor can make, otherwise "request-changes".',
   '6. Write a reply to the author for the editor to send. Warm, plain, under 200 words, start with "Hi" and their first name, thank them for one specific thing. For request-changes, list the specific changes as a short numbered list. For approve, say it is approved and will go live on the ODIPA site soon. Never promise a date. Never use em dashes. Sign it "The ODIPA Team".',
+  'Also count research signals (a specific dated development or defined comparison, mainly primary or official sources, neutral findings rather than advice, a named author, laid out as findings, fits a research type) and article signals (mostly practical guidance, a broad everyday topic, mainly news or blogs, personal or promotional voice, no dated development) and give a classification verdict of research, article or borderline.',
+  'Propose up to 12 small wording edits for grammar, spelling, filler, unsupported intensifiers and unclear sentences. Each "find" must be copied exactly from the article text and occur only once. Never change a number, date, name, law, legal statement, link or the meaning. Do not add facts.',
   'End your reply with ONLY a JSON object, no markdown fences, in exactly this shape.',
-  '{"recommendation":"approve or request-changes","summary":"two or three sentences for the editor","political":{"flag":false,"note":""},"claims":[{"claim":"","verdict":"supported","note":"","source":"https://..."}],"sources":"one or two sentences","style":["short specific notes"],"questions":["a question for the author, only when something is unclear or missing"],"reply":{"subject":"","body":""}}',
+  '{"recommendation":"approve or request-changes","summary":"two or three sentences for the editor","political":{"flag":false,"note":""},"claims":[{"claim":"","verdict":"supported","note":"","source":"https://..."}],"sources":"one or two sentences","style":["short specific notes"],"questions":["a question for the author, only when something is unclear or missing"],"edits":[{"find":"","replace":"","reason":""}],"classification":{"verdict":"article","researchSignals":0,"articleSignals":0,"reason":"one line"},"reply":{"subject":"","body":""}}',
 ].join(' ')
 
 const SYSTEM_RESEARCH = [
@@ -187,8 +189,10 @@ const SYSTEM_RESEARCH = [
   '7. Fit with the chosen type. Say whether the chosen type matches the content: a roundup of several dated developments is a Privacy Digest, one topic in depth is a Research Brief.',
   '8. Recommend "approve" only when the facts hold up, nothing blocking remains and only small edits are needed, otherwise "request-changes". A write-up that does not read as a research publication is "request-changes".',
   '9. Write a reply to the author for the editor to send. Warm, plain, under 200 words, start with "Hi" and their first name, thank them for one specific thing. For request-changes, list the specific changes as a short numbered list. For approve, say it is approved and goes to the publishing step. Never promise a date. Never use em dashes. Sign it "The ODIPA Team".',
+  'Also count research signals (a specific dated development or defined comparison, mainly primary or official sources, neutral findings rather than advice, a named author, laid out as findings, fits a research type) and article signals (mostly practical guidance, a broad everyday topic, mainly news or blogs, personal or promotional voice, no dated development) and give a classification verdict of research, article or borderline.',
+  'Propose up to 12 small wording edits for grammar, spelling, filler, unsupported intensifiers and unclear sentences. Each "find" must be copied exactly from the article text and occur only once. Never change a number, date, name, law, legal statement, link or the meaning. Do not add facts.',
   'End your reply with ONLY a JSON object, no markdown fences, in exactly this shape.',
-  '{"recommendation":"approve or request-changes","summary":"two or three sentences for the editor","political":{"flag":false,"note":""},"claims":[{"claim":"","verdict":"supported","note":"","source":"https://..."}],"sources":"one or two sentences","legal":["short specific notes"],"style":["short specific notes"],"questions":["a question for the author, only when something is unclear or missing"],"classification":{"verdict":"research","researchSignals":0,"articleSignals":0,"reason":"one line","typeFits":true,"suggestedType":""},"reply":{"subject":"","body":""}}',
+  '{"recommendation":"approve or request-changes","summary":"two or three sentences for the editor","political":{"flag":false,"note":""},"claims":[{"claim":"","verdict":"supported","note":"","source":"https://..."}],"sources":"one or two sentences","legal":["short specific notes"],"style":["short specific notes"],"questions":["a question for the author, only when something is unclear or missing"],"edits":[{"find":"","replace":"","reason":""}],"classification":{"verdict":"research","researchSignals":0,"articleSignals":0,"reason":"one line","typeFits":true,"suggestedType":""},"reply":{"subject":"","body":""}}',
 ].join(' ')
 
 function parseObject(text) {
@@ -233,20 +237,61 @@ function cleanLink(u) {
     return changed ? x.toString() : u
   } catch (e) { return u }
 }
-function reviseText(fields) {
+const same = (a, b, re) => (String(a).match(re) || []).join('|') === (String(b).match(re) || []).join('|')
+/**
+ * A wording edit is applied only when it cannot change a fact: the text to find
+ * occurs exactly once, and numbers, links and negations are identical before and after.
+ */
+function safeEdit(body, edit) {
+  const find = String((edit && edit.find) || ''), replace = String((edit && edit.replace) || '')
+  if (find.length < 3 || !replace.trim() || find === replace || replace.includes(EM_DASH)) return false
+  if (body.split(find).length !== 2 || replace.length > find.length * 1.5 + 40) return false
+  return same(find, replace, /\d+/g) && same(find, replace, /https?:\/\/[^\s)\]]+/g) && same(find.toLowerCase(), replace.toLowerCase(), /\b(no|not|never|none|cannot)\b|n't\b/g)
+}
+
+/**
+ * The revised copy for the author: safe wording edits, em dashes turned into commas,
+ * tracking parameters removed, and suggested sources clearly marked for checking.
+ * Returns null when there is nothing to offer.
+ */
+function reviseText(fields, edits, suggested) {
   const fix = text => String(text || '').replace(new RegExp(`[ \\t]*${EM_DASH}[ \\t]*`, 'g'), ', ')
   const dashes = String(fields.body || '').split(EM_DASH).length - 1
   let trackedFixed = 0
   const stripLinks = text => String(text || '').replace(/https:\/\/[^\s)\]]+/g, u => { const c = cleanLink(u); if (c !== u) trackedFixed++; return c })
-  const body = stripLinks(fix(fields.body))
-  const sources = stripLinks(fields.sources)
+  let body = String(fields.body || '')
+  const applied = []
+  for (const e of (Array.isArray(edits) ? edits : []).slice(0, 12)) {
+    if (!safeEdit(body, e)) continue
+    body = body.replace(String(e.find), () => String(e.replace))
+    applied.push({ find: String(e.find).slice(0, 300), replace: String(e.replace).slice(0, 350), reason: String(e.reason || '').slice(0, 200) })
+  }
+  body = stripLinks(fix(body))
+  let sources = stripLinks(fields.sources)
+  let added = 0
+  for (const url of (suggested || []).slice(0, 5)) {
+    if (sources.includes(url)) continue
+    sources += `${sources.trim() ? '\n' : ''}Suggested source, please check | ${url}`
+    added++
+  }
   if (body === String(fields.body || '') && sources === String(fields.sources || '')) return null
   const parts = []
+  if (applied.length) parts.push(`${applied.length} wording edit${applied.length === 1 ? '' : 's'}`)
   if (dashes) parts.push(`${dashes} em dash${dashes === 1 ? '' : 'es'} replaced with commas`)
   if (trackedFixed) parts.push(`tracking removed from ${trackedFixed} link${trackedFixed === 1 ? '' : 's'}`)
+  if (added) parts.push(`${added} suggested source${added === 1 ? '' : 's'} to check`)
   // Never cut a revised draft short. If the fixes make it too long to store, offer none.
   if (body.length > 20000 || sources.length > 3000) return null
-  return { revisedBody: body, revisedSources: sources, revisedChanges: parts.join(', ') }
+  return { revisedBody: body, revisedSources: sources, revisedChanges: parts.join(', '), revisedEdits: JSON.stringify(applied) }
+}
+
+/** Pages the fact check found that the author did not list, and that load. */
+async function suggestedSources(fields, model) {
+  const listed = `${fields.sources}\n${fields.body}`
+  const urls = [...new Set(((model && model.claims) || []).filter(c => c.verdict === 'supported' && A.safeUrl(c.source)).map(c => A.safeUrl(c.source)))]
+    .filter(u => !listed.includes(u)).slice(0, 5)
+  const checked = await Promise.all(urls.map(u => checkLink(u, 3000)))
+  return checked.filter(l => l.state === 'ok').map(l => l.url)
 }
 
 const clip = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n)
@@ -331,7 +376,7 @@ async function reviewSubmission(ent, opts) {
     suggestedSubject: c.reply.subject, suggestedBody: c.reply.body,
     reviewJson: JSON.stringify({ model: run.m || null, links: links.checked, code }).slice(0, 30000),
     authorQuestions: JSON.stringify(c.questions),
-    ...(reviseText(fields) || { revisedBody: '', revisedSources: '', revisedChanges: '' }),
+    ...(reviseText(fields, run.m && run.m.edits, await suggestedSources(fields, run.m)) || { revisedBody: '', revisedSources: '', revisedChanges: '', revisedEdits: '[]' }),
     revisedSharedAt: '',
     reviewedAt: new Date().toISOString(), reviewedVersion: Number(ent.version || 1), reviewAttempts: 0,
   }

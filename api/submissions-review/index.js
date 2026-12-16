@@ -27,6 +27,18 @@ const { reviewSubmission } = require('../_shared/submissionReview')
 const RETENTION_DAYS = 30
 const waiting = e => S.isSubmission(e) && e.review === 'submitted' && Number(e.reviewedVersion || 0) !== Number(e.version || 1)
 
+/** Send the team the findings for one reviewed writeup. No attachment, and only the slug is ever logged. */
+async function emailFindings(context, ent, patch) {
+  const to = process.env.SUBMISSIONS_NUDGE_EMAIL || process.env.INQUIRY_NUDGE_EMAIL
+  if (!to) return
+  const rec = patch.recommendation === 'approve' ? 'approve' : patch.recommendation === 'request-changes' ? 'request changes' : 'check by hand'
+  const subject = `ODIPA submission reviewed: ${String(ent.title).replace(/\s+/g, ' ')} (${rec})`.slice(0, 200)
+  const text = [`${S.kindOf(ent.kind).label} by ${ent.author}: ${ent.title}`, '', patch.reviewNotes, '', patch.revisedChanges ? `Revised draft: ${patch.revisedChanges}.` : 'No revised draft.', '', 'The feedback email to the writer is drafted and not sent. Open https://www.odipa.org/admin/submissions/'].join('\n')
+  try {
+    await sendHtmlEmail({ to, subject, html: `<pre style="font-family:sans-serif;font-size:14px;white-space:pre-wrap">${A.esc(text)}</pre>`, plainText: text })
+  } catch (e) { context.log.warn(`Findings email failed for ${ent.rowKey}: ${e.message}`) }
+}
+
 module.exports = async function handler(context, req) {
   if (req.method === 'OPTIONS') return respond(context, 200, {})
   if (req.method !== 'POST') return respond(context, 405, { error: 'Method not allowed' })
@@ -82,8 +94,15 @@ module.exports = async function handler(context, req) {
       // The volunteer may have sent a new version while the review ran.
       const now = await store.get(ent.rowKey)
       if (!now || Number(now.version || 1) !== Number(ent.version || 1) || now.review !== 'submitted') { failed.push(ent.rowKey); continue }
-      await store.patch(ent.rowKey, Object.assign(patch, S.statusPatch(now, 'in-review', { by: 'automatic review' })))
+      // The writer's feedback is drafted now and waits, unsent, for an admin. Drafts about an older version are dropped.
+      const move = S.statusPatch(now, 'in-review', { by: 'automatic review', noEmail: true })
+      const stamp = new Date().toISOString()
+      const emails = S.parseList(now.emails).map(m => (m.status === 'feedback' && !m.sentAt && !m.discardedAt ? Object.assign(m, { discardedAt: stamp }) : m))
+      const tpl = S.emailTemplate('in-review', now)
+      emails.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, status: 'feedback', subject: patch.suggestedSubject || tpl.subject, body: patch.suggestedBody || tpl.body, createdAt: stamp, sentAt: '', discardedAt: '' })
+      await store.patch(ent.rowKey, Object.assign(patch, move, { emails: S.packEmails(emails) }))
       reviewed++
+      await emailFindings(context, now, patch)
     }
     return respond(context, 200, { ok: true, reviewed, failed, remaining: Math.max(queue.length - reviewed - failed.length, 0) })
   } catch (err) {

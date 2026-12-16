@@ -30,6 +30,7 @@ const { allowedDomain } = require('../_shared/volunteerAuth')
 const A = require('../_shared/articles')
 const S = require('../_shared/submissions')
 const store = require('../_shared/submissionStore')
+const { releasePatch } = require('../_shared/releasePatch')
 
 const FROM = {
   'in-review': ['submitted', 'changes-requested', 'approved'],
@@ -67,6 +68,9 @@ module.exports = async function handler(context, req) {
       }
       const opts = { by: 'admin' }
       if (b.subject && b.body) { opts.subject = String(b.subject); opts.body = String(b.body) }
+      // The feedback drafted by the review already says this, so do not add a second email.
+      const drafted = S.parseList(ent.emails).some(m => m.status === 'feedback' && !m.sentAt && !m.discardedAt)
+      if (drafted && !opts.body && ((status === 'approved' && ent.recommendation === 'approve') || (status === 'changes-requested' && ent.recommendation === 'request-changes'))) opts.noEmail = true
       await store.patch(ent.rowKey, S.statusPatch(ent, status, opts))
       return respond(context, 200, { ok: true, review: status })
     }
@@ -90,6 +94,9 @@ module.exports = async function handler(context, req) {
       if (action === 'discard-email') {
         m.discardedAt = new Date().toISOString()
       } else {
+        if (m.status === 'feedback' && ent.recommendation === 'approve' && ent.review !== 'approved' && ent.review !== 'handed-off') {
+          return respond(context, 409, { error: 'This draft tells the writer it is approved. Move it to Approved first, or discard the draft.' })
+        }
         const subject = String(b.subject || m.subject).replace(/\s+/g, ' ').trim().slice(0, 200)
         const body = String(b.body || m.body).slice(0, 4000)
         if (!subject || !body.trim()) return respond(context, 400, { error: 'The email needs a subject and a message.' })
@@ -131,6 +138,14 @@ module.exports = async function handler(context, req) {
       const patch = ent.review === 'changes-requested' ? {} : S.statusPatch(ent, 'changes-requested', { by: 'admin', noEmail: true })
       await store.patch(ent.rowKey, Object.assign(patch, { revisedSharedAt: now, emails: S.packEmails(emails) }))
       return respond(context, 200, { ok: true })
+    }
+
+    if (action === 'release-patch') {
+      if (!S.isResearch(ent)) return respond(context, 409, { error: 'Only research publications get a release patch. An Article becomes a draft in the Articles Dashboard.' })
+      if (ent.review !== 'approved' && ent.review !== 'handed-off') return respond(context, 409, { error: 'Approve it first.' })
+      const out = await releasePatch(ent)
+      if (out.error) return respond(context, 409, { error: out.error })
+      return respond(context, 200, { ok: true, filename: out.filename, text: out.text })
     }
 
     if (action === 'export') {

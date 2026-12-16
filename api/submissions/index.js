@@ -82,7 +82,7 @@ module.exports = async function handler(context, req) {
       if (!ent || ent.submittedBy !== me) return reply(context, 404, { error: 'Article not found' })
       if (!S.toVolunteer(ent).canEdit) return reply(context, 409, { error: 'This article is with the editors now, so it cannot be changed here. Reply to their email if something needs fixing.' })
       const version = Number(ent.version || 1) + 1
-      const fields = Object.assign({}, v.value, { version, reviewAttempts: 0, reviewerDecision: '', reviewerNote: '', revisedBody: '', revisedSources: '', revisedChanges: '', revisedSharedAt: '' },
+      const fields = Object.assign({}, v.value, { version, reviewAttempts: 0, reviewerDecision: '', reviewerNote: '', revisedBody: '', revisedSources: '', revisedChanges: '', revisedEdits: '[]', revisedSharedAt: '' },
         S.statusPatch(Object.assign({}, ent, v.value), 'submitted', { by: me }))
       await store.save(ent.rowKey, fields)
       return reply(context, 200, { ok: true, slug: ent.rowKey, review: 'submitted' })

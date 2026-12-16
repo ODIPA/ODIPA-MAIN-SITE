@@ -380,5 +380,53 @@ const piece = {
   docxToArticle(zip({ 'word/document.xml': hostile }).toString('base64'))
   assert(Date.now() - t0 < 2000, 'unclosed tags are read in linear time')
 
+  // Wording edits can never change facts.
+  const edited = R.reviseText({ body: 'The the law took effect on 1 May 2026. It does not apply to banks.', sources: '' }, [
+    { find: 'The the law', replace: 'The law' },
+    { find: '1 May 2026', replace: '2 May 2026' },
+    { find: 'does not apply', replace: 'does apply' },
+  ], ['https://example.org/official'])
+  assert(edited.revisedBody.startsWith('The law took effect on 1 May 2026. It does not apply'))
+  assert.strictEqual(JSON.parse(edited.revisedEdits).length, 1, 'number and negation changes are refused')
+  assert(/Suggested source, please check \| https:\/\/example.org\/official/.test(edited.revisedSources))
+
+  // A review drafts the writer's feedback, unsent, and emails the team the findings.
+  process.env.INQUIRY_NUDGE_EMAIL = 'team@odipa.org'
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Feedback Check', kind: 'research-brief',
+    body: 'The order was issued in May.\n\n## What it means\n- Companies must delete data. [The order](https://example.org/order)', sources: 'The order | https://example.org/order' }) })
+  const fb = r.body.slug
+  modelReply = { recommendation: 'approve', summary: 'Fine.', political: { flag: false }, claims: [], sources: 'ok', legal: [], style: [], questions: [], edits: [],
+    classification: { verdict: 'research', researchSignals: 5, articleSignals: 0, reason: 'x', typeFits: true }, reply: { subject: 'Your brief', body: 'Hi Amy,\n\nApproved.\n\nThe ODIPA Team' } }
+  const before = sent.length
+  r = await call(reviewer, 'POST', { key: 'k', body: { limit: 2 } })
+  const fbDraft = emailsOf(fb).find(m => m.status === 'feedback')
+  assert(fbDraft && !fbDraft.sentAt && fbDraft.subject === 'Your brief')
+  assert(sent.slice(before).every(m => m.to === 'team@odipa.org') && sent.slice(before).some(m => /Feedback Check/.test(m.subject)), 'findings go to the team only')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'send-email', slug: fb, id: fbDraft.id } })
+  assert.strictEqual(r.status, 409, 'an approval draft cannot be sent before approval')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'release-patch', slug: fb } })
+  assert.strictEqual(r.status, 409, 'no patch before approval')
+  const count = emailsOf(fb).length
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: fb, status: 'approved' } })
+  assert.strictEqual(emailsOf(fb).length, count, 'approving does not add a second email')
+
+  // The release patch applies cleanly to the real releases file.
+  const fs = require('fs'), os = require('os'), cp = require('child_process')
+  const source = fs.readFileSync(path.join(api, '..', 'data/research-releases.ts'), 'utf8')
+  const realFetch = global.fetch
+  global.fetch = async (url, init) => (String(url).startsWith('https://raw.githubusercontent.com/') ? { ok: true, text: async () => source } : realFetch(url, init))
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'release-patch', slug: fb } })
+  global.fetch = realFetch
+  assert.strictEqual(r.status, 200)
+  assert(/^add-research-release-.*\.patch$/.test(r.body.filename))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rel-'))
+  fs.mkdirSync(path.join(dir, 'data'))
+  fs.writeFileSync(path.join(dir, 'data/research-releases.ts'), source)
+  fs.writeFileSync(path.join(dir, 'r.patch'), r.body.text)
+  cp.execFileSync('git', ['apply', 'r.patch'], { cwd: dir })
+  const after = fs.readFileSync(path.join(dir, 'data/research-releases.ts'), 'utf8')
+  assert(after.includes('"title": "Feedback Check"') && after.includes('"heading": "What it means"') && after.includes('"Companies must delete data. The order"'))
+  fs.rmSync(dir, { recursive: true, force: true })
+
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })
