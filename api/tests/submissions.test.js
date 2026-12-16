@@ -103,6 +103,11 @@ const piece = {
   assert(/not set up/.test(r.body.error))
   process.env.AAD_CLIENT_ID = 'client-id'
 
+  // Over-long writeups are refused with a message, never cut short.
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Long One', body: 'word '.repeat(4200) }) })
+  assert.strictEqual(r.status, 400)
+  assert(/20,000/.test(r.body.error))
+
   // Two volunteers with the same title never merge into one row.
   r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Same Title', sources: 'A | https://a.org/x' }) })
   const first = r.body.slug

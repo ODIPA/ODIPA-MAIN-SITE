@@ -223,7 +223,9 @@ function docxToArticle(b64) {
   const first = lines.find(l => l.kind !== 'blank')
   if (!titleLine && first && first.kind === 'h') { titleLine = first; first.kind = 'blank' }
   const split = splitSources(lines)
-  return { title: titleLine ? titleLine.text.slice(0, 160) : '', body: linesToBody(split.lines).slice(0, 20000), sources: split.sources.slice(0, 3000) }
+  const body = linesToBody(split.lines)
+  if (body.length > 20000 || split.sources.length > 3000) return { error: 'That document is longer than the limit of 20,000 characters of text and 3,000 of sources. Please shorten it, or split it into parts and submit each part.' }
+  return { title: titleLine ? titleLine.text.slice(0, 160) : '', body, sources: split.sources }
 }
 
 module.exports = { docxToArticle, unzip }

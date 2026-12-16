@@ -211,7 +211,8 @@ export default function VolunteerSubmitPage() {
               <div><label htmlFor="s-summary" className={label}>Summary, one or two sentences (required)</label><textarea id="s-summary" aria-required="true" value={form.summary} onChange={set('summary')} rows={2} maxLength={400} className={field} /></div>
               <div>
                 <label htmlFor="s-body" className={label}>Text of your writeup (required)</label>
-                <textarea id="s-body" aria-required="true" value={form.body} onChange={set('body')} rows={18} className={`${field} font-mono text-[13px]`} />
+                <textarea id="s-body" aria-required="true" aria-describedby="s-body-count" value={form.body} onChange={set('body')} rows={18} className={`${field} font-mono text-[13px]`} />
+                <p id="s-body-count" className={`text-[11px] mt-1 ${form.body.length > 20000 ? 'text-red-700 font-semibold' : 'text-slate-500'}`}>{form.body.length.toLocaleString('en-US')} of 20,000 characters{form.body.length > 20000 ? '. Too long: please shorten it, or split it into parts.' : '.'}</p>
                 <p className="text-[11px] text-slate-500 mt-1">Start a heading with ##. Leave a blank line between paragraphs. Start lines with 1. or - for lists. Links look like [text](https://...). Please do not use em dashes, and keep to privacy topics, not politics.</p>
               </div>
               <div>

@@ -130,6 +130,11 @@ function statusPatch(e, status, opts) {
 
 /** Check a volunteer's fields. Returns { error } or { value }. */
 function validateSubmission(input) {
+  // Never cut a writeup short without saying so.
+  const src = input || {}
+  const bodyLen = String(src.body || '').length, sourcesLen = String(src.sources || '').length
+  if (bodyLen > A.LIMITS.body) return { error: `Your text is ${bodyLen.toLocaleString('en-US')} characters and the limit is ${A.LIMITS.body.toLocaleString('en-US')}. Please shorten it, or split it into parts and submit each part.` }
+  if (sourcesLen > A.LIMITS.sources) return { error: `Your sources are ${sourcesLen.toLocaleString('en-US')} characters and the limit is ${A.LIMITS.sources.toLocaleString('en-US')}. Please list the most important ones.` }
   const v = A.validateFields(input)
   if (v.error) return v
   const f = v.value
