@@ -60,8 +60,9 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
 
   const move = (status: 'in-review' | 'changes-requested' | 'approved') => run(async () => {
     await post({ action: 'set-status', status })
-    if (status === 'approved' && row.research) await downloadReleasePatch(post)
+    // Reload first so the new status shows even if the patch download fails.
     await reload()
+    if (status === 'approved' && row.research) await downloadReleasePatch(post)
     setMsg(`Moved to ${REVIEW_LABELS[status]}. Any email to the author waits below until you press Send to author.${status === 'approved' && row.research ? ' The release patch downloaded. Put it in Documents/odipapatches and it becomes a pull request for your approval.' : ''}`)
   })
 
@@ -180,7 +181,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           {(row.revisedEdits || []).length > 0 && (
             <details className="text-[13px]">
               <summary className="cursor-pointer text-navy">Wording edits in the revised draft ({(row.revisedEdits || []).length})</summary>
-              <ul className="mt-2 space-y-2">{(row.revisedEdits || []).map((e, n) => <li key={n} className="text-slate-600"><del>{e.find}</del> <ins className="no-underline font-semibold">{e.replace}</ins> {e.reason && <span className="text-slate-400">({e.reason})</span>}</li>)}</ul>
+              <ul className="mt-2 space-y-2">{(row.revisedEdits || []).map((e, n) => <li key={n} className="text-slate-600"><del><span className="sr-only">Remove: </span>{e.find}</del> <ins className="no-underline font-semibold"><span className="sr-only">Replace with: </span>{e.replace}</ins> {e.reason && <span className="text-slate-400">({e.reason})</span>}</li>)}</ul>
             </details>
           )}
           {row.exportedAt && <p className="text-[12px] text-slate-500">Downloaded {fmt(row.exportedAt)}.</p>}

@@ -67,8 +67,9 @@ export default function SubmissionsPipelineDashboard() {
   const move = (slug: string, status: string) => run(async () => {
     await call('/api/submissions-admin', { method: 'POST', body: { action: 'set-status', slug, status } })
     const research = !!(rows || []).find(r => r.slug === slug)?.research
-    if (status === 'approved' && research) await downloadReleasePatch(body => call('/api/submissions-admin', { method: 'POST', body: { slug, ...body } }))
+    // Refresh first so the new status shows even if the patch download fails.
     await refresh()
+    if (status === 'approved' && research) await downloadReleasePatch(body => call('/api/submissions-admin', { method: 'POST', body: { slug, ...body } }))
     setMsg(`Moved to ${REVIEW_LABELS[status] || status}. Any author email for it waits in the card until you press Send to author.`)
   })
 

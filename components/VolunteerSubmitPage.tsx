@@ -247,8 +247,8 @@ export default function VolunteerSubmitPage() {
                           {s.revised && s.canEdit && (
                             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
                               <p className="font-semibold text-navy">Suggested edits for you to review</p>
-                              <p>{s.revised.changes || 'Wording and link fixes.'}. Please check each one, including any line marked as a suggested source.</p>
-                              <ul className="space-y-1 text-[13px]">{(s.revised.edits || []).map((e, n) => <li key={n}><del>{e.find}</del> <ins className="no-underline font-semibold">{e.replace}</ins></li>)}</ul>
+                              <p>{s.revised.changes || 'Wording and link fixes'}. Please check each one, including any line marked as a suggested source.</p>
+                              <ul className="space-y-1 text-[13px]">{(s.revised.edits || []).map((e, n) => <li key={n}><del><span className="sr-only">Remove: </span>{e.find}</del> <ins className="no-underline font-semibold"><span className="sr-only">Replace with: </span>{e.replace}</ins></li>)}</ul>
                               <button onClick={() => { setForm({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.revised!.body, sources: s.revised!.sources }); setMsg('Loaded the revised draft into the form. Read it, change anything you disagree with, then send it as your new version.'); if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' }) }} className={`${btn} bg-gold text-navy`}>Load the revised draft into the form</button>
                             </div>
                           )}
