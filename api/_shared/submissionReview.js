@@ -28,6 +28,7 @@ const S = require('./submissions')
 const MODEL = () => process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5'
 const EM_DASH = String.fromCharCode(0x2014)
 const MAX_LINKS = 15
+const LINKS_DEADLINE_MS = 20000
 
 // Words that usually mean a piece is about parties, candidates or elections
 // rather than privacy. A match is only a prompt to look, never a verdict.
@@ -127,7 +128,12 @@ async function checkLink(url, timeoutMs) {
 
 async function checkLinks(fields, timeoutMs) {
   const urls = linksIn(fields)
-  const checked = await Promise.all(urls.slice(0, MAX_LINKS).map(u => checkLink(u, timeoutMs || 8000)))
+  // One deadline for the whole check, so a few slow links (each can follow redirects) cannot use up the request.
+  let timer
+  const deadline = new Promise(resolve => { timer = setTimeout(() => resolve(null), LINKS_DEADLINE_MS) })
+  const checked = await Promise.all(urls.slice(0, MAX_LINKS).map(u =>
+    Promise.race([checkLink(u, timeoutMs || 8000), deadline.then(() => ({ url: u, state: 'unconfirmed', detail: 'no answer in time' }))])))
+  clearTimeout(timer)
   return { checked, skipped: Math.max(urls.length - MAX_LINKS, 0) }
 }
 
@@ -238,7 +244,9 @@ function reviseText(fields) {
   const parts = []
   if (dashes) parts.push(`${dashes} em dash${dashes === 1 ? '' : 'es'} replaced with commas`)
   if (trackedFixed) parts.push(`tracking removed from ${trackedFixed} link${trackedFixed === 1 ? '' : 's'}`)
-  return { revisedBody: body.slice(0, 20000), revisedSources: sources.slice(0, 3000), revisedChanges: parts.join(', ') }
+  // Never cut a revised draft short. If the fixes make it too long to store, offer none.
+  if (body.length > 20000 || sources.length > 3000) return null
+  return { revisedBody: body, revisedSources: sources, revisedChanges: parts.join(', ') }
 }
 
 const clip = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n)

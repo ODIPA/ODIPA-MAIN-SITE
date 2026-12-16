@@ -360,5 +360,12 @@ const piece = {
   r = await call(articles, 'GET', { key: 'k', query: { all: '1' } })
   assert(!r.body.articles.some(a => a.title === 'Polaris Settlement Brief'))
 
+  // A revised draft is never cut short, and a hostile .docx cannot tie up the server.
+  assert.strictEqual(R.reviseText({ title: 't', summary: '', body: 'x'.repeat(19999) + ` ${String.fromCharCode(0x2014)} ` + 'y'.repeat(5), sources: '' }), null, 'too long to store means no revised draft, not a cut one')
+  const hostile = `<w:document><w:body>${'<w:p><w:hyperlink r:id="a">'.repeat(120000)}</w:body></w:document>`
+  const t0 = Date.now()
+  docxToArticle(zip({ 'word/document.xml': hostile }).toString('base64'))
+  assert(Date.now() - t0 < 2000, 'unclosed tags are read in linear time')
+
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })

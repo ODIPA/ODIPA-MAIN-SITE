@@ -60,11 +60,12 @@ module.exports = async function handler(context, req) {
     for (const ent of queue.slice(0, limit)) {
       const tries = Number(ent.reviewAttempts || 0)
       let patch
+      // Counted before the work starts, so a piece that runs out of time still moves toward the no-search and code-only tries.
+      await store.patch(ent.rowKey, { reviewAttempts: tries + 1 })
       try {
         patch = await reviewSubmission(ent, { search: tries === 0, allowFail: tries >= 2 })
       } catch (e) {
         context.log.warn(`Review failed for ${ent.rowKey}: ${e.message}`)
-        await store.patch(ent.rowKey, { reviewAttempts: tries + 1 })
         failed.push(ent.rowKey)
         continue
       }

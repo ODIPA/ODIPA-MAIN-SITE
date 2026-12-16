@@ -54,10 +54,36 @@ const decode = s => String(s)
 
 const attr = (xml, name) => { const m = new RegExp(`${name}="([^"]*)"`).exec(xml); return m ? decode(m[1]) : '' }
 
+/**
+ * Walks the blocks of one tag, left to right, with indexOf only, so the time is
+ * linear in the size of the XML. A lazy regex such as <w:p>([\s\S]*?)</w:p> rescans
+ * to the end for every opener that never closes, which a hostile file can use to
+ * keep the server busy. Yields { open, inner, start, end }. A block that never
+ * closes ends the walk.
+ */
+function* blocks(xml, tag) {
+  const openTag = `<${tag}`, closeTag = `</${tag}>`
+  let pos = 0
+  while (pos < xml.length) {
+    const at = xml.indexOf(openTag, pos)
+    if (at < 0) return
+    const next = xml[at + openTag.length]
+    if (next !== '>' && next !== ' ' && next !== '/' && next !== '\t' && next !== '\n' && next !== '\r') { pos = at + openTag.length; continue }
+    const gt = xml.indexOf('>', at)
+    if (gt < 0) return
+    const open = xml.slice(at, gt + 1)
+    if (xml[gt - 1] === '/') { yield { open, inner: '', start: at, end: gt + 1 }; pos = gt + 1; continue }
+    const close = xml.indexOf(closeTag, gt + 1)
+    if (close < 0) return
+    yield { open, inner: xml.slice(gt + 1, close), start: at, end: close + closeTag.length }
+    pos = close + closeTag.length
+  }
+}
+
 /** Text of the runs in a piece of paragraph XML. */
 function runsText(xml) {
   let text = ''
-  const re = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:(tab|br|cr)\b[^>]*\/>/g
+  const re = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr)\b[^>]*\/>/g
   let m
   while ((m = re.exec(xml))) text += m[1] !== undefined ? decode(m[1]) : ' '
   return text
@@ -78,18 +104,19 @@ function readLinks(relsXml) {
 /** numId -> true when its first level is a numbered (not bullet) list. */
 function readNumbering(xml) {
   const abstractFmt = {}
-  const absRe = /<w:abstractNum\b[^>]*w:abstractNumId="(\d+)"[^>]*>([\s\S]*?)<\/w:abstractNum>/g
-  let m
-  while ((m = absRe.exec(xml || ''))) {
-    const lvl0 = /<w:lvl\b[^>]*w:ilvl="0"[^>]*>([\s\S]*?)<\/w:lvl>/.exec(m[2])
-    const fmt = lvl0 ? (/<w:numFmt\b[^>]*w:val="([^"]*)"/.exec(lvl0[1]) || [])[1] : ''
-    abstractFmt[m[1]] = fmt || 'bullet'
+  for (const a of blocks(xml || '', 'w:abstractNum')) {
+    const id = (/w:abstractNumId="(\d+)"/.exec(a.open) || [])[1]
+    if (!id) continue
+    const lvl0 = [...blocks(a.inner, 'w:lvl')].find(l => /w:ilvl="0"/.test(l.open))
+    const fmt = lvl0 ? (/<w:numFmt\b[^>]*w:val="([^"]*)"/.exec(lvl0.inner) || [])[1] : ''
+    abstractFmt[id] = fmt || 'bullet'
   }
   const numbered = {}
-  const numRe = /<w:num\b[^>]*w:numId="(\d+)"[^>]*>([\s\S]*?)<\/w:num>/g
-  while ((m = numRe.exec(xml || ''))) {
-    const abs = (/<w:abstractNumId\b[^>]*w:val="(\d+)"/.exec(m[2]) || [])[1]
-    numbered[m[1]] = !!abs && abstractFmt[abs] !== undefined && abstractFmt[abs] !== 'bullet' && abstractFmt[abs] !== 'none'
+  for (const n of blocks(xml || '', 'w:num')) {
+    const id = (/w:numId="(\d+)"/.exec(n.open) || [])[1]
+    if (!id) continue
+    const abs = (/<w:abstractNumId\b[^>]*w:val="(\d+)"/.exec(n.inner) || [])[1]
+    numbered[id] = !!abs && abstractFmt[abs] !== undefined && abstractFmt[abs] !== 'bullet' && abstractFmt[abs] !== 'none'
   }
   return numbered
 }
@@ -99,22 +126,22 @@ const flat = s => String(s).replace(/\s+/g, ' ').trim()
 
 function docToLines(docXml, links, numbering) {
   const lines = [] // { kind: 'title'|'h'|'p'|'ol'|'ul', text }
-  const body = (/<w:body>([\s\S]*)<\/w:body>/.exec(docXml) || [])[1] || docXml
-  const paraRe = /<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>|<w:p(?:\s[^>]*)?\/>/g
-  let m
-  while ((m = paraRe.exec(body))) {
-    const xml = m[1] || ''
+  const bodyAt = docXml.indexOf('<w:body>'), bodyEnd = docXml.lastIndexOf('</w:body>')
+  const body = bodyAt >= 0 && bodyEnd > bodyAt ? docXml.slice(bodyAt + 8, bodyEnd) : docXml
+  let count = 0
+  for (const para of blocks(body, 'w:p')) {
+    if (++count > 20000) break
+    const xml = para.inner
     const style = (/<w:pStyle\b[^>]*w:val="([^"]*)"/.exec(xml) || [])[1] || ''
     // Text, with external links turned into [text](link).
     let text = ''
-    const partRe = /<w:hyperlink\b([^>]*)>([\s\S]*?)<\/w:hyperlink>/g
-    let last = 0, h
-    while ((h = partRe.exec(xml))) {
-      text += runsText(xml.slice(last, h.index))
-      const label = flat(runsText(h[2]))
-      const href = links[attr(h[1], 'r:id')]
+    let last = 0
+    for (const h of blocks(xml, 'w:hyperlink')) {
+      text += runsText(xml.slice(last, h.start))
+      const label = flat(runsText(h.inner))
+      const href = links[attr(h.open, 'r:id')]
       text += href && label ? `[${label.replace(/[[\]]/g, '')}](${href})` : label
-      last = h.index + h[0].length
+      last = h.end
     }
     text += runsText(xml.slice(last))
     text = flat(text)
