@@ -10,7 +10,7 @@ const api = path.join(__dirname, '..')
 process.env.NEWSLETTER_ADMIN_KEY = 'k'
 process.env.SUBSCRIBERS_TABLE_CONNECTION = 'fake'
 process.env.ANTHROPIC_API_KEY = 'test'
-process.env.ODIPA_TENANT_ID = 't1'
+process.env.AAD_CLIENT_ID = 'client-id'
 
 const tables = new Map()
 const sent = []
@@ -73,8 +73,8 @@ const call = async (fn, method, { body, as, key, query } = {}) => {
 const row = slug => tables.get(`submission|${slug}`)
 const emailsOf = slug => S.parseList(row(slug).emails)
 
-const AMY = principal('amy.lee@odipa.org', 'aad', [{ typ: 'name', val: 'Amy Lee' }, { typ: 'tid', val: 'T1' }])
-const BEN = principal('ben.ode@odipa.org', 'aad', [{ typ: 'tid', val: 'T1' }])
+const AMY = principal('amy.lee@odipa.org', 'aad', [{ typ: 'name', val: 'Amy Lee' }])
+const BEN = principal('ben.ode@odipa.org', 'aad', [])
 const piece = {
   title: 'How to Freeze Your Credit', author: 'Amy Lee', topic: 'Data breaches', summary: 'A freeze stops new accounts in your name.',
   body: 'A credit freeze is free.\n\nIt stops most new accounts.\n\n## Steps\n1. Call each bureau\n2. Keep the PIN [FTC page](https://consumer.ftc.gov/freeze)',
@@ -93,17 +93,15 @@ const piece = {
   assert.strictEqual(r.status, 403, 'look-alike domains are refused')
   r = await call(submissions, 'GET', { as: 'not base64 json' })
   assert.strictEqual(r.status, 401)
+  // The header Static Web Apps sends has no claims, so a plain odipa.org sign-in works once the tenant-locked sign-in is configured.
   r = await call(submissions, 'GET', { as: principal('amy.lee@odipa.org') })
-  assert.strictEqual(r.status, 403, 'with a tenant set, a sign-in without it is refused')
+  assert.strictEqual(r.status, 200)
+  assert.deepStrictEqual(r.body.me, { email: 'amy.lee@odipa.org', name: '' })
+  delete process.env.AAD_CLIENT_ID
   r = await call(submissions, 'GET', { as: AMY })
-  assert.strictEqual(r.status, 200, 'with the right tenant it works')
-  assert.deepStrictEqual(r.body.me, { email: 'amy.lee@odipa.org', name: 'Amy Lee' })
-  r = await call(submissions, 'GET', { as: principal('amy.lee@odipa.org', 'aad', [{ typ: 'tid', val: 'OTHER' }]) })
-  assert.strictEqual(r.status, 403, 'an odipa.org address from another tenant is refused')
-  delete process.env.ODIPA_TENANT_ID
-  r = await call(submissions, 'GET', { as: AMY })
-  assert.strictEqual(r.status, 403, 'with no tenant id configured, nobody is let in')
-  process.env.ODIPA_TENANT_ID = 't1'
+  assert.strictEqual(r.status, 403, 'without the tenant-locked sign-in configured, nobody is let in')
+  assert(/not set up/.test(r.body.error))
+  process.env.AAD_CLIENT_ID = 'client-id'
 
   // Two volunteers with the same title never merge into one row.
   r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Same Title', sources: 'A | https://a.org/x' }) })
@@ -194,7 +192,7 @@ const piece = {
   r = await call(submissions, 'GET', { as: BEN })
   assert.strictEqual(r.body.assigned.length, 1)
   assert(r.body.assigned[0].reviewNotes, 'the second reviewer sees the automatic review')
-  r = await call(submissions, 'POST', { as: principal('cy.dee@odipa.org', 'aad', [{ typ: 'tid', val: 'T1' }]), body: { action: 'second-review', slug, decision: 'approve' } })
+  r = await call(submissions, 'POST', { as: principal('cy.dee@odipa.org', 'aad', []), body: { action: 'second-review', slug, decision: 'approve' } })
   assert.strictEqual(r.status, 404, 'only the assigned reviewer can decide')
   r = await call(submissions, 'POST', { as: BEN, body: { action: 'second-review', slug, decision: 'changes', note: '' } })
   assert.strictEqual(r.status, 400, 'changes need a note')
