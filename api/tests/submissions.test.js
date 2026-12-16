@@ -440,5 +440,12 @@ const piece = {
   r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Too Big', kind: 'annual-report', body: 'y'.repeat(100001) }) })
   assert.strictEqual(r.status, 400)
 
+  // A large Word file full of pictures is read, and only its text is kept.
+  const picture = require('crypto').randomBytes(7 * 1024 * 1024).toString('base64')
+  const big10 = zip({ 'word/media/image1.png': picture, 'word/document.xml': '<w:document><w:body><w:p><w:r><w:t>Only words.</w:t></w:r></w:p></w:body></w:document>' })
+  assert(big10.length > 5 * 1024 * 1024 && big10.length < 10 * 1024 * 1024)
+  assert.strictEqual(docxToArticle(big10.toString('base64')).body, 'Only words.')
+  assert(/10 MB/.test(docxToArticle(Buffer.alloc(11 * 1024 * 1024).toString('base64')).error))
+
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })
