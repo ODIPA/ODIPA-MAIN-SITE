@@ -1,0 +1,315 @@
+'use client'
+
+/**
+ * ODIPA volunteer article submissions, /admin/submit
+ *
+ * Volunteers sign in with their odipa.org Microsoft account (Azure Static Web
+ * Apps sign-in), then submit an article, follow its review status, and send a
+ * new version when the editors ask for changes. A volunteer assigned as second
+ * reviewer records their decision here too.
+ *
+ * This page reaches only /api/submissions, which checks the sign-in and shows
+ * each person only their own pieces. It never asks for or uses the admin key,
+ * so signing in here gives no access to any other admin tool.
+ */
+
+import { useCallback, useEffect, useState } from 'react'
+
+type Message = { subject: string; body: string; sentAt: string; status: string }
+type Mine = {
+  slug: string; title: string; summary: string; author: string; body: string; sources: string; topic: string
+  kind: string; kindLabel: string; review: string; reviewLabel: string; submittedAt: string; updatedAt: string; handedOffAt: string; canEdit: boolean; revised: { body: string; sources: string; changes: string } | null; messages: Message[]
+}
+type Assigned = {
+  slug: string; title: string; summary: string; author: string; body: string; sources: string; topic: string
+  kindLabel: string; review: string; reviewLabel: string; reviewNotes: string; reviewerDecision: string; reviewerNote: string; canDecide: boolean
+}
+
+const STEPS = ['submitted', 'in-review', 'changes-requested', 'approved', 'handed-off']
+const STEP_LABELS: Record<string, string> = { submitted: 'Submitted', 'in-review': 'In review', 'changes-requested': 'Changes requested', approved: 'Approved', 'handed-off': 'Handed off' }
+const blank = { slug: '', kind: 'article', title: '', author: '', topic: 'Other', summary: '', body: '', sources: '' }
+const LOGIN = '/.auth/login/aad?post_login_redirect_uri=/admin/submit/'
+const LOGOUT = '/.auth/logout?post_logout_redirect_uri=/admin/submit/'
+const fmt = (iso: string) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
+
+/** The only API this page calls. Static Web Apps adds who is signed in. */
+async function call(init?: { method?: string; body?: object }) {
+  const res = await fetch('/api/submissions', {
+    method: init?.method || 'GET',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: init?.body ? JSON.stringify(init.body) : undefined,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) { const e = new Error(data.error || 'Something went wrong.') as Error & { status?: number }; e.status = res.status; throw e }
+  return data
+}
+
+export default function VolunteerSubmitPage() {
+  const [stage, setStage] = useState<'loading' | 'signin' | 'denied' | 'ready'>('loading')
+  const [denied, setDenied] = useState('')
+  const [me, setMe] = useState<{ email: string; name: string } | null>(null)
+  const [topics, setTopics] = useState<string[]>(['Other'])
+  const [kinds, setKinds] = useState<{ value: string; label: string }[]>([{ value: 'article', label: 'Article' }])
+  const [mine, setMine] = useState<Mine[]>([])
+  const [assigned, setAssigned] = useState<Assigned[]>([])
+  const [form, setForm] = useState(blank)
+  const [openSlug, setOpenSlug] = useState('')
+  const [reviewOpen, setReviewOpen] = useState('')
+  const [reviewNote, setReviewNote] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const d = await call()
+      setMe(d.me); setTopics(d.topics); if (d.kinds) setKinds(d.kinds); setMine(d.submissions); setAssigned(d.assigned)
+      setForm(f => (f.author ? f : { ...f, author: d.me.name || '' }))
+      setStage('ready')
+    } catch (e) {
+      const err = e as Error & { status?: number }
+      if (err.status === 401) setStage('signin')
+      else if (err.status === 403) { setDenied(err.message); setStage('denied') }
+      else { setMsg(err.message); setStage('ready') }
+    }
+  }, [])
+
+  useEffect(() => {
+    // Static Web Apps answers /.auth/me with who is signed in, or null.
+    fetch('/.auth/me', { credentials: 'same-origin' })
+      .then(r => r.json()).then(d => (d && d.clientPrincipal ? load() : setStage('signin')))
+      .catch(() => setStage('signin'))
+  }, [load])
+
+  async function run(fn: () => Promise<void>) {
+    setBusy(true); setMsg('')
+    try { await fn() } catch (e) { setMsg((e as Error).message || 'Something went wrong.') } finally { setBusy(false) }
+  }
+
+  const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [k]: e.target.value }))
+
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files && e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    if (!/\.(docx|md|txt)$/i.test(file.name)) { setMsg('Please choose a Word file (.docx), a Markdown file (.md) or a text file (.txt), or paste the text. PDF files are not read here, so save it as Word or paste the text.'); return }
+    if (file.size > 5 * 1024 * 1024) { setMsg('That file is larger than 5 MB. Paste the text instead.'); return }
+    const reader = new FileReader()
+    if (/\.(md|txt)$/i.test(file.name)) {
+      reader.onload = () => {
+        const text = String(reader.result || '').replace(/\r/g, '')
+        const m = /^#\s+(.+)\n+/.exec(text)
+        setForm(f => ({ ...f, title: f.title || (m ? m[1].trim() : ''), body: m ? text.slice(m[0].length) : text }))
+        setMsg('Your file was read into the text box below. Check it, then submit. The file itself is not kept.')
+      }
+      reader.onerror = () => setMsg('The file could not be read. Paste the text instead.')
+      reader.readAsText(file)
+      return
+    }
+    reader.onload = () => run(async () => {
+      const d = await call({ method: 'POST', body: { action: 'convert', file: String(reader.result || '') } })
+      setForm(f => ({ ...f, title: f.title || d.title || '', body: d.body || f.body, sources: f.sources || d.sources || '' }))
+      setMsg('Your Word file was turned into text below. Check the headings, lists and links, then submit. The file itself is not kept.')
+    })
+    reader.onerror = () => setMsg('The file could not be read. Paste the text instead.')
+    reader.readAsDataURL(file)
+  }
+
+  const submit = () => run(async () => {
+    const action = form.slug ? 'resubmit' : 'submit'
+    await call({ method: 'POST', body: { action, ...form } })
+    setForm({ ...blank, author: form.author })
+    await load()
+    setMsg(action === 'resubmit' ? 'Your new version is in. It goes through review again.' : 'Thank you. Your writeup is in the review queue. You can follow its status below.')
+  })
+
+  const edit = (s: Mine) => {
+    setForm({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.body, sources: s.sources })
+    setMsg('Loaded your article into the form. Make the changes, then send the new version.')
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const decide = (slug: string, decision: 'approve' | 'changes') => run(async () => {
+    await call({ method: 'POST', body: { action: 'second-review', slug, decision, note: reviewNote } })
+    setReviewNote('')
+    await load()
+    setMsg(decision === 'approve' ? 'Recorded your approval. The editor sees it now.' : 'Recorded your requested changes. The editor sees them now.')
+  })
+
+  const field = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-gold'
+  const label = 'font-mono text-[10px] uppercase tracking-[2px] text-slate-500 block mb-1.5'
+  const btn = 'font-mono text-[12px] font-semibold px-4 py-2.5 rounded-lg disabled:opacity-40 hover:opacity-90 transition-opacity'
+
+  return (
+    <div className="bg-cream min-h-screen">
+      <div className="bg-navy">
+        <div className="max-w-4xl mx-auto px-6 pt-28 pb-10">
+          <div className="inline-flex items-center gap-2.5 font-mono text-[11px] text-gold-light uppercase tracking-[3px] mb-3">
+            <span className="block w-5 h-px bg-gold-light" />
+            Volunteers
+          </div>
+          <h1 className="font-display text-3xl md:text-4xl font-bold text-white">Submit an Article</h1>
+          <p className="text-white/60 text-[14px] mt-2 max-w-xl">Send your article for review. We check facts, sources and style first, then an editor reads it. Nothing goes live until the editor publishes it.</p>
+        </div>
+      </div>
+
+      <div className="max-w-4xl mx-auto px-6 py-10 space-y-6">
+        <div className={msg ? 'fixed bottom-4 left-4 right-4 md:left-auto md:max-w-md z-50 text-[13px] bg-navy text-white border border-gold rounded-lg shadow-lg px-4 py-3 flex items-start gap-3' : 'sr-only'}>
+          <p role="status" aria-live="polite" className="flex-1">{msg}</p>
+          {msg && <button type="button" onClick={() => setMsg('')} aria-label="Dismiss message" className="font-mono text-[11px] underline flex-shrink-0">Dismiss</button>}
+        </div>
+
+        {stage === 'loading' && <p className="text-[14px] text-slate-500">Loading…</p>}
+
+        {stage === 'signin' && (
+          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-3">
+            <h2 className="font-display text-xl font-bold text-navy">Sign in to continue</h2>
+            <p className="text-[14px] text-slate-600">Use your ODIPA Microsoft account, the one that ends in @odipa.org.</p>
+            <a href={LOGIN} className={`${btn} inline-block bg-navy text-white`}>Sign in with your ODIPA account</a>
+          </div>
+        )}
+
+        {stage === 'denied' && (
+          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-3">
+            <h2 className="font-display text-xl font-bold text-navy">This account cannot submit</h2>
+            <p className="text-[14px] text-slate-600">{denied}</p>
+            <a href={LOGOUT} className={`${btn} inline-block border border-navy text-navy`}>Sign out</a>
+          </div>
+        )}
+
+        {stage === 'ready' && me && (
+          <>
+            <div className="flex flex-wrap items-center gap-3 text-[13px] text-slate-600">
+              <span>Signed in as <strong className="text-navy">{me.email}</strong></span>
+              <a href={LOGOUT} className="font-mono text-[11px] underline ml-auto">Sign out</a>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+              <h2 className="font-display text-xl font-bold text-navy">{form.slug ? 'Send a new version' : 'New writeup'}</h2>
+              <div>
+                <label htmlFor="s-kind" className={label}>What are you submitting?</label>
+                <select id="s-kind" value={form.kind} onChange={set('kind')} className={field}>
+                  {kinds.map(k => <option key={k.value} value={k.value}>{k.label}</option>)}
+                </select>
+                <p className="text-[11px] text-slate-500 mt-1">Articles are practical guidance for the public. Research Briefs, Privacy Digests, Special Investigations and Annual Reports go through a research review and need a source for every claim.</p>
+              </div>
+              <div>
+                <label htmlFor="s-file" className={label}>Upload your document (optional)</label>
+                <input id="s-file" type="file" accept=".docx,.md,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain" onChange={onFile} disabled={busy} className="text-[13px]" />
+                <p className="text-[11px] text-slate-500 mt-1">A Word (.docx), Markdown (.md) or text (.txt) file is turned into text in the form below so you can check it. You can also paste your text straight in. The file itself is not kept.</p>
+              </div>
+              <div><label htmlFor="s-title" className={label}>Title (required)</label><input id="s-title" aria-required="true" value={form.title} onChange={set('title')} maxLength={160} className={field} /></div>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div><label htmlFor="s-author" className={label}>Your name as it should appear (required)</label><input id="s-author" aria-required="true" value={form.author} onChange={set('author')} maxLength={120} className={field} /></div>
+                <div>
+                  <label htmlFor="s-topic" className={label}>Topic</label>
+                  <select id="s-topic" value={form.topic} onChange={set('topic')} className={field}>
+                    {topics.map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div><label htmlFor="s-summary" className={label}>Summary, one or two sentences (required)</label><textarea id="s-summary" aria-required="true" value={form.summary} onChange={set('summary')} rows={2} maxLength={400} className={field} /></div>
+              <div>
+                <label htmlFor="s-body" className={label}>Text of your writeup (required)</label>
+                <textarea id="s-body" aria-required="true" aria-describedby="s-body-count" value={form.body} onChange={set('body')} rows={18} className={`${field} font-mono text-[13px]`} />
+                <p id="s-body-count" className={`text-[11px] mt-1 ${form.body.length > 20000 ? 'text-red-700 font-semibold' : 'text-slate-500'}`}>{form.body.length.toLocaleString('en-US')} of 20,000 characters{form.body.length > 20000 ? '. Too long: please shorten it, or split it into parts.' : '.'}</p>
+                <p className="text-[11px] text-slate-500 mt-1">Start a heading with ##. Leave a blank line between paragraphs. Start lines with 1. or - for lists. Links look like [text](https://...). Please do not use em dashes, and keep to privacy topics, not politics.</p>
+              </div>
+              <div>
+                <label htmlFor="s-sources" className={label}>Sources, one per line, written as Name of the page | https://link (required, at least one)</label>
+                <textarea id="s-sources" aria-required="true" value={form.sources} onChange={set('sources')} rows={4} className={`${field} font-mono text-[13px]`} />
+                <p className="text-[11px] text-slate-500 mt-1">Every number and fact needs a source. Prefer the original report, company or government page.</p>
+              </div>
+              <p className="text-[12px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">When you submit, an outside AI service (Anthropic) reads your writeup and your name as a first review, and checks facts using web search. Our team then reads it. We do not send your email address. Your writeup is stored in ODIPA&apos;s own Azure storage and deleted 30 days after it is handed off for publication.</p>
+              <div className="flex flex-wrap gap-3">
+                <button onClick={submit} aria-describedby={!form.title.trim() || !form.body.trim() ? 'submit-hint' : undefined} disabled={busy || !form.title.trim() || !form.body.trim()} className={`${btn} bg-gold text-navy`}>{form.slug ? 'Send the new version' : 'Submit for review'}</button>
+                {form.slug && <button onClick={() => { setForm({ ...blank, author: form.author }); setMsg('') }} className={`${btn} border border-navy text-navy`}>Cancel</button>}
+                {(!form.title.trim() || !form.body.trim()) && <p id="submit-hint" className="text-[12px] text-slate-500 self-center">The button turns on once you add a title and the text. Your name, a summary and at least one source are also needed.</p>}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-5">
+              <h2 className="font-display text-xl font-bold text-navy mb-4">Your writeups</h2>
+              {mine.length === 0 ? <p className="text-[14px] text-slate-500">Nothing submitted yet.</p> : (
+                <ul className="divide-y divide-slate-100">
+                  {mine.map(s => (
+                    <li key={s.slug} className="py-3 space-y-2">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button onClick={() => setOpenSlug(openSlug === s.slug ? '' : s.slug)} aria-expanded={openSlug === s.slug} className="text-left text-[15px] font-semibold text-navy underline decoration-gold underline-offset-2">{s.title}</button>
+                        <span className="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-slate-100 text-slate-700">{s.kindLabel}</span>
+                        <span className={`font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded ${s.review === 'handed-off' ? 'bg-green-100 text-green-800' : s.review === 'changes-requested' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{s.reviewLabel}</span>
+                        <span className="font-mono text-[11px] text-slate-500 ml-auto">sent {fmt(s.submittedAt)}</span>
+                      </div>
+                      {openSlug === s.slug && (
+                        <div className="space-y-3 text-[14px]">
+                          <ol className="flex flex-wrap gap-2 font-mono text-[11px]" aria-label="Review steps">
+                            {STEPS.map(st => <li key={st} aria-current={st === s.review ? 'step' : undefined} className={`px-2 py-0.5 rounded border ${st === s.review ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'}`}>{STEP_LABELS[st]}</li>)}
+                          </ol>
+                          {s.revised && s.canEdit && (
+                            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
+                              <p className="font-semibold text-navy">We made small edits for you to review</p>
+                              <p>{s.revised.changes || 'Wording and link fixes.'} Nothing about your facts or findings was changed.</p>
+                              <button onClick={() => { setForm({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.revised!.body, sources: s.revised!.sources }); setMsg('Loaded the revised draft into the form. Read it, change anything you disagree with, then send it as your new version.'); if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' }) }} className={`${btn} bg-gold text-navy`}>Load the revised draft into the form</button>
+                            </div>
+                          )}
+                          {s.messages.length > 0 && (
+                            <div className="space-y-2">
+                              <h3 className="font-semibold text-navy">Messages from the editors</h3>
+                              {s.messages.slice().reverse().map((m, i) => (
+                                <div key={i} className="border border-slate-200 rounded-lg p-3">
+                                  <p className="font-mono text-[11px] text-slate-500">{fmt(m.sentAt)} · {m.subject}</p>
+                                  <p className="whitespace-pre-wrap mt-1">{m.body}</p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {s.canEdit && <button onClick={() => edit(s)} className={`${btn} border border-navy text-navy`}>{s.review === 'changes-requested' ? 'Make the changes' : 'Edit before review'}</button>}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {assigned.length > 0 && (
+              <div className="bg-white rounded-xl border border-slate-200 p-5">
+                <h2 className="font-display text-xl font-bold text-navy mb-1">Writeups you are reviewing</h2>
+                <p className="text-[13px] text-slate-600 mb-4">The editor asked you to read these as a second reviewer. Your decision goes to the editor, not to the author.</p>
+                <ul className="divide-y divide-slate-100">
+                  {assigned.map(a => (
+                    <li key={a.slug} className="py-3 space-y-3">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button onClick={() => { setReviewOpen(reviewOpen === a.slug ? '' : a.slug); setReviewNote('') }} aria-expanded={reviewOpen === a.slug} className="text-left text-[15px] font-semibold text-navy underline decoration-gold underline-offset-2">{a.title}</button>
+                        <span className="font-mono text-[11px] text-slate-500">by {a.author} · {a.topic}</span>
+                        {a.reviewerDecision && <span className="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-slate-100 text-slate-700 ml-auto">you {a.reviewerDecision === 'approved' ? 'approved' : 'asked for changes'}</span>}
+                      </div>
+                      {reviewOpen === a.slug && (
+                        <div className="space-y-3 text-[14px]">
+                          <p className="text-slate-600">{a.summary}</p>
+                          <pre className="whitespace-pre-wrap font-sans text-[14px] bg-slate-50 border border-slate-200 rounded-lg p-3 max-h-[480px] overflow-auto">{a.body}</pre>
+                          <div><h3 className="font-semibold text-navy">Sources</h3><pre className="whitespace-pre-wrap font-mono text-[12px]">{a.sources}</pre></div>
+                          {a.reviewNotes && <div><h3 className="font-semibold text-navy">Automatic review</h3><pre className="whitespace-pre-wrap font-mono text-[12px] bg-slate-50 border border-slate-200 rounded-lg p-3">{a.reviewNotes}</pre></div>}
+                          {a.canDecide ? (
+                            <div className="space-y-2">
+                              <label htmlFor={`note-${a.slug}`} className={label}>Your notes for the editor (needed to ask for changes)</label>
+                              <textarea id={`note-${a.slug}`} value={reviewNote} onChange={e => setReviewNote(e.target.value)} rows={4} className={field} />
+                              <div className="flex flex-wrap gap-3">
+                                <button onClick={() => decide(a.slug, 'approve')} disabled={busy} className={`${btn} bg-navy text-white`}>Approve</button>
+                                <button onClick={() => decide(a.slug, 'changes')} disabled={busy || !reviewNote.trim()} className={`${btn} border border-navy text-navy`}>Ask for changes</button>
+                              </div>
+                            </div>
+                          ) : <p className="text-slate-500">This article has moved on from review.</p>}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

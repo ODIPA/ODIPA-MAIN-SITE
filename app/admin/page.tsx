@@ -45,6 +45,18 @@ const TOOLS = [
     desc: 'Draft, preview, publish and email ad hoc articles. Separate from the Monthly Digest and the Research Releases. Nothing goes public or out by email until you press the button.',
     tag: 'As needed',
   },
+  {
+    href: '/admin/submissions',
+    name: 'Submissions Pipeline',
+    desc: 'Kanban board for everything volunteers submit: articles, research briefs, privacy digests and more. The automatic review follows the research intake rules, you can draft a clarification email or share a revised draft with the author, and nothing is published or emailed without your button press.',
+    tag: 'Weekly',
+  },
+  {
+    href: '/admin/submit',
+    name: 'Submit a Writeup (volunteers)',
+    desc: 'Volunteers sign in with their odipa.org Microsoft account to submit a writeup of any type, follow its review status, and send new versions. Second reviewers record their decision here. It gives no access to any other admin tool. Submissions are reviewed in the Submissions Pipeline.',
+    tag: 'Volunteers',
+  },
 ]
 
 export default function AdminLandingPage() {

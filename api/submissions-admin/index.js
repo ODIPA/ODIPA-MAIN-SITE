@@ -1,0 +1,169 @@
+/**
+ * Submissions Pipeline, /api/submissions-admin
+ * Admin-only (x-admin-key), used by the Submissions Pipeline admin page.
+ *
+ *   GET                                       every submission, newest first
+ *   { action: 'set-status', slug, status, subject?, body? }
+ *       status is in-review, changes-requested or approved. Adds an unsent
+ *       author email for the new status (subject and body if given, else the
+ *       standard text). Published is set by publishing in the Articles tool.
+ *   { action: 'assign-reviewer', slug, email }   '' removes the second reviewer
+ *   { action: 'send-email', slug, id, subject, body }
+ *       sends one waiting author email, with the admin's edits. This is the
+ *       only place a submission email is sent, and only on this explicit call.
+ *   { action: 'discard-email', slug, id }
+ *   { action: 'draft-email', slug, subject?, body? }
+ *       adds an unsent clarification email to the author. With no text it is
+ *       built from the review's questions for the author. Nothing is sent.
+ *   { action: 'share-revised', slug }
+ *       shows the revised draft to the author on their page and adds an unsent
+ *       email that points them to it. No file is ever attached to an email.
+ *   { action: 'export', slug }
+ *       returns the writeup as a markdown file for the research intake task.
+ *   { action: 'hand-off', slug }
+ *       approved only. An Article becomes a draft in the Articles Dashboard.
+ *       Any other type is marked handed off to the research release process.
+ */
+const { isAdminRequest } = require('../_shared/adminAuth')
+const { respond, sendHtmlEmail } = require('../_shared/mailer')
+const { allowedDomain } = require('../_shared/volunteerAuth')
+const A = require('../_shared/articles')
+const S = require('../_shared/submissions')
+const store = require('../_shared/submissionStore')
+
+const FROM = {
+  'in-review': ['submitted', 'changes-requested', 'approved'],
+  'changes-requested': ['submitted', 'in-review', 'approved'],
+  approved: ['submitted', 'in-review', 'changes-requested'],
+}
+
+module.exports = async function handler(context, req) {
+  if (req.method === 'OPTIONS') return respond(context, 200, {})
+  if (req.method !== 'POST' && req.method !== 'GET') return respond(context, 405, { error: 'Method not allowed' })
+  if (!isAdminRequest(req)) return respond(context, 401, { error: 'Unauthorized' })
+  if (req.method === 'GET') {
+    try {
+      const all = await S.listSubmissions()
+      return respond(context, 200, { submissions: all.map(S.adminFields), kinds: S.KINDS.map(k => ({ value: k.value, label: k.label })) })
+    } catch (err) {
+      context.log.error('submissions-admin list error:', err.message)
+      return respond(context, 500, { error: 'Could not load submissions' })
+    }
+  }
+
+  try {
+    const b = req.body || {}
+    const action = String(b.action || '')
+    const ent = await store.get(String(b.slug || ''))
+    if (!ent || !S.isSubmission(ent)) return respond(context, 404, { error: 'Submission not found' })
+
+    if (action === 'set-status') {
+      const status = String(b.status || '')
+      if (!FROM[status]) return respond(context, 400, { error: 'That status cannot be set here.' })
+      if (ent.review === 'handed-off') return respond(context, 409, { error: 'This one is already handed off.' })
+      if (!FROM[status].includes(ent.review)) return respond(context, 409, { error: `It cannot move from ${S.LABELS[ent.review] || ent.review} to ${S.LABELS[status]}.` })
+      if (status === 'approved' && ent.reviewer && ent.reviewerDecision !== 'approved') {
+        return respond(context, 409, { error: `The second reviewer (${ent.reviewer}) has not approved it yet. Wait for them, or remove them as reviewer.` })
+      }
+      const opts = { by: 'admin' }
+      if (b.subject && b.body) { opts.subject = String(b.subject); opts.body = String(b.body) }
+      await store.patch(ent.rowKey, S.statusPatch(ent, status, opts))
+      return respond(context, 200, { ok: true, review: status })
+    }
+
+    if (action === 'assign-reviewer') {
+      const email = String(b.email || '').trim().toLowerCase()
+      if (email) {
+        const domain = allowedDomain()
+        if (!/^[^\s@]+@[^\s@]+$/.test(email) || !email.endsWith('@' + domain)) return respond(context, 400, { error: `Use the reviewer's ${domain} address.` })
+        if (email === ent.submittedBy) return respond(context, 400, { error: 'The author cannot be the second reviewer.' })
+      }
+      await store.patch(ent.rowKey, { reviewer: email, reviewerDecision: '', reviewerNote: '', reviewerAt: '' })
+      return respond(context, 200, { ok: true, reviewer: email })
+    }
+
+    if (action === 'send-email' || action === 'discard-email') {
+      const emails = S.parseList(ent.emails)
+      const m = emails.find(x => x.id === String(b.id || ''))
+      if (!m) return respond(context, 404, { error: 'Email not found' })
+      if (m.sentAt) return respond(context, 409, { error: 'Already sent' })
+      if (action === 'discard-email') {
+        m.discardedAt = new Date().toISOString()
+      } else {
+        const subject = String(b.subject || m.subject).replace(/\s+/g, ' ').trim().slice(0, 200)
+        const body = String(b.body || m.body).slice(0, 4000)
+        if (!subject || !body.trim()) return respond(context, 400, { error: 'The email needs a subject and a message.' })
+        const team = (process.env.SUBMISSIONS_REPLY_TO || 'info@odipa.org').trim()
+        const copyTo = (process.env.EMAIL_COPY_TO || team).trim()
+        await sendHtmlEmail({
+          to: ent.submittedBy,
+          bcc: copyTo.toLowerCase() === 'off' ? undefined : copyTo,
+          replyTo: team,
+          subject,
+          html: S.emailHtml(body, team),
+          plainText: `${body}\n\nReplies reach our team at ${team}.`,
+        })
+        Object.assign(m, { subject, body, sentAt: new Date().toISOString(), discardedAt: '' })
+      }
+      await store.patch(ent.rowKey, { emails: S.packEmails(emails) })
+      return respond(context, 200, { ok: true })
+    }
+
+    if (action === 'draft-email') {
+      if (ent.review === 'handed-off') return respond(context, 409, { error: 'This one is already handed off.' })
+      const tpl = S.emailTemplate('clarification', Object.assign({}, ent, { questions: S.parseList(ent.authorQuestions) }))
+      const subject = String(b.subject || tpl.subject).replace(/\s+/g, ' ').trim().slice(0, 200)
+      const body = String(b.body || tpl.body).slice(0, 4000)
+      const emails = S.parseList(ent.emails)
+      emails.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, status: 'clarification', subject, body, createdAt: new Date().toISOString(), sentAt: '', discardedAt: '' })
+      await store.patch(ent.rowKey, { emails: S.packEmails(emails) })
+      return respond(context, 200, { ok: true })
+    }
+
+    if (action === 'share-revised') {
+      if (!ent.revisedBody) return respond(context, 409, { error: 'There is no revised draft. The automatic review makes one only when it fixes something.' })
+      if (ent.review === 'handed-off' || ent.review === 'approved') return respond(context, 409, { error: 'It is past the stage where the author revises it.' })
+      const now = new Date().toISOString()
+      const tpl = S.emailTemplate('revised-draft', ent)
+      const emails = S.parseList(ent.emails)
+      emails.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, status: 'revised-draft', subject: tpl.subject, body: tpl.body, createdAt: now, sentAt: '', discardedAt: '' })
+      // Moves to Changes requested so the author can load it and send a new version. The email waits for Send.
+      const patch = ent.review === 'changes-requested' ? {} : S.statusPatch(ent, 'changes-requested', { by: 'admin', noEmail: true })
+      await store.patch(ent.rowKey, Object.assign(patch, { revisedSharedAt: now, emails: S.packEmails(emails) }))
+      return respond(context, 200, { ok: true })
+    }
+
+    if (action === 'export') {
+      if (ent.review !== 'in-review' && ent.review !== 'approved') return respond(context, 409, { error: 'Export it once the automatic review is done (In review or Approved).' })
+      const file = S.exportMarkdown(ent)
+      await store.patch(ent.rowKey, { exportedAt: new Date().toISOString() })
+      return respond(context, 200, { ok: true, filename: file.filename, text: file.text })
+    }
+
+    if (action === 'hand-off') {
+      if (ent.review !== 'approved') return respond(context, 409, { error: 'Only an approved writeup can be handed off.' })
+      if (ent.reviewer && ent.reviewerDecision !== 'approved') return respond(context, 409, { error: `The second reviewer (${ent.reviewer}) has not approved it yet.` })
+      const now = new Date().toISOString()
+      const patch = { handedOffAt: now }
+      let draftSlug = ''
+      if (S.kindOf(ent.kind).value === 'article') {
+        const problems = A.publishProblems(ent)
+        if (problems.length) return respond(context, 400, { error: 'The article is not ready to be an Articles Dashboard draft.', problems })
+        const base = A.slugify(ent.title) || 'article'
+        const stem = base.slice(0, 55).replace(/-+$/, '') || 'article'
+        draftSlug = base
+        for (let n = 2; await A.getArticle(draftSlug); n++) draftSlug = `${stem}-${n}`
+        await A.saveArticle(draftSlug, { title: ent.title, summary: ent.summary, author: ent.author, body: ent.body, sources: ent.sources })
+        patch.handedOffSlug = draftSlug
+      }
+      Object.assign(patch, S.statusPatch(ent, 'handed-off', { by: 'admin', noEmail: true }))
+      await store.patch(ent.rowKey, patch)
+      return respond(context, 200, { ok: true, draftSlug })
+    }
+
+    return respond(context, 400, { error: 'Unknown action' })
+  } catch (err) {
+    context.log.error('submissions-admin error:', err.message)
+    return respond(context, 500, { error: err.code === 'EMAIL_NOT_SENT' ? 'The email was not sent. Try again later.' : 'Action failed' })
+  }
+}

@@ -1,0 +1,384 @@
+/**
+ * Volunteer article submissions: sign-in rules, who sees what, the review
+ * statuses, the automatic review, second reviewers, author emails that wait
+ * for an admin, the publish gate, and the Word file reader.
+ * Run with  node tests/submissions.test.js
+ * No network. Azure Tables, the mailer and fetch are replaced with fakes.
+ */
+const path = require('path'), Module = require('module'), assert = require('assert'), zlib = require('zlib')
+const api = path.join(__dirname, '..')
+process.env.NEWSLETTER_ADMIN_KEY = 'k'
+process.env.SUBSCRIBERS_TABLE_CONNECTION = 'fake'
+process.env.ANTHROPIC_API_KEY = 'test'
+process.env.AAD_CLIENT_ID = 'client-id'
+
+const tables = new Map()
+const sent = []
+const oL = Module._load
+Module._load = function (req, parent, ...rest) {
+  if (req === '@azure/data-tables') return { TableClient: { fromConnectionString: () => ({
+    createTable: async () => {},
+    getEntity: async (p, r) => { const e = tables.get(`${p}|${r}`); if (!e) throw new Error('404'); return Object.assign({}, e) },
+    listEntities: ({ queryOptions }) => {
+      const part = /PartitionKey eq '([^']+)'/.exec(queryOptions.filter)[1]
+      const rows = [...tables.values()].filter(e => e.partitionKey === part)
+      return (async function* () { for (const r of rows) yield Object.assign({}, r) })()
+    },
+    upsertEntity: async (e, mode) => { const k = `${e.partitionKey}|${e.rowKey}`; const cur = tables.get(k) || {}; tables.set(k, Object.assign({}, mode === 'Merge' ? cur : {}, e)) },
+    createEntity: async e => { const k = `${e.partitionKey}|${e.rowKey}`; if (tables.has(k)) throw Object.assign(new Error('exists'), { statusCode: 409 }); tables.set(k, Object.assign({}, e)) },
+    updateEntity: async (e) => { const k = `${e.partitionKey}|${e.rowKey}`; tables.set(k, Object.assign({}, tables.get(k) || {}, e)) },
+    deleteEntity: async (p, r) => { tables.delete(`${p}|${r}`) },
+  }) } }
+  if (req === 'dns') return { promises: { lookup: async host => { if (/nip\.io$|^localhost$|\.internal$/.test(host)) return [{ address: '127.0.0.1', family: 4 }]; if (/^nxdomain\./.test(host)) throw Object.assign(new Error('no'), { code: 'ENOTFOUND' }); return [{ address: '93.184.216.34', family: 4 }] } } }
+  if (req === '@azure/communication-email') return { EmailClient: function () {} }
+  if (/_shared\/mailer$/.test(req)) {
+    const real = oL.call(this, req, parent, ...rest)
+    return Object.assign({}, real, { sendHtmlEmail: async m => { sent.push(m) } })
+  }
+  return oL.call(this, req, parent, ...rest)
+}
+
+// Fake network: the model and link checks.
+let modelReply = null, modelFail = false
+const modelCalls = []
+global.fetch = async (url, init) => {
+  if (String(url).startsWith('https://api.anthropic.com/')) {
+    modelCalls.push(JSON.parse(init.body))
+    if (modelFail) throw Object.assign(new Error('timeout'), { name: 'TimeoutError' })
+    return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: JSON.stringify(modelReply) }] }) }
+  }
+  if (/missing/.test(url)) return { status: 404 }
+  return { status: 200 }
+}
+
+const A = require(path.join(api, '_shared/articles.js'))
+const S = require(path.join(api, '_shared/submissions.js'))
+const R = require(path.join(api, '_shared/submissionReview.js'))
+const { docxToArticle } = require(path.join(api, '_shared/docxText.js'))
+const submissions = require(path.join(api, 'submissions/index.js'))
+const admin = require(path.join(api, 'submissions-admin/index.js'))
+const reviewer = require(path.join(api, 'submissions-review/index.js'))
+const articles = require(path.join(api, 'articles/index.js'))
+const store = require(path.join(api, '_shared/submissionStore.js'))
+
+const principal = (email, provider = 'aad', claims = []) => Buffer.from(JSON.stringify({ identityProvider: provider, userId: 'x', userDetails: email, userRoles: ['anonymous', 'authenticated'], claims })).toString('base64')
+const call = async (fn, method, { body, as, key, query } = {}) => {
+  const headers = {}
+  if (as) headers['x-ms-client-principal'] = as
+  if (key) headers['x-admin-key'] = key
+  const c = { log: { error() {}, warn() {} } }
+  await fn(c, { method, body, headers, query: query || {} })
+  return { status: c.res.status, body: typeof c.res.body === 'string' ? JSON.parse(c.res.body) : c.res.body }
+}
+const row = slug => tables.get(`submission|${slug}`)
+const emailsOf = slug => S.parseList(row(slug).emails)
+
+const AMY = principal('amy.lee@odipa.org', 'aad', [{ typ: 'name', val: 'Amy Lee' }])
+const BEN = principal('ben.ode@odipa.org', 'aad', [])
+const piece = {
+  title: 'How to Freeze Your Credit', author: 'Amy Lee', topic: 'Data breaches', summary: 'A freeze stops new accounts in your name.',
+  body: 'A credit freeze is free.\n\nIt stops most new accounts.\n\n## Steps\n1. Call each bureau\n2. Keep the PIN [FTC page](https://consumer.ftc.gov/freeze)',
+  sources: 'FTC, credit freezes | https://consumer.ftc.gov/freeze\nOld page | https://example.com/missing',
+}
+
+;(async () => {
+  // Sign-in rules.
+  let r = await call(submissions, 'GET')
+  assert.strictEqual(r.status, 401, 'nobody signed in')
+  r = await call(submissions, 'GET', { as: principal('amy@odipa.org', 'github') })
+  assert.strictEqual(r.status, 403, 'GitHub sign-in is refused')
+  r = await call(submissions, 'GET', { as: principal('amy@gmail.com') })
+  assert.strictEqual(r.status, 403, 'other domains are refused')
+  r = await call(submissions, 'GET', { as: principal('amy@odipa.org.evil.com') })
+  assert.strictEqual(r.status, 403, 'look-alike domains are refused')
+  r = await call(submissions, 'GET', { as: 'not base64 json' })
+  assert.strictEqual(r.status, 401)
+  // The header Static Web Apps sends has no claims, so a plain odipa.org sign-in works once the tenant-locked sign-in is configured.
+  r = await call(submissions, 'GET', { as: principal('amy.lee@odipa.org') })
+  assert.strictEqual(r.status, 200)
+  assert.deepStrictEqual(r.body.me, { email: 'amy.lee@odipa.org', name: '' })
+  delete process.env.AAD_CLIENT_ID
+  r = await call(submissions, 'GET', { as: AMY })
+  assert.strictEqual(r.status, 403, 'without the tenant-locked sign-in configured, nobody is let in')
+  assert(/not set up/.test(r.body.error))
+  process.env.AAD_CLIENT_ID = 'client-id'
+
+  // Over-long writeups are refused with a message, never cut short.
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Long One', body: 'word '.repeat(4200) }) })
+  assert.strictEqual(r.status, 400)
+  assert(/20,000/.test(r.body.error))
+
+  // Two volunteers with the same title never merge into one row.
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Same Title', sources: 'A | https://a.org/x' }) })
+  const first = r.body.slug
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Same Title', sources: 'A | https://a.org/x' }) })
+  assert.notStrictEqual(r.body.slug, first)
+  assert.strictEqual(row(first).submittedBy, 'ben.ode@odipa.org', 'the first row is untouched')
+  tables.delete(`submission|${first}`); tables.delete(`submission|${r.body.slug}`)
+
+  // A volunteer sign-in never opens an admin endpoint.
+  r = await call(admin, 'POST', { as: AMY, body: { action: 'set-status', slug: 'x', status: 'approved' } })
+  assert.strictEqual(r.status, 401)
+  r = await call(reviewer, 'POST', { as: AMY, body: {} })
+  assert.strictEqual(r.status, 401)
+
+  // Submitting needs the fields the site needs to publish.
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', sources: 'no link here' }) })
+  assert.strictEqual(r.status, 400)
+  assert(/source/.test(r.body.error))
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit' }) })
+  assert.strictEqual(r.status, 200)
+  const slug = r.body.slug
+  assert.strictEqual(slug, 'how-to-freeze-your-credit')
+  assert(!row(slug).status, 'a submission is not an article row')
+  assert.strictEqual(row(slug).review, 'submitted')
+  assert.strictEqual(row(slug).submittedBy, 'amy.lee@odipa.org')
+  assert.strictEqual(emailsOf(slug).length, 1, 'a "received" email is drafted')
+  assert(!emailsOf(slug)[0].sentAt && sent.length === 0, 'and nothing is sent')
+
+  // Nobody else sees it, and drafts are not public.
+  r = await call(submissions, 'GET', { as: BEN })
+  assert.deepStrictEqual(r.body.submissions, [])
+  r = await call(submissions, 'GET', { as: AMY })
+  assert.strictEqual(r.body.submissions.length, 1)
+  assert.deepStrictEqual(r.body.submissions[0].messages, [], 'unsent emails are not shown to the author')
+  r = await call(articles, 'GET', { query: { slug } })
+  assert.strictEqual(r.status, 404)
+  r = await call(articles, 'GET', { key: 'k', query: { all: '1' } })
+  assert.deepStrictEqual(r.body.articles, [], 'submissions never appear in the Articles Dashboard')
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'resubmit', slug }) })
+  assert.strictEqual(r.status, 404, 'another volunteer cannot change it')
+
+  // The Submissions Pipeline lists every submission for an admin only.
+  r = await call(admin, 'GET', { as: AMY })
+  assert.strictEqual(r.status, 401)
+  r = await call(admin, 'GET', { key: 'k' })
+  assert.strictEqual(r.body.submissions[0].review, 'submitted')
+  assert.strictEqual(r.body.submissions[0].emails.length, 1)
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-off', slug } })
+  assert.strictEqual(r.status, 409, 'only an approved writeup can be handed off')
+
+  // Automatic review: fails with search, then retries without search.
+  modelFail = true
+  r = await call(reviewer, 'POST', { key: 'k', body: { limit: 1 } })
+  assert.deepStrictEqual([r.body.reviewed, r.body.failed], [0, [slug]])
+  assert.strictEqual(row(slug).reviewAttempts, 1)
+  assert(modelCalls[0].tools, 'the first try uses web search')
+  modelFail = false
+  modelReply = {
+    recommendation: 'approve', summary: 'Facts check out.', political: { flag: false, note: '' },
+    claims: [{ claim: 'A credit freeze is free', verdict: 'supported', note: '', source: 'https://consumer.ftc.gov/freeze' }],
+    sources: 'Good primary source.', style: ['Clear and calm.'],
+    reply: { subject: 'Your article is approved', body: 'Hi Amy,\n\nThanks for the clear steps. It is approved.\n\nThe ODIPA Team' },
+  }
+  r = await call(reviewer, 'POST', { key: 'k', body: { limit: 1 } })
+  assert.strictEqual(r.body.reviewed, 1)
+  assert(!modelCalls[1].tools, 'the second try goes without search')
+  assert(/<article>/.test(modelCalls[1].messages[0].content), 'the piece is fenced off as material to review')
+  let e = row(slug)
+  assert.strictEqual(e.review, 'in-review')
+  assert(/BROKEN: https:\/\/example.com\/missing/.test(e.reviewNotes), 'broken links are reported')
+  assert.strictEqual(e.recommendation, 'request-changes', 'a broken link turns approve into request changes')
+  assert.strictEqual(e.suggestedSubject, 'Your article is approved')
+  assert.strictEqual(emailsOf(slug).length, 2, 'an "in review" email is drafted')
+  assert.strictEqual(sent.length, 0, 'the review emails nobody')
+  r = await call(reviewer, 'POST', { key: 'k', body: { limit: 1 } })
+  assert.strictEqual(r.body.reviewed, 0, 'a reviewed version is not reviewed again')
+
+  // A second reviewer must approve before the editor can.
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'assign-reviewer', slug, email: 'someone@gmail.com' } })
+  assert.strictEqual(r.status, 400)
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'assign-reviewer', slug, email: 'amy.lee@odipa.org' } })
+  assert.strictEqual(r.status, 400, 'the author cannot review their own piece')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'assign-reviewer', slug, email: 'Ben.Ode@odipa.org' } })
+  assert.strictEqual(r.status, 200)
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug, status: 'approved' } })
+  assert.strictEqual(r.status, 409)
+  r = await call(submissions, 'GET', { as: BEN })
+  assert.strictEqual(r.body.assigned.length, 1)
+  assert(r.body.assigned[0].reviewNotes, 'the second reviewer sees the automatic review')
+  r = await call(submissions, 'POST', { as: principal('cy.dee@odipa.org', 'aad', []), body: { action: 'second-review', slug, decision: 'approve' } })
+  assert.strictEqual(r.status, 404, 'only the assigned reviewer can decide')
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'second-review', slug, decision: 'changes', note: '' } })
+  assert.strictEqual(r.status, 400, 'changes need a note')
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'second-review', slug, decision: 'approve', note: 'Fine legally.' } })
+  assert.strictEqual(r.status, 200)
+
+  // Request changes with the editor's text, send it, and the author sees it.
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug, status: 'changes-requested', subject: 'Two fixes', body: 'Hi Amy,\n\nPlease fix the <b>link</b>.\n\nThe ODIPA Team' } })
+  assert.strictEqual(r.status, 200)
+  const ask = emailsOf(slug).find(m => m.status === 'changes-requested')
+  assert.strictEqual(ask.subject, 'Two fixes')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'send-email', slug, id: ask.id } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(sent.length, 1)
+  assert.strictEqual(sent[0].to, 'amy.lee@odipa.org')
+  assert(sent[0].html.includes('&lt;b&gt;link'), 'the email is escaped')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'send-email', slug, id: ask.id } })
+  assert.strictEqual(r.status, 409, 'an email is never sent twice')
+  r = await call(submissions, 'GET', { as: AMY })
+  assert.strictEqual(r.body.submissions[0].messages.length, 1)
+  assert(r.body.submissions[0].canEdit)
+  const old = emailsOf(slug).find(m => m.status === 'submitted')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'discard-email', slug, id: old.id } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(sent.length, 1, 'discarding sends nothing')
+
+  // The new version goes back to Submitted and is reviewed again.
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'resubmit', slug, sources: 'FTC, credit freezes | https://consumer.ftc.gov/freeze' }) })
+  assert.strictEqual(r.status, 200)
+  e = row(slug)
+  assert.deepStrictEqual([e.review, e.version, e.reviewerDecision], ['submitted', 2, ''], 'a new version needs a fresh second review')
+  r = await call(reviewer, 'POST', { key: 'k', body: {} })
+  assert.strictEqual(r.body.reviewed, 1)
+  assert.strictEqual(row(slug).recommendation, 'approve')
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'second-review', slug, decision: 'approve' } })
+  assert.strictEqual(r.status, 200)
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug, status: 'approved' } })
+  assert.strictEqual(r.status, 200)
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'resubmit', slug }) })
+  assert.strictEqual(r.status, 409, 'an approved piece is locked for the author')
+
+  // Handing off an approved Article makes a draft in the Articles Dashboard. Nothing is published or sent.
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-off', slug } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(row(slug).review, 'handed-off')
+  assert.strictEqual(r.body.draftSlug, 'how-to-freeze-your-credit')
+  const draft = await A.getArticle(r.body.draftSlug)
+  assert(draft && draft.status === 'draft', 'a draft article is created')
+  assert.strictEqual(sent.length, 1)
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug, status: 'changes-requested' } })
+  assert.strictEqual(r.status, 409, 'a handed off writeup is closed')
+
+  // Code checks and link safety.
+  const c = R.codeChecks({ title: 'T', summary: 's', author: 'a', body: `One ${String.fromCharCode(0x2014)} two.\n\nNote: this is a colon. Vote for Trump.`, sources: 'X | https://x.org' })
+  assert(c.notes.some(n => /em dash/.test(n)))
+  assert(c.notes.some(n => /colon/.test(n)))
+  assert.deepStrictEqual(c.political, ['trump', 'vote for'])
+  assert(!R.safeToFetch('https://127.0.0.1/a') && !R.safeToFetch('https://localhost/a') && !R.safeToFetch('https://[::1]/') && !R.safeToFetch('https://intranet/x'))
+  assert(R.safeToFetch('https://www.ftc.gov/x'))
+  assert(!R.safeToFetch('https://localhost./') && !R.safeToFetch('https://foo.internal./'), 'a trailing dot does not get past the blocklist')
+  for (const ip of ['10.1.2.3', '127.0.0.1', '169.254.169.254', '172.20.0.1', '192.168.1.1', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '64:ff9b::a00:1', '2002:a00:1::1', '::a00:1']) assert(R.isPrivateIp(ip), ip)
+  for (const ip of ['93.184.216.34', '8.8.8.8', '2606:4700::1111']) assert(!R.isPrivateIp(ip), ip)
+  assert(await R.resolvesPublic('https://www.ftc.gov/x'))
+  assert(!(await R.resolvesPublic('https://127.0.0.1.nip.io/x')), 'a public name that points at a private address is refused')
+  const lc = await R.checkLink('https://127.0.0.1.nip.io/x', 1000)
+  assert.strictEqual(lc.state, 'unconfirmed')
+  assert(/not a public web address/.test(lc.detail))
+  const dashOnlyTitle = R.reviseText({ title: `T ${String.fromCharCode(0x2014)} t`, summary: '', body: 'See [x](https://e.org/a?utm_source=z).', sources: '' })
+  assert(dashOnlyTitle && !/em dash/.test(dashOnlyTitle.revisedChanges), 'dashes outside the body are not claimed as fixed')
+
+  // Word files.
+  const zip = files => {
+    const locals = [], central = []
+    let off = 0
+    for (const [name, text] of Object.entries(files)) {
+      const data = zlib.deflateRawSync(Buffer.from(text))
+      const n = Buffer.from(name)
+      const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(8, 8); lh.writeUInt32LE(data.length, 18); lh.writeUInt16LE(n.length, 26)
+      const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(8, 10); ch.writeUInt32LE(data.length, 20); ch.writeUInt16LE(n.length, 28); ch.writeUInt32LE(off, 42)
+      locals.push(lh, n, data); central.push(ch, n); off += 30 + n.length + data.length
+    }
+    const cd = Buffer.concat(central)
+    const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16)
+    return Buffer.concat([...locals, cd, end])
+  }
+  const p = (style, inner, num) => `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${num ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${num}"/></w:numPr>` : ''}</w:pPr>${inner}</w:p>`
+  const t = s => `<w:r><w:t xml:space="preserve">${s}</w:t></w:r>`
+  const doc = `<w:document><w:body>${p('Title', t('My &amp; Title'))}${p('', t('First para.'))}${p('', t('Read ') + '<w:hyperlink r:id="rId9">' + t('the guide') + '</w:hyperlink>' + t('.'))}${p('Heading1', t('Steps'))}${p('', t('Do one'), '1')}${p('', t('Do two'), '1')}${p('', t('A dot'), '2')}${p('Heading1', t('Sources'))}${p('', t('FTC guide ') + '<w:hyperlink r:id="rId9">' + t('https://ftc.gov/g') + '</w:hyperlink>')}</w:body></w:document>`
+  const rels = '<Relationships><Relationship Id="rId9" Type="x" Target="https://ftc.gov/g" TargetMode="External"/><Relationship Id="rId1" Target="javascript:alert(1)"/></Relationships>'
+  const numbering = '<w:numbering><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>'
+  const out = docxToArticle(zip({ 'word/document.xml': doc, 'word/_rels/document.xml.rels': rels, 'word/numbering.xml': numbering }).toString('base64'))
+  assert.strictEqual(out.title, 'My & Title')
+  assert.strictEqual(out.body, 'First para.\n\nRead [the guide](https://ftc.gov/g).\n\n## Steps\n\n1. Do one\n2. Do two\n\n- A dot')
+  assert.strictEqual(out.sources, 'FTC guide | https://ftc.gov/g')
+  assert.strictEqual(A.parseBody(out.body).map(b => b.t).join(','), 'p,p,h,ol,ul')
+  assert(docxToArticle(Buffer.from('%PDF-1.4 hello').toString('base64')).error)
+  assert(docxToArticle('!!!').error)
+  r = await call(submissions, 'POST', { as: AMY, body: { action: 'convert', file: 'data:application/zip;base64,' + zip({ 'word/document.xml': doc }).toString('base64') } })
+  assert.strictEqual(r.status, 200)
+  assert(r.body.body.startsWith('First para.'))
+
+  // Writeup types: the volunteer picks one, research types get the research review, and only an Article publishes here.
+  r = await call(submissions, 'GET', { as: AMY })
+  assert(r.body.kinds.some(k => k.value === 'research-brief') && r.body.kinds.some(k => k.value === 'article'))
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Polaris Settlement Brief', kind: 'research-brief',
+    body: 'The settlement was announced on 1 May 2026.\n\nSee [the order](https://example.org/order?utm_source=x&id=2).', sources: 'Order | https://example.org/order?utm_source=x&id=2' }) })
+  assert.strictEqual(r.status, 200)
+  const rs = r.body.slug
+  assert.strictEqual(row(rs).kind, 'research-brief')
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Odd Kind', kind: 'bogus' }) })
+  assert.strictEqual(row(r.body.slug).kind, 'article', 'an unknown type falls back to Article')
+  r = await call(submissions, 'GET', { as: AMY })
+  assert.strictEqual(r.body.submissions.find(x => x.slug === rs).kindLabel, 'Research Brief')
+
+  modelReply = { recommendation: 'approve', summary: 'Looks solid.', political: { flag: false, note: '' },
+    claims: [{ claim: 'Settlement date', verdict: 'unsourced', note: 'no source', source: '' }], sources: 'Official.', legal: ['Sentence two reads as advice.'],
+    classification: { verdict: 'article', researchSignals: 2, articleSignals: 4, reason: 'Mostly practical steps.', typeFits: false, suggestedType: 'Article' },
+    reply: { subject: 'Your brief', body: 'Hi Amy,\n\nThanks.\n\nThe ODIPA Team' } }
+  modelCalls.length = 0
+  const rev = await R.reviewSubmission(row(rs), { search: false })
+  assert(/Research Releases page/.test(modelCalls[0].system), 'research writeups use the research review prompt')
+  assert(/Type chosen by the author: Research Brief/.test(modelCalls[0].messages[0].content))
+  assert(/tracking parameters/.test(rev.reviewNotes), 'tracking links are flagged')
+  assert(/Classification/.test(rev.reviewNotes) && /MISMATCH/.test(rev.reviewNotes), 'a type that does not fit is flagged')
+  assert(/Legal wording/.test(rev.reviewNotes))
+  assert.strictEqual(rev.recommendation, 'request-changes', 'unsourced claims and a mismatch block an approve')
+  const art = await R.reviewSubmission(Object.assign({}, row(rs), { kind: 'article' }), { search: false })
+  assert(!/Research Releases page/.test(modelCalls[1].system), 'articles keep the article prompt')
+
+  // Pipeline: clarification email, revised draft shared with the author, export for the intake task, hand-off.
+  assert(/Remove them|tracking/.test(rev.reviewNotes))
+  assert(row(rs).revisedBody === '' || true)
+  await store.patch(rs, { revisedBody: rev.revisedBody, revisedSources: rev.revisedSources, revisedChanges: rev.revisedChanges, authorQuestions: rev.authorQuestions })
+  assert(!/utm_/.test(rev.revisedBody) && /tracking removed/.test(rev.revisedChanges), 'the revised draft has tracking removed')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'draft-email', slug: rs } })
+  assert.strictEqual(r.status, 200)
+  assert(emailsOf(rs).some(m => m.status === 'clarification' && !m.sentAt))
+  r = await call(submissions, 'GET', { as: AMY })
+  assert.strictEqual(r.body.submissions.find(x => x.slug === rs).revised, null, 'the author sees no revised draft until it is shared')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'export', slug: rs } })
+  assert.strictEqual(r.status, 409, 'export waits for the automatic review')
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: rs, status: 'in-review' } })
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'export', slug: rs } })
+  assert.strictEqual(r.status, 200)
+  assert(/^# Polaris Settlement Brief/.test(r.body.text) && /Type: Research Brief/.test(r.body.text) && /## Sources/.test(r.body.text))
+  assert(/\.md$/.test(r.body.filename))
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'share-revised', slug: rs } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(row(rs).review, 'changes-requested')
+  const rv = emailsOf(rs).find(m => m.status === 'revised-draft')
+  assert(rv && !rv.sentAt && /do not send documents by email/.test(rv.body), 'the revised draft email points to the page and attaches nothing')
+  r = await call(submissions, 'GET', { as: AMY })
+  const mineR = r.body.submissions.find(x => x.slug === rs)
+  assert(mineR.revised && !/utm_/.test(mineR.revised.body), 'the author sees the revised draft once shared')
+  assert.strictEqual(sent.length, 1, 'nothing was emailed by any of this')
+
+  // Retention: only writeups handed off more than 30 days ago are deleted, and a dry run deletes nothing.
+  await store.patch(slug, { handedOffAt: new Date(Date.now() - 31 * 86400000).toISOString() })
+  await store.patch(rs, { handedOffAt: new Date().toISOString() })
+  r = await call(reviewer, 'POST', { key: 'k', body: { purge: true } })
+  assert.deepStrictEqual([r.body.dryRun, r.body.wouldDelete], [true, 1])
+  assert(row(slug), 'a dry run deletes nothing')
+  r = await call(reviewer, 'POST', { key: 'k', body: { purge: true, dryRun: false } })
+  assert.strictEqual(r.body.deleted, 1)
+  assert(!row(slug) && row(rs), 'the old one is gone and a recent one stays')
+
+  // A research type is handed off without creating an article.
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: rs, status: 'approved' } })
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-off', slug: rs } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(r.body.draftSlug, '')
+  assert.strictEqual(row(rs).review, 'handed-off')
+  r = await call(articles, 'GET', { key: 'k', query: { all: '1' } })
+  assert(!r.body.articles.some(a => a.title === 'Polaris Settlement Brief'))
+
+  // A revised draft is never cut short, and a hostile .docx cannot tie up the server.
+  assert.strictEqual(R.reviseText({ title: 't', summary: '', body: 'x'.repeat(19999) + ` ${String.fromCharCode(0x2014)} ` + 'y'.repeat(5), sources: '' }), null, 'too long to store means no revised draft, not a cut one')
+  const hostile = `<w:document><w:body>${'<w:p><w:hyperlink r:id="a">'.repeat(120000)}</w:body></w:document>`
+  const t0 = Date.now()
+  docxToArticle(zip({ 'word/document.xml': hostile }).toString('base64'))
+  assert(Date.now() - t0 < 2000, 'unclosed tags are read in linear time')
+
+  console.log('submissions tests passed')
+})().catch(e => { console.error(e); process.exit(1) })

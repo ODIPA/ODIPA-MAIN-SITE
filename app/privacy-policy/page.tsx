@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   },
 }
 
-const EFFECTIVE_DATE = 'December 14, 2026'
+const EFFECTIVE_DATE = 'December 15, 2026'
 const CONTACT_EMAIL = 'privacy@odipa.org'
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -184,6 +184,10 @@ export default function PrivacyPolicy() {
                 value="We store only a like count for each article, with no record of who liked it. Your browser remembers which articles you liked."
               />
               <InfoBox
+                label="Volunteer writeups"
+                value="Volunteers sign in with their ODIPA Microsoft account, and we receive their ODIPA email address and display name from that sign-in. When a volunteer submits a writeup we store its title, summary, text and sources, the type and topic they choose, who submitted it, its review status and notes, and the emails we draft and send about it. This is stored privately in ODIPA's own Microsoft Azure storage and read only by ODIPA's team and, where assigned, a second reviewer. We never sell it. A writeup is kept while it is in review and deleted automatically 30 days after it is handed off for publication. A volunteer can ask us to delete one sooner at any time."
+              />
+              <InfoBox
                 label="Article comments"
                 value="Your comment, the name you choose to show with it (optional), and the date. No email address and no account. An outside AI service, Anthropic, screens each new comment for derogatory language and political attacks, and our team reviews it before it appears. Comments that are rejected are not kept. Ask us to delete yours at any time."
               />
@@ -237,8 +241,14 @@ export default function PrivacyPolicy() {
 
           <Section id="cookies" title="Cookies & Local Storage">
             <p>
-              ODIPA does <strong className="text-navy">not</strong> set any cookies, and we do not use
-              tracking or advertising cookies. Our analytics tool, Plausible, is cookieless.
+              ODIPA does <strong className="text-navy">not</strong> set any cookies for people who visit
+              the Site, and we do not use tracking or advertising cookies. Our analytics tool,
+              Plausible, is cookieless.
+            </p>
+            <p>
+              The one exception is the volunteer sign-in page. When a volunteer signs in, Microsoft
+              Azure sets a sign-in cookie that keeps them signed in. It is used only for sign-in, is
+              not used for tracking, and is not set for anyone else.
             </p>
             <p>
               We do not need to store anything in your browser for you to read this Site. If you
@@ -287,6 +297,7 @@ export default function PrivacyPolicy() {
                     ['Azure Static Web Apps', 'Website hosting', 'Standard HTTP request logs (IP, timestamp), retained briefly per Microsoft policy', '~ Standard'],
                     ['Microsoft Azure (Table Storage, Blob Storage and Communication Services)', 'Storing newsletter and community sign ups and volunteer resume files, and sending our email', 'Email address, and for community members their name. Resume files only when a volunteer chooses to attach one. Handled on ODIPA\'s behalf only', '✓ Service provider'],
                     ['Anthropic', 'Screening new article comments before our team reviews them', 'The comment, the name typed with it, and the article title', '~ Standard'],
+                    ['Anthropic', 'An automatic first review of writeups volunteers submit, before our team reads them', 'The title, author name, summary, text and listed sources of the writeup. The review can also search the web to check facts. Never the submitter\'s email address', '~ Standard'],
                     ['Google Fonts', 'Typography', 'Your IP address and browser details with each font request', '~ Standard'],
                     ['PayPal', 'Donations', 'Your IP address when the donate page loads, and payment details if you donate', '~ Standard'],
                     ['Give Lively', 'Donations', 'Your IP address and a security cookie if you choose its tab, and payment details if you donate', '~ Standard'],
