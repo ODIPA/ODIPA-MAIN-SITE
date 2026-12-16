@@ -46,9 +46,23 @@ async function save(slug, fields) {
   return entity
 }
 
+/** Insert only. Returns false when the slug is already taken, so two writers never merge into one row. */
+async function create(slug, fields) {
+  const client = getTable()
+  await ensureTable(client)
+  const now = new Date().toISOString()
+  try {
+    await client.createEntity(Object.assign({}, fields, { partitionKey: PARTITION, rowKey: slug, updatedAt: now, createdAt: now }))
+    return true
+  } catch (e) {
+    if (e && (e.statusCode === 409 || e.code === 'EntityAlreadyExists')) return false
+    throw e
+  }
+}
+
 async function patch(slug, fields) {
   const client = getTable()
   await client.upsertEntity(Object.assign({ partitionKey: PARTITION, rowKey: slug, updatedAt: new Date().toISOString() }, fields), 'Merge')
 }
 
-module.exports = { get, list, save, patch, PARTITION }
+module.exports = { get, list, save, create, patch, PARTITION }

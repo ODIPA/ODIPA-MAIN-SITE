@@ -12,9 +12,9 @@
  *   - the sign-in must be Microsoft (identityProvider 'aad'), never GitHub or X
  *   - the account must be on the ODIPA domain (SUBMIT_ALLOWED_DOMAIN, default
  *     odipa.org)
- *   - when ODIPA_TENANT_ID is set, the sign-in must also carry that tenant id.
- *     Leave it unset on the built-in sign-in, which does not always pass the
- *     tenant claim. Set it once the site uses its own ODIPA app registration.
+ *   - the sign-in must carry ODIPA's tenant id (ODIPA_TENANT_ID). The email address
+ *     alone is never trusted, because other tenants can show any address. When
+ *     ODIPA_TENANT_ID is not set, nobody is let in.
  *
  * A volunteer sign-in never grants anything in the admin portal. The admin
  * tools still check the admin key, and nothing here reads or sets it.
@@ -46,12 +46,14 @@ function volunteerFromRequest(req) {
   if (String(p.identityProvider || '').toLowerCase() !== 'aad' || !/^[^\s@]+@[^\s@]+$/.test(email) || !email.endsWith('@' + domain)) {
     return { status: 403, error: `Only ${domain} accounts can use this page. Sign out and sign in with your ${domain} Microsoft account.` }
   }
+  // The email address alone is not proof of who someone is: the built-in sign-in accepts
+  // accounts from any Microsoft tenant. So the sign-in must also carry ODIPA's tenant id,
+  // and with no tenant id configured nobody is let in.
   const tenant = String(process.env.ODIPA_TENANT_ID || '').trim().toLowerCase()
+  if (!tenant) return { status: 403, error: 'Sign-in for this page is not set up yet. Please tell the ODIPA team.' }
   const claims = Array.isArray(p.claims) ? p.claims : []
-  if (tenant) {
-    const tid = claims.find(c => c && TENANT_CLAIMS.includes(c.typ))
-    if (!tid || String(tid.val).toLowerCase() !== tenant) return { status: 403, error: `Only ${domain} accounts can use this page.` }
-  }
+  const tid = claims.find(c => c && TENANT_CLAIMS.includes(c.typ))
+  if (!tid || String(tid.val).toLowerCase() !== tenant) return { status: 403, error: `Only ${domain} accounts can use this page.` }
   const nameClaim = claims.find(c => c && c.typ === 'name')
   const name = String((nameClaim && nameClaim.val) || '').replace(/\s+/g, ' ').trim().slice(0, 120)
   return { email, name }

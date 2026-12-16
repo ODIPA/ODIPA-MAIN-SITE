@@ -71,7 +71,8 @@ function isPrivateIp(ip) {
     const x = ip.toLowerCase()
     const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(x)
     if (mapped) return isPrivateIp(mapped[1])
-    return x === '::' || x === '::1' || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || /^ff/.test(x)
+    // Also refuse the forms that carry an IPv4 address inside: ::a.b.c.d, NAT64 (64:ff9b::/96) and 6to4 (2002::/16).
+    return x === '::' || x === '::1' || x.startsWith('::') || x.startsWith('64:ff9b:') || x.startsWith('2002:') || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || /^ff/.test(x)
   }
   return true
 }

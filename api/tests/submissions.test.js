@@ -10,7 +10,7 @@ const api = path.join(__dirname, '..')
 process.env.NEWSLETTER_ADMIN_KEY = 'k'
 process.env.SUBSCRIBERS_TABLE_CONNECTION = 'fake'
 process.env.ANTHROPIC_API_KEY = 'test'
-delete process.env.ODIPA_TENANT_ID
+process.env.ODIPA_TENANT_ID = 't1'
 
 const tables = new Map()
 const sent = []
@@ -25,6 +25,7 @@ Module._load = function (req, parent, ...rest) {
       return (async function* () { for (const r of rows) yield Object.assign({}, r) })()
     },
     upsertEntity: async (e, mode) => { const k = `${e.partitionKey}|${e.rowKey}`; const cur = tables.get(k) || {}; tables.set(k, Object.assign({}, mode === 'Merge' ? cur : {}, e)) },
+    createEntity: async e => { const k = `${e.partitionKey}|${e.rowKey}`; if (tables.has(k)) throw Object.assign(new Error('exists'), { statusCode: 409 }); tables.set(k, Object.assign({}, e)) },
     updateEntity: async (e) => { const k = `${e.partitionKey}|${e.rowKey}`; tables.set(k, Object.assign({}, tables.get(k) || {}, e)) },
     deleteEntity: async (p, r) => { tables.delete(`${p}|${r}`) },
   }) } }
@@ -92,13 +93,25 @@ const piece = {
   assert.strictEqual(r.status, 403, 'look-alike domains are refused')
   r = await call(submissions, 'GET', { as: 'not base64 json' })
   assert.strictEqual(r.status, 401)
-  process.env.ODIPA_TENANT_ID = 't1'
   r = await call(submissions, 'GET', { as: principal('amy.lee@odipa.org') })
   assert.strictEqual(r.status, 403, 'with a tenant set, a sign-in without it is refused')
   r = await call(submissions, 'GET', { as: AMY })
   assert.strictEqual(r.status, 200, 'with the right tenant it works')
   assert.deepStrictEqual(r.body.me, { email: 'amy.lee@odipa.org', name: 'Amy Lee' })
+  r = await call(submissions, 'GET', { as: principal('amy.lee@odipa.org', 'aad', [{ typ: 'tid', val: 'OTHER' }]) })
+  assert.strictEqual(r.status, 403, 'an odipa.org address from another tenant is refused')
   delete process.env.ODIPA_TENANT_ID
+  r = await call(submissions, 'GET', { as: AMY })
+  assert.strictEqual(r.status, 403, 'with no tenant id configured, nobody is let in')
+  process.env.ODIPA_TENANT_ID = 't1'
+
+  // Two volunteers with the same title never merge into one row.
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Same Title', sources: 'A | https://a.org/x' }) })
+  const first = r.body.slug
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Same Title', sources: 'A | https://a.org/x' }) })
+  assert.notStrictEqual(r.body.slug, first)
+  assert.strictEqual(row(first).submittedBy, 'ben.ode@odipa.org', 'the first row is untouched')
+  tables.delete(`submission|${first}`); tables.delete(`submission|${r.body.slug}`)
 
   // A volunteer sign-in never opens an admin endpoint.
   r = await call(admin, 'POST', { as: AMY, body: { action: 'set-status', slug: 'x', status: 'approved' } })
@@ -181,7 +194,7 @@ const piece = {
   r = await call(submissions, 'GET', { as: BEN })
   assert.strictEqual(r.body.assigned.length, 1)
   assert(r.body.assigned[0].reviewNotes, 'the second reviewer sees the automatic review')
-  r = await call(submissions, 'POST', { as: principal('cy.dee@odipa.org'), body: { action: 'second-review', slug, decision: 'approve' } })
+  r = await call(submissions, 'POST', { as: principal('cy.dee@odipa.org', 'aad', [{ typ: 'tid', val: 'T1' }]), body: { action: 'second-review', slug, decision: 'approve' } })
   assert.strictEqual(r.status, 404, 'only the assigned reviewer can decide')
   r = await call(submissions, 'POST', { as: BEN, body: { action: 'second-review', slug, decision: 'changes', note: '' } })
   assert.strictEqual(r.status, 400, 'changes need a note')
@@ -242,7 +255,7 @@ const piece = {
   assert(!R.safeToFetch('https://127.0.0.1/a') && !R.safeToFetch('https://localhost/a') && !R.safeToFetch('https://[::1]/') && !R.safeToFetch('https://intranet/x'))
   assert(R.safeToFetch('https://www.ftc.gov/x'))
   assert(!R.safeToFetch('https://localhost./') && !R.safeToFetch('https://foo.internal./'), 'a trailing dot does not get past the blocklist')
-  for (const ip of ['10.1.2.3', '127.0.0.1', '169.254.169.254', '172.20.0.1', '192.168.1.1', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1']) assert(R.isPrivateIp(ip), ip)
+  for (const ip of ['10.1.2.3', '127.0.0.1', '169.254.169.254', '172.20.0.1', '192.168.1.1', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '64:ff9b::a00:1', '2002:a00:1::1', '::a00:1']) assert(R.isPrivateIp(ip), ip)
   for (const ip of ['93.184.216.34', '8.8.8.8', '2606:4700::1111']) assert(!R.isPrivateIp(ip), ip)
   assert(await R.resolvesPublic('https://www.ftc.gov/x'))
   assert(!(await R.resolvesPublic('https://127.0.0.1.nip.io/x')), 'a public name that points at a private address is refused')

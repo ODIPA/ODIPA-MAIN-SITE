@@ -66,13 +66,16 @@ module.exports = async function handler(context, req) {
         if (open.length >= S.MAX_OPEN_PER_PERSON) return reply(context, 429, { error: `You have ${open.length} writeups waiting already. Please wait for some to be reviewed first.` })
         const base = A.slugify(v.value.title) || 'article'
         const stem = base.slice(0, 55).replace(/-+$/, '') || 'article'
+        // Insert-only, so a second writer with the same title gets the next free slug instead of merging into the first row.
         let slug = base
-        for (let n = 2; await store.get(slug); n++) slug = `${stem}-${n}`
-        const row = Object.assign({}, v.value, { rowKey: slug, submittedBy: me, submittedAt: now, version: 1, reviewedVersion: 0, reviewAttempts: 0, reviewer: '', reviewerDecision: '' })
-        const fields = Object.assign({}, v.value, { submittedBy: me, submittedAt: now, version: 1, reviewedVersion: 0, reviewAttempts: 0, reviewer: '', reviewerDecision: '', reviewerNote: '' },
-          S.statusPatch(row, 'submitted', { by: me }))
-        await store.save(slug, fields)
-        return reply(context, 200, { ok: true, slug, review: 'submitted' })
+        for (let n = 2; n < 50; n++) {
+          const row = Object.assign({}, v.value, { rowKey: slug, submittedBy: me, submittedAt: now, version: 1, reviewedVersion: 0, reviewAttempts: 0, reviewer: '', reviewerDecision: '' })
+          const fields = Object.assign({}, v.value, { submittedBy: me, submittedAt: now, version: 1, reviewedVersion: 0, reviewAttempts: 0, reviewer: '', reviewerDecision: '', reviewerNote: '' },
+            S.statusPatch(row, 'submitted', { by: me }))
+          if (await store.create(slug, fields)) return reply(context, 200, { ok: true, slug, review: 'submitted' })
+          slug = `${stem}-${n}`
+        }
+        return reply(context, 409, { error: 'Please give your writeup a more specific title.' })
       }
 
       const ent = await store.get(String(b.slug || ''))
