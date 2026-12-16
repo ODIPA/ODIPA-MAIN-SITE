@@ -12,7 +12,12 @@ name: Volunteer submission reviews
 on:
   schedule:
     - cron: '20 * * * *'   # every hour at :20
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Retention clean-up: only count what would be deleted'
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -51,4 +56,8 @@ jobs:
           if [ "$reviewed" -gt 0 ]; then
             if reminder=$(post '{"nudge": true}'); then echo "Reminder: $reminder"; else echo "::warning::The reminder request failed."; fi
           fi
+          # Retention: writeups are deleted 30 days after they are handed off. Only handed off ones are touched.
+          dry='${{ github.event.inputs.dry_run }}'
+          if [ "$dry" = "true" ]; then body='{"purge": true}'; else body='{"purge": true, "dryRun": false}'; fi
+          if purged=$(post "$body"); then echo "Retention: $purged"; else echo "::warning::The retention clean-up request failed."; fi
           if [ "$broke" -ne 0 ]; then exit 1; fi

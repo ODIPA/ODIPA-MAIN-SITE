@@ -24,6 +24,7 @@ const S = require('../_shared/submissions')
 const store = require('../_shared/submissionStore')
 const { reviewSubmission } = require('../_shared/submissionReview')
 
+const RETENTION_DAYS = 30
 const waiting = e => S.isSubmission(e) && e.review === 'submitted' && Number(e.reviewedVersion || 0) !== Number(e.version || 1)
 
 module.exports = async function handler(context, req) {
@@ -33,6 +34,15 @@ module.exports = async function handler(context, req) {
   const b = req.body || {}
 
   try {
+    // Retention: a writeup is deleted 30 days after it is handed off. Dry run unless dryRun is false.
+    if (b.purge === true) {
+      const cutoff = Date.now() - RETENTION_DAYS * 86400000
+      const old = (await S.listSubmissions()).filter(e => e.review === 'handed-off' && Date.parse(e.handedOffAt || e.updatedAt || '') < cutoff)
+      if (b.dryRun !== false) return respond(context, 200, { ok: true, dryRun: true, wouldDelete: old.length })
+      for (const e of old) await store.del(e.rowKey)
+      return respond(context, 200, { ok: true, dryRun: false, deleted: old.length })
+    }
+
     if (b.nudge === true) {
       const all = await S.listSubmissions()
       const decide = all.filter(e => e.review === 'in-review').length

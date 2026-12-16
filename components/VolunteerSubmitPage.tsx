@@ -219,6 +219,7 @@ export default function VolunteerSubmitPage() {
                 <textarea id="s-sources" aria-required="true" value={form.sources} onChange={set('sources')} rows={4} className={`${field} font-mono text-[13px]`} />
                 <p className="text-[11px] text-slate-500 mt-1">Every number and fact needs a source. Prefer the original report, company or government page.</p>
               </div>
+              <p className="text-[12px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">When you submit, an outside AI service (Anthropic) reads your writeup and your name as a first review, and checks facts using web search. Our team then reads it. We do not send your email address. Your writeup is stored in ODIPA&apos;s own Azure storage and deleted 30 days after it is handed off for publication.</p>
               <div className="flex flex-wrap gap-3">
                 <button onClick={submit} aria-describedby={!form.title.trim() || !form.body.trim() ? 'submit-hint' : undefined} disabled={busy || !form.title.trim() || !form.body.trim()} className={`${btn} bg-gold text-navy`}>{form.slug ? 'Send the new version' : 'Submit for review'}</button>
                 {form.slug && <button onClick={() => { setForm({ ...blank, author: form.author }); setMsg('') }} className={`${btn} border border-navy text-navy`}>Cancel</button>}

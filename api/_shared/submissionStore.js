@@ -65,4 +65,8 @@ async function patch(slug, fields) {
   await client.upsertEntity(Object.assign({ partitionKey: PARTITION, rowKey: slug, updatedAt: new Date().toISOString() }, fields), 'Merge')
 }
 
-module.exports = { get, list, save, create, patch, PARTITION }
+async function del(slug) {
+  await getTable().deleteEntity(PARTITION, slug)
+}
+
+module.exports = { get, list, save, create, patch, del, PARTITION }

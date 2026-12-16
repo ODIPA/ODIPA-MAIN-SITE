@@ -351,6 +351,16 @@ const piece = {
   assert(mineR.revised && !/utm_/.test(mineR.revised.body), 'the author sees the revised draft once shared')
   assert.strictEqual(sent.length, 1, 'nothing was emailed by any of this')
 
+  // Retention: only writeups handed off more than 30 days ago are deleted, and a dry run deletes nothing.
+  await store.patch(slug, { handedOffAt: new Date(Date.now() - 31 * 86400000).toISOString() })
+  await store.patch(rs, { handedOffAt: new Date().toISOString() })
+  r = await call(reviewer, 'POST', { key: 'k', body: { purge: true } })
+  assert.deepStrictEqual([r.body.dryRun, r.body.wouldDelete], [true, 1])
+  assert(row(slug), 'a dry run deletes nothing')
+  r = await call(reviewer, 'POST', { key: 'k', body: { purge: true, dryRun: false } })
+  assert.strictEqual(r.body.deleted, 1)
+  assert(!row(slug) && row(rs), 'the old one is gone and a recent one stays')
+
   // A research type is handed off without creating an article.
   await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: rs, status: 'approved' } })
   r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-off', slug: rs } })
