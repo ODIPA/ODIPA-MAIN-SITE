@@ -224,7 +224,7 @@ function docxToArticle(b64) {
   if (!titleLine && first && first.kind === 'h') { titleLine = first; first.kind = 'blank' }
   const split = splitSources(lines)
   const body = linesToBody(split.lines)
-  if (body.length > 20000 || split.sources.length > 3000) return { error: 'That document is longer than the limit of 20,000 characters of text and 3,000 of sources. Please shorten it, or split it into parts and submit each part.' }
+  if (body.length > 100000 || split.sources.length > 10000) return { error: 'That document is longer than the limit of 100,000 characters of text and 10,000 of sources. Please shorten it, or split it into parts and submit each part.' }
   return { title: titleLine ? titleLine.text.slice(0, 160) : '', body, sources: split.sources }
 }
 

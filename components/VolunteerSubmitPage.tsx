@@ -136,6 +136,9 @@ export default function VolunteerSubmitPage() {
     setMsg(decision === 'approve' ? 'Recorded your approval. The editor sees it now.' : 'Recorded your requested changes. The editor sees them now.')
   })
 
+  // Reports can be much longer than articles, which the Articles Dashboard limits.
+  const bodyMax = form.kind === 'article' ? 20000 : 100000
+
   const field = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-gold'
   const label = 'font-mono text-[10px] uppercase tracking-[2px] text-slate-500 block mb-1.5'
   const btn = 'font-mono text-[12px] font-semibold px-4 py-2.5 rounded-lg disabled:opacity-40 hover:opacity-90 transition-opacity'
@@ -212,7 +215,7 @@ export default function VolunteerSubmitPage() {
               <div>
                 <label htmlFor="s-body" className={label}>Text of your writeup (required)</label>
                 <textarea id="s-body" aria-required="true" aria-describedby="s-body-count" value={form.body} onChange={set('body')} rows={18} className={`${field} font-mono text-[13px]`} />
-                <p id="s-body-count" className={`text-[11px] mt-1 ${form.body.length > 20000 ? 'text-red-700 font-semibold' : 'text-slate-500'}`}>{form.body.length.toLocaleString('en-US')} of 20,000 characters{form.body.length > 20000 ? '. Too long: please shorten it, or split it into parts.' : '.'}</p>
+                <p id="s-body-count" className={`text-[11px] mt-1 ${form.body.length > bodyMax ? 'text-red-700 font-semibold' : 'text-slate-500'}`}>{form.body.length.toLocaleString('en-US')} of {bodyMax.toLocaleString('en-US')} characters{form.body.length > bodyMax ? '. Too long: please shorten it, or split it into parts.' : '.'}</p>
                 <p className="text-[11px] text-slate-500 mt-1">Start a heading with ##. Leave a blank line between paragraphs. Start lines with 1. or - for lists. Links look like [text](https://...). Please do not use em dashes, and keep to privacy topics, not politics.</p>
               </div>
               <div>

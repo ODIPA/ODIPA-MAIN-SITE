@@ -281,7 +281,8 @@ function reviseText(fields, edits, suggested) {
   if (trackedFixed) parts.push(`tracking removed from ${trackedFixed} link${trackedFixed === 1 ? '' : 's'}`)
   if (added) parts.push(`${added} suggested source${added === 1 ? '' : 's'} to check`)
   // Never cut a revised draft short. If the fixes make it too long to store, offer none.
-  if (body.length > 20000 || sources.length > 3000) return null
+  const max = S.limitsFor(fields.kind)
+  if (body.length > max.body || sources.length > max.sources) return null
   return { revisedBody: body, revisedSources: sources, revisedChanges: parts.join(', '), revisedEdits: JSON.stringify(applied) }
 }
 

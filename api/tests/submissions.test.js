@@ -374,7 +374,7 @@ const piece = {
   assert(!r.body.articles.some(a => a.title === 'Polaris Settlement Brief'))
 
   // A revised draft is never cut short, and a hostile .docx cannot tie up the server.
-  assert.strictEqual(R.reviseText({ title: 't', summary: '', body: 'x'.repeat(19999) + ` ${String.fromCharCode(0x2014)} ` + 'y'.repeat(5), sources: '' }), null, 'too long to store means no revised draft, not a cut one')
+  assert.strictEqual(R.reviseText({ title: 't', summary: '', kind: 'article', body: 'x'.repeat(19999) + ` ${String.fromCharCode(0x2014)} ` + 'y'.repeat(5), sources: '' }), null, 'too long to store means no revised draft, not a cut one')
   const hostile = `<w:document><w:body>${'<w:p><w:hyperlink r:id="a">'.repeat(120000)}</w:body></w:document>`
   const t0 = Date.now()
   docxToArticle(zip({ 'word/document.xml': hostile }).toString('base64'))
@@ -427,6 +427,18 @@ const piece = {
   const after = fs.readFileSync(path.join(dir, 'data/research-releases.ts'), 'utf8')
   assert(after.includes('"title": "Feedback Check"') && after.includes('"heading": "What it means"') && after.includes('"Companies must delete data. The order"'))
   fs.rmSync(dir, { recursive: true, force: true })
+
+  // Long reports are accepted whole, stored in pieces and read back intact. Articles keep the shorter limit.
+  const long = 'x'.repeat(29999) + '\u{1F600}' + ' word'.repeat(12000) + ' END'
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Big Report', kind: 'annual-report', body: long }) })
+  assert.strictEqual(r.status, 200)
+  const big = r.body.slug
+  assert(row(big).body.length <= 30000 && row(big).bodyPieces === 4)
+  assert.strictEqual((await store.get(big)).body, long)
+  await store.patch(big, { body: 'short now' })
+  assert.strictEqual((await store.get(big)).body, 'short now', 'old pieces are ignored')
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Too Big', kind: 'annual-report', body: 'y'.repeat(100001) }) })
+  assert.strictEqual(r.status, 400)
 
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })
