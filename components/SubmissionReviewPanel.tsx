@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react'
 export type AuthorEmail = { id: string; status: string; subject: string; body: string; createdAt: string; sentAt: string; discardedAt: string }
 export type Submission = {
   slug: string; title: string; summary?: string; author?: string; body?: string; sources?: string
-  questions?: string[]; hasRevised?: boolean; revisedChanges?: string; revisedSharedAt?: string; exportedAt?: string; handedOffAt?: string; handedOffSlug?: string
+  questions?: string[]; revisedEdits?: { find: string; replace: string; reason: string }[]; hasRevised?: boolean; revisedChanges?: string; revisedSharedAt?: string; exportedAt?: string; handedOffAt?: string; handedOffSlug?: string
   submittedBy?: string; submittedAt?: string; topic?: string; kind?: string; kindLabel?: string; research?: boolean; review?: string; version?: number; reviewedVersion?: number; reviewedAt?: string
   reviewNotes?: string; recommendation?: string; suggestedSubject?: string; suggestedBody?: string
   reviewer?: string; reviewerDecision?: string; reviewerNote?: string; reviewerAt?: string
@@ -24,6 +24,14 @@ export type Submission = {
 export const REVIEW_LABELS: Record<string, string> = {
   submitted: 'Submitted', 'in-review': 'In review', 'changes-requested': 'Changes requested', approved: 'Approved', 'handed-off': 'Handed off',
 }
+/** Asks the API for the release patch of an approved research publication and saves it. */
+export async function downloadReleasePatch(post: (body: object) => Promise<{ filename: string; text: string }>) {
+  const d = await post({ action: 'release-patch' })
+  const url = URL.createObjectURL(new Blob([d.text], { type: 'text/x-patch' }))
+  const a = document.createElement('a')
+  a.href = url; a.download = d.filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+}
+
 const STEPS = ['submitted', 'in-review', 'changes-requested', 'approved', 'handed-off']
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 
@@ -37,15 +45,13 @@ type Props = {
 }
 
 export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, busy }: Props) {
-  const [reply, setReply] = useState({ subject: row.suggestedSubject || '', body: row.suggestedBody || '' })
   const [reviewer, setReviewer] = useState(row.reviewer || '')
   const [drafts, setDrafts] = useState<Record<string, { subject: string; body: string }>>({})
 
   useEffect(() => {
-    setReply({ subject: row.suggestedSubject || '', body: row.suggestedBody || '' })
     setReviewer(row.reviewer || '')
     setDrafts({})
-  }, [row.slug, row.suggestedSubject, row.suggestedBody, row.reviewer])
+  }, [row.slug, row.reviewer])
 
   const post = (body: object) => call('/api/submissions-admin', { method: 'POST', body: { slug: row.slug, ...body } })
   const review = row.review || ''
@@ -53,12 +59,10 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   const sent = (row.emails || []).filter(m => m.sentAt)
 
   const move = (status: 'in-review' | 'changes-requested' | 'approved') => run(async () => {
-    // The suggested reply becomes the author email when the action matches what the review recommended.
-    const useReply = reply.subject.trim() && reply.body.trim() &&
-      ((status === 'changes-requested' && row.recommendation === 'request-changes') || (status === 'approved' && row.recommendation === 'approve'))
-    await post({ action: 'set-status', status, ...(useReply ? reply : {}) })
+    await post({ action: 'set-status', status })
+    if (status === 'approved' && row.research) await downloadReleasePatch(post)
     await reload()
-    setMsg(`Moved to ${REVIEW_LABELS[status]}. The author email for it is waiting below. Nothing is sent until you press Send to author.`)
+    setMsg(`Moved to ${REVIEW_LABELS[status]}. Any email to the author waits below until you press Send to author.${status === 'approved' && row.research ? ' The release patch downloaded. Put it in Documents/odipapatches and it becomes a pull request for your approval.' : ''}`)
   })
 
   const assign = (email: string) => run(async () => {
@@ -142,10 +146,8 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
 
       {!live && (
         <div className="space-y-2">
-          <h4 className={label}>Suggested reply to the author {row.recommendation ? `(the review recommends ${row.recommendation === 'approve' ? 'approving' : 'asking for changes'})` : ''}</h4>
-          <input aria-label="Suggested reply subject" value={reply.subject} onChange={e => setReply({ ...reply, subject: e.target.value })} className={field} placeholder="Subject" />
-          <textarea aria-label="Suggested reply message" value={reply.body} onChange={e => setReply({ ...reply, body: e.target.value })} rows={8} className={field} placeholder="The automatic review writes a reply here." />
-          <p className="text-[11px] text-slate-500">When you press the button that matches the recommendation, this text becomes the author email. Otherwise the standard email is used. Either way you can edit it again before sending.</p>
+          <h4 className={label}>Decision {row.recommendation ? `(the review recommends ${row.recommendation === 'approve' ? 'approving' : 'asking for changes'})` : ''}</h4>
+          <p className="text-[11px] text-slate-500">The review has already drafted the feedback email below. Edit it before you send it.</p>
           <div className="flex flex-wrap gap-3">
             {review === 'submitted' && <button onClick={() => move('in-review')} disabled={busy} className={`${btn} border border-navy text-navy`}>Mark in review</button>}
             {['submitted', 'in-review', 'approved'].includes(review) && <button onClick={() => move('changes-requested')} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>Request changes</button>}
@@ -172,8 +174,15 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
             <button onClick={draftClarification} disabled={busy} className={`${btn} border border-navy text-navy`}>Draft a clarification email</button>
             {row.hasRevised && !row.revisedSharedAt && ['in-review', 'changes-requested'].includes(review) && <button onClick={shareRevised} disabled={busy} className={`${btn} border border-navy text-navy`}>Share the revised draft with the author</button>}
             {['in-review', 'approved'].includes(review) && <button onClick={exportFile} disabled={busy} className={`${btn} border border-navy text-navy`}>Download for the research intake task</button>}
+            {row.research && review === 'approved' && <button onClick={() => run(async () => { await downloadReleasePatch(post); setMsg('Release patch downloaded. Put it in Documents/odipapatches.') })} disabled={busy} className={`${btn} border border-navy text-navy`}>Download release patch</button>}
             {review === 'approved' && <button onClick={handOff} disabled={busy || needsReviewer} className={`${btn} bg-gold text-navy`}>Hand off</button>}
           </div>
+          {(row.revisedEdits || []).length > 0 && (
+            <details className="text-[13px]">
+              <summary className="cursor-pointer text-navy">Wording edits in the revised draft ({(row.revisedEdits || []).length})</summary>
+              <ul className="mt-2 space-y-2">{(row.revisedEdits || []).map((e, n) => <li key={n} className="text-slate-600"><del>{e.find}</del> <ins className="no-underline font-semibold">{e.replace}</ins> {e.reason && <span className="text-slate-400">({e.reason})</span>}</li>)}</ul>
+            </details>
+          )}
           {row.exportedAt && <p className="text-[12px] text-slate-500">Downloaded {fmt(row.exportedAt)}.</p>}
         </div>
       )}
@@ -200,7 +209,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           const setD = (k: 'subject' | 'body') => (e: { target: { value: string } }) => setDrafts(x => ({ ...x, [m.id]: { ...d, [k]: e.target.value } }))
           return (
             <div key={m.id} className="border border-slate-200 rounded-lg p-3 space-y-2">
-              <p className="font-mono text-[11px] text-slate-500">For {REVIEW_LABELS[m.status] || (m.status === 'clarification' ? 'a question' : m.status === 'revised-draft' ? 'the revised draft' : m.status)} · drafted {fmt(m.createdAt)} · to {row.submittedBy}</p>
+              <p className="font-mono text-[11px] text-slate-500">For {REVIEW_LABELS[m.status] || (m.status === 'feedback' ? 'review feedback' : m.status === 'clarification' ? 'a question' : m.status === 'revised-draft' ? 'the revised draft' : m.status)} · drafted {fmt(m.createdAt)} · to {row.submittedBy}</p>
               <input aria-label="Email subject" value={d.subject} onChange={setD('subject')} className={field} />
               <textarea aria-label="Email message" value={d.body} onChange={setD('body')} rows={7} className={field} />
               <div className="flex flex-wrap gap-3">

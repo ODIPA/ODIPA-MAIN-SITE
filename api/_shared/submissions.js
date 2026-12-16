@@ -98,7 +98,7 @@ function emailTemplate(status, e) {
     case 'revised-draft':
       return {
         subject: `A revised draft of ${t} for your review`,
-        body: `${hi}\n\nWe made small edits to ${t}: ${e.revisedChanges || 'wording and link fixes'}. Nothing about your facts or findings was changed.\n\nYour revised draft is waiting for you at ${SUBMIT_PAGE()}. We do not send documents by email. Please open the page, read the revised draft, load it into the form if you are happy with it, and send it as your new version. If you disagree with any edit, change it back and tell us why.\n\n${end}`,
+        body: `${hi}\n\nWe suggest some edits to ${t}: ${e.revisedChanges || 'wording and link fixes'}. Please check each one, including any suggested sources.\n\nYour revised draft is waiting for you at ${SUBMIT_PAGE()}. We do not send documents by email. Please open the page, read the revised draft, load it into the form if you are happy with it, and send it as your new version. If you disagree with any edit, change it back and tell us why.\n\n${end}`,
       }
     default:
       return null
@@ -158,7 +158,7 @@ function toVolunteer(e) {
     review: e.review, reviewLabel: LABELS[e.review] || e.review,
     submittedAt: e.submittedAt || '', updatedAt: e.updatedAt || '', handedOffAt: e.handedOffAt || '',
     canEdit: (e.review === 'submitted' || e.review === 'changes-requested'),
-    revised: e.revisedSharedAt && e.revisedBody ? { body: e.revisedBody, sources: e.revisedSources || e.sources, changes: e.revisedChanges || '' } : null,
+    revised: e.revisedSharedAt && e.revisedBody ? { body: e.revisedBody, sources: e.revisedSources || e.sources, changes: e.revisedChanges || '', edits: parseList(e.revisedEdits) } : null,
     messages,
   }
 }
@@ -179,7 +179,7 @@ function adminFields(e) {
   if (!isSubmission(e)) return {}
   return {
     slug: e.rowKey, title: e.title, summary: e.summary, author: e.author, body: e.body, sources: e.sources,
-    questions: parseList(e.authorQuestions), revisedChanges: e.revisedChanges || '', hasRevised: !!e.revisedBody,
+    questions: parseList(e.authorQuestions), revisedEdits: parseList(e.revisedEdits), revisedChanges: e.revisedChanges || '', hasRevised: !!e.revisedBody,
     revisedBody: e.revisedBody || '', revisedSources: e.revisedSources || '', revisedSharedAt: e.revisedSharedAt || '',
     exportedAt: e.exportedAt || '', handedOffAt: e.handedOffAt || '', handedOffSlug: e.handedOffSlug || '',
     submittedBy: e.submittedBy, submittedAt: e.submittedAt || '', topic: e.topic || 'Other',

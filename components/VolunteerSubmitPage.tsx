@@ -18,7 +18,7 @@ import { useCallback, useEffect, useState } from 'react'
 type Message = { subject: string; body: string; sentAt: string; status: string }
 type Mine = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string; topic: string
-  kind: string; kindLabel: string; review: string; reviewLabel: string; submittedAt: string; updatedAt: string; handedOffAt: string; canEdit: boolean; revised: { body: string; sources: string; changes: string } | null; messages: Message[]
+  kind: string; kindLabel: string; review: string; reviewLabel: string; submittedAt: string; updatedAt: string; handedOffAt: string; canEdit: boolean; revised: { body: string; sources: string; changes: string; edits: { find: string; replace: string; reason: string }[] } | null; messages: Message[]
 }
 type Assigned = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string; topic: string
@@ -246,8 +246,9 @@ export default function VolunteerSubmitPage() {
                           </ol>
                           {s.revised && s.canEdit && (
                             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
-                              <p className="font-semibold text-navy">We made small edits for you to review</p>
-                              <p>{s.revised.changes || 'Wording and link fixes.'} Nothing about your facts or findings was changed.</p>
+                              <p className="font-semibold text-navy">Suggested edits for you to review</p>
+                              <p>{s.revised.changes || 'Wording and link fixes.'}. Please check each one, including any line marked as a suggested source.</p>
+                              <ul className="space-y-1 text-[13px]">{(s.revised.edits || []).map((e, n) => <li key={n}><del>{e.find}</del> <ins className="no-underline font-semibold">{e.replace}</ins></li>)}</ul>
                               <button onClick={() => { setForm({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.revised!.body, sources: s.revised!.sources }); setMsg('Loaded the revised draft into the form. Read it, change anything you disagree with, then send it as your new version.'); if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' }) }} className={`${btn} bg-gold text-navy`}>Load the revised draft into the form</button>
                             </div>
                           )}
