@@ -4,17 +4,19 @@
  * .github/workflows/submission-reviews.yml, and by the "Run the automatic
  * review now" button in the Submissions Pipeline.
  *
- *   { limit?: 1-2, skip?: [slug] }   reviews waiting submissions (status
- *        Submitted, new version not yet reviewed), one model call each, and
- *        moves each to In review with notes, a suggested reply and an unsent
- *        "in review" email for the author.
+ *   { limit?: 1-2, skip?: [slug] }   works on waiting submissions (status
+ *        Submitted, new version not yet reviewed). The first request starts a
+ *        piece's fact check and lists it as pending. A later request collects
+ *        the answer and moves the piece to In review with notes, a suggested
+ *        reply and an unsent "in review" email for the author.
  *   { nudge: true }                  one reminder email to the team saying how
  *        many submissions wait for a decision. Sent only when some do.
  *
- * Static Web Apps cuts a request off after 45 seconds, so each request reviews
- * one piece by default. When a review with web search fails or runs out of
- * time, the next try goes without search, and the third writes notes from the
- * code checks alone, so one piece can never block the queue.
+ * Static Web Apps cuts a request off after 45 seconds, too short for a fact
+ * check with web search, so the check runs as an Anthropic Message Batch. When
+ * a try with web search fails, the next goes without search, and after three
+ * failed tries the notes come from the code checks alone, so one piece can
+ * never block the queue.
  * Nothing here publishes anything or emails an author.
  */
 const { isAdminRequest } = require('../_shared/adminAuth')
@@ -22,9 +24,12 @@ const { respond, sendHtmlEmail } = require('../_shared/mailer')
 const A = require('../_shared/articles')
 const S = require('../_shared/submissions')
 const store = require('../_shared/submissionStore')
-const { reviewSubmission } = require('../_shared/submissionReview')
+const { reviewSubmission, startFactCheck, collectFactCheck, dropFactCheck } = require('../_shared/submissionReview')
 
 const RETENTION_DAYS = 30
+const MAX_TRIES = 3
+// A batch ends within a day. One still running after this is given up on.
+const GIVE_UP_MS = 25 * 3600000
 const waiting = e => S.isSubmission(e) && e.review === 'submitted' && Number(e.reviewedVersion || 0) !== Number(e.version || 1)
 
 /** Send the team the findings for one reviewed writeup. No attachment, and only the slug is ever logged. */
@@ -37,6 +42,40 @@ async function emailFindings(context, ent, patch) {
   try {
     await sendHtmlEmail({ to, subject, html: `<pre style="font-family:sans-serif;font-size:14px;white-space:pre-wrap">${A.esc(text)}</pre>`, plainText: text })
   } catch (e) { context.log.warn(`Findings email failed for ${ent.rowKey}: ${e.message}`) }
+}
+
+/**
+ * Move one piece's fact check forward. Returns { model } or { error } when the
+ * piece is ready for its notes, { pending: true } while the check runs, and
+ * { failed: true } when it could not start and will be tried again.
+ */
+async function factCheck(context, ent) {
+  let tries = Number(ent.reviewAttempts || 0)
+  const current = ent.reviewBatchId && Number(ent.reviewBatchVersion || 0) === Number(ent.version || 1)
+  if (current) {
+    let got = await collectFactCheck(ent.reviewBatchId)
+    if (got.pending && Date.now() - Date.parse(ent.reviewBatchAt) > GIVE_UP_MS) got = { error: 'the fact check took too long' }
+    if (got.pending) return got
+    // The batch is removed by the caller only after the result is saved.
+    if (got.model) return got
+    context.log.warn(`Fact check failed for ${ent.rowKey}: ${got.error}`)
+    tries++
+    await store.patch(ent.rowKey, { reviewAttempts: tries, reviewBatchId: '' })
+    await dropFactCheck(ent.reviewBatchId)
+    if (tries >= MAX_TRIES) return { error: got.error }
+  } else if (ent.reviewBatchId) {
+    // The writer sent a new version, so the old version's check is not needed.
+    await dropFactCheck(ent.reviewBatchId)
+  }
+  try {
+    const id = await startFactCheck(ent, { search: tries === 0 })
+    await store.patch(ent.rowKey, { reviewBatchId: id, reviewBatchVersion: Number(ent.version || 1), reviewBatchAt: new Date().toISOString() })
+    return { pending: true }
+  } catch (e) {
+    context.log.warn(`Fact check did not start for ${ent.rowKey}: ${e.message}`)
+    await store.patch(ent.rowKey, { reviewAttempts: tries + 1 })
+    return tries + 1 >= MAX_TRIES ? { error: e.message } : { failed: true }
+  }
 }
 
 module.exports = async function handler(context, req) {
@@ -78,14 +117,14 @@ module.exports = async function handler(context, req) {
       .sort((x, y) => String(x.submittedAt).localeCompare(String(y.submittedAt)))
 
     let reviewed = 0
-    const failed = []
+    const failed = [], pending = []
     for (const ent of queue.slice(0, limit)) {
-      const tries = Number(ent.reviewAttempts || 0)
-      let patch
-      // Counted before the work starts, so a piece that runs out of time still moves toward the no-search and code-only tries.
-      await store.patch(ent.rowKey, { reviewAttempts: tries + 1 })
+      let patch, check
       try {
-        patch = await reviewSubmission(ent, { search: tries === 0, allowFail: tries >= 2 })
+        check = await factCheck(context, ent)
+        if (check.pending) { pending.push(ent.rowKey); continue }
+        if (check.failed) { failed.push(ent.rowKey); continue }
+        patch = await reviewSubmission(ent, check)
       } catch (e) {
         context.log.warn(`Review failed for ${ent.rowKey}: ${e.message}`)
         failed.push(ent.rowKey)
@@ -101,10 +140,11 @@ module.exports = async function handler(context, req) {
       const tpl = S.emailTemplate('in-review', now)
       emails.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, status: 'feedback', subject: patch.suggestedSubject || tpl.subject, body: patch.suggestedBody || tpl.body, createdAt: stamp, sentAt: '', discardedAt: '' })
       await store.patch(ent.rowKey, Object.assign(patch, move, { emails: S.packEmails(emails) }))
+      if (check.model) await dropFactCheck(ent.reviewBatchId)
       reviewed++
       await emailFindings(context, now, patch)
     }
-    return respond(context, 200, { ok: true, reviewed, failed, remaining: Math.max(queue.length - reviewed - failed.length, 0) })
+    return respond(context, 200, { ok: true, reviewed, failed, pending, remaining: Math.max(queue.length - reviewed - failed.length - pending.length, 0) })
   } catch (err) {
     context.log.error('submissions-review error:', err.message)
     return respond(context, 500, { error: 'Review run failed', detail: String(err && err.message || err).slice(0, 200) })

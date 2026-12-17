@@ -201,25 +201,80 @@ function parseObject(text) {
   try { return JSON.parse(text.slice(s, e + 1)) } catch (err) { return null }
 }
 
-async function askModel(apiKey, fields, opts) {
-  const o = opts || {}
+/**
+ * The fact check runs as a Message Batch. A request here is cut off after 45
+ * seconds, which is not long enough to search the web and check the claims, so
+ * one request starts the check and a later one collects the answer.
+ */
+const BATCHES = 'https://api.anthropic.com/v1/messages/batches'
+
+function modelRequest(fields, search) {
   const body = {
-    model: MODEL(), max_tokens: 3500, system: S.isResearch(fields) ? SYSTEM_RESEARCH : SYSTEM,
+    model: MODEL(), max_tokens: 8000, system: S.isResearch(fields) ? SYSTEM_RESEARCH : SYSTEM,
     messages: [{ role: 'user', content: `Type chosen by the author: ${S.kindOf(fields.kind).label}\nTitle: ${fields.title}\nAuthor: ${fields.author}\nTopic: ${fields.topic || 'Other'}\nSummary: ${fields.summary}\n\n<article>\n${fields.body}\n</article>\n\nSources listed by the author, one per line:\n${fields.sources}` }],
   }
-  if (o.search) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4 }]
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
+  if (search) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4 }]
+  return body
+}
+
+async function anthropic(url, init) {
+  const apiKey = process.env.ANTHROPIC_API_KEY
+  if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set')
+  const res = await fetch(url, Object.assign({}, init, {
     headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(o.timeoutMs || 34000),
-  })
-  if (!res.ok) throw new Error(`model ${res.status}`)
+    signal: AbortSignal.timeout(15000),
+  }))
+  if (!res.ok) throw Object.assign(new Error(`model ${res.status}`), { status: res.status })
+  return res
+}
+
+/** Start the fact check for one submission. Returns the batch id. */
+async function startFactCheck(ent, opts) {
+  const res = await anthropic(BATCHES, { method: 'POST', body: JSON.stringify({ requests: [{ custom_id: 'review', params: modelRequest(ent, !!(opts && opts.search)) }] }) })
   const data = await res.json()
-  const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').replace(/```json|```/g, '').replace(/<\/?cite[^>]*>/g, '')
+  if (!data.id) throw new Error('the fact check did not start')
+  return data.id
+}
+
+function readReply(message) {
+  const text = ((message && message.content) || []).filter(b => b.type === 'text').map(b => b.text).join('').replace(/```json|```/g, '').replace(/<\/?cite[^>]*>/g, '')
   const out = parseObject(text)
   if (!out || !out.reply || !out.recommendation) throw new Error('model reply was not usable')
   return out
+}
+
+/**
+ * Look for the answer. Returns { pending: true } while it is still running,
+ * { model } when it is ready, or { error } when this try has failed. A passing
+ * network or server problem counts as pending, so no try is wasted on it.
+ */
+async function collectFactCheck(batchId) {
+  const url = `${BATCHES}/${encodeURIComponent(batchId)}`
+  let text
+  try {
+    const batch = await (await anthropic(url)).json()
+    if (batch.processing_status !== 'ended') return { pending: true }
+    text = await (await anthropic(`${url}/results`)).text()
+  } catch (e) {
+    return e.status === 404 ? { error: e.message } : { pending: true }
+  }
+  try {
+    const line = text.split('\n').find(l => l.trim())
+    const result = line && JSON.parse(line).result
+    if (!result || result.type !== 'succeeded') throw new Error(`the fact check ${(result && result.type) || 'returned nothing'}`)
+    return { model: readReply(result.message) }
+  } catch (e) {
+    return { error: e.message }
+  }
+}
+
+/** Remove a finished batch, so Anthropic does not keep the writeup longer than needed. */
+async function dropFactCheck(batchId) {
+  const url = `${BATCHES}/${encodeURIComponent(batchId)}`
+  try { await anthropic(url, { method: 'DELETE' }) } catch (e) {
+    // A batch that is still running cannot be deleted, so stop it instead. It expires on its own.
+    try { await anthropic(`${url}/cancel`, { method: 'POST' }) } catch (e2) { /* it expires on its own */ }
+  }
 }
 
 /**
@@ -357,30 +412,26 @@ function compose(fields, code, links, model, modelError) {
 }
 
 /**
- * Review one submission row. Returns the fields to merge into it.
- * opts.search turns web search on. opts.allowFail returns notes without the
- * model when the model fails, instead of throwing.
+ * Turn one submission row and its fact check into the fields to merge into it.
+ * opts.model is the fact check's answer. Without it the notes come from the
+ * code checks alone and say why (opts.error).
  */
 async function reviewSubmission(ent, opts) {
   const o = opts || {}
   const fields = { title: ent.title, summary: ent.summary, author: ent.author, body: ent.body, sources: ent.sources, topic: ent.topic, kind: ent.kind }
-  const apiKey = process.env.ANTHROPIC_API_KEY
+  const model = o.model || null
   const code = codeChecks(fields)
-  const modelRun = apiKey
-    ? askModel(apiKey, fields, { search: o.search !== false, timeoutMs: o.search === false ? 25000 : 34000 }).then(m => ({ m }), e => ({ e }))
-    : Promise.resolve({ e: new Error('ANTHROPIC_API_KEY is not set') })
-  const [links, run] = await Promise.all([checkLinks(fields, 8000), modelRun])
-  if (run.e && !o.allowFail) throw run.e
-  const c = compose(fields, code, links, run.m || null, run.e ? run.e.message : '')
+  const links = await checkLinks(fields, 8000)
+  const c = compose(fields, code, links, model, model ? '' : o.error || 'no answer')
   return {
     reviewNotes: c.notes, recommendation: c.recommendation,
     suggestedSubject: c.reply.subject, suggestedBody: c.reply.body,
-    reviewJson: JSON.stringify({ model: run.m || null, links: links.checked, code }).slice(0, 30000),
+    reviewJson: JSON.stringify({ model, links: links.checked, code }).slice(0, 30000),
     authorQuestions: JSON.stringify(c.questions),
-    ...(reviseText(fields, run.m && run.m.edits, await suggestedSources(fields, run.m)) || { revisedBody: '', revisedSources: '', revisedChanges: '', revisedEdits: '[]' }),
+    ...(reviseText(fields, model && model.edits, await suggestedSources(fields, model)) || { revisedBody: '', revisedSources: '', revisedChanges: '', revisedEdits: '[]' }),
     revisedSharedAt: '',
-    reviewedAt: new Date().toISOString(), reviewedVersion: Number(ent.version || 1), reviewAttempts: 0,
+    reviewedAt: new Date().toISOString(), reviewedVersion: Number(ent.version || 1), reviewAttempts: 0, reviewBatchId: '',
   }
 }
 
-module.exports = { reviewSubmission, reviseText, isPrivateIp, resolvesPublic, checkLink, codeChecks, checkLinks, linksIn, safeToFetch, compose }
+module.exports = { reviewSubmission, startFactCheck, collectFactCheck, dropFactCheck, reviseText, isPrivateIp, resolvesPublic, checkLink, codeChecks, checkLinks, linksIn, safeToFetch, compose }

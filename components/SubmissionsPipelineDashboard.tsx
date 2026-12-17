@@ -73,17 +73,20 @@ export default function SubmissionsPipelineDashboard() {
     setMsg(`Moved to ${REVIEW_LABELS[status] || status}. Any author email for it waits in the card until you press Send to author.`)
   })
 
-  // The automatic review, one piece per request because requests stop at 45 seconds.
+  // The automatic review, one piece per request. The fact check runs in the background,
+  // so a piece is usually sent on one press and collected on a later one.
   const runReviews = () => run(async () => {
-    let reviewed = 0, skip: string[] = []
+    let reviewed = 0, checking = 0, failed = 0, skip: string[] = []
     for (let i = 0; i < 20; i++) {
-      setMsg(`Running the automatic review. ${reviewed} done so far. This takes up to 40 seconds a piece.`)
+      setMsg(`Running the automatic review. ${reviewed} done so far.`)
       const d = await call('/api/submissions-review', { method: 'POST', body: { limit: 1, skip } })
-      reviewed += d.reviewed; skip = skip.concat(d.failed || [])
-      if (!d.remaining || (d.reviewed === 0 && !(d.failed || []).length)) break
+      const bad: string[] = d.failed || [], waiting: string[] = d.pending || []
+      reviewed += d.reviewed; failed += bad.length; checking += waiting.length
+      skip = skip.concat(bad, waiting)
+      if (!d.remaining || (d.reviewed === 0 && !bad.length && !waiting.length)) break
     }
     await refresh()
-    setMsg(`Automatic review finished. ${reviewed} reviewed${skip.length ? `, ${skip.length} could not be reviewed this time and will be tried again within the hour` : ''}.`)
+    setMsg(`${reviewed} reviewed.${checking ? ` ${checking} still being fact checked. Press the button again in a few minutes, or leave it for the hourly run.` : ''}${failed ? ` ${failed} could not be reviewed this time and will be tried again within the hour.` : ''}`)
   })
 
   const shown = (rows || []).filter(r => !kindFilter || r.kind === kindFilter)
