@@ -130,19 +130,21 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   }
   const version = Number(row.version || 1)
   const wasSent = (n: number) => sent.some(m => stepOf(m) === n)
+  // Only a sent question email finishes step 1. The receipt and in-review notices also sit there.
+  const asked = sent.some(m => m.status === 'clarification')
   const reviewed = !!row.reviewNotes && Number(row.reviewedVersion) === version
   // The step that needs attention now. 8 means every step is finished.
   const current = review === 'handed-off' ? 8
     : review === 'approved' ? 7
     : review === 'changes-requested' ? (waiting.some(m => stepOf(m) === 2) ? 2 : 3)
     : review === 'submitted' ? (version > 1 ? 3 : 1)
-    : (row.questions || []).length > 0 && !wasSent(1) && version === 1 ? 1
+    : (row.questions || []).length > 0 && !asked && version === 1 ? 1
     : row.recommendation === 'request-changes' ? 2
     : row.hasRevised && !row.revisedSharedAt ? 4
     : needsReviewer ? 5
     : 6
   const done: Record<number, boolean> = {
-    1: wasSent(1), 2: wasSent(2), 3: version > 1 && current > 3, 4: !!row.revisedSharedAt,
+    1: asked, 2: wasSent(2), 3: version > 1 && current > 3, 4: !!row.revisedSharedAt,
     5: row.reviewerDecision === 'approved', 6: review === 'approved' || live, 7: live,
   }
 
@@ -151,7 +153,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
     const setD = (k: 'subject' | 'body') => (e: { target: { value: string } }) => setDrafts(x => ({ ...x, [m.id]: { ...d, [k]: e.target.value } }))
     return (
       <div key={m.id} className="border border-slate-200 rounded-lg p-3 space-y-2 bg-white">
-        <p className="font-mono text-[11px] text-slate-500">Email not sent yet · drafted {fmt(m.createdAt)} · to {row.submittedBy}</p>
+        <p className="font-mono text-[11px] text-slate-500">Email not sent yet · for {REVIEW_LABELS[m.status] || (m.status === 'feedback' ? 'review feedback' : m.status === 'clarification' ? 'a question' : m.status === 'revised-draft' ? 'the revised draft' : m.status)} · drafted {fmt(m.createdAt)} · to {row.submittedBy}</p>
         <input aria-label="Email subject" value={d.subject} onChange={setD('subject')} className={field} />
         <textarea aria-label="Email message" value={d.body} onChange={setD('body')} rows={7} className={field} />
         <div className="flex flex-wrap gap-3">
@@ -167,7 +169,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
     const past = sent.filter(m => stepOf(m) === n)
     const state = n === current ? 'Do this now' : done[n] ? 'Done' : n < current ? 'Skipped' : 'Later'
     return (
-      <li>
+      <li aria-current={n === current ? 'step' : undefined}>
         <details key={`${row.slug}-${n}-${n === current}`} open={n === current} className={`rounded-lg border ${n === current ? 'border-navy border-2' : 'border-slate-200'}`}>
           <summary className="cursor-pointer px-3 py-2.5 flex flex-wrap items-center gap-2">
             <span className={`font-mono text-[11px] w-6 h-6 rounded-full inline-flex items-center justify-center ${n === current ? 'bg-navy text-white' : done[n] ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{n}</span>
@@ -266,7 +268,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
         {step(7, 'Publish', <>
           {live
             ? <p className={note}>Handed off {fmt(row.handedOffAt)}{row.handedOffSlug ? `. Publish its draft article, ${row.handedOffSlug}, from the Articles Dashboard.` : ' to the research release process.'}</p>
-            : <p className={note}>{isArticle ? 'Hand it off to create a draft in the Articles Dashboard, then publish it there.' : 'Download the release patch, then hand it off. It goes live when its pull request is approved and merged.'}</p>}
+            : <p className={note}>{isArticle ? 'Hand it off to create a draft in the Articles Dashboard, then publish it there.' : row.research ? 'Download the release patch, then hand it off. It goes live when its pull request is approved and merged.' : 'Hand it off once it has been through the research release process.'}</p>}
           <div className="flex flex-wrap gap-3">
             {row.research && review === 'approved' && <button onClick={() => run(async () => { await downloadReleasePatch(post); setMsg('Release patch downloaded. Put it in Documents/odipapatches.') })} disabled={busy} className={secondary}>Download release patch</button>}
             {review === 'approved' && <button onClick={handOff} disabled={busy || needsReviewer} className={`${btn} bg-gold text-navy`}>Hand off</button>}
