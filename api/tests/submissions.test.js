@@ -38,14 +38,26 @@ Module._load = function (req, parent, ...rest) {
   return oL.call(this, req, parent, ...rest)
 }
 
-// Fake network: the model and link checks.
-let modelReply = null, modelFail = false
-const modelCalls = []
+// Fake network: the model's batch API and link checks.
+// modelFail makes a batch end in an error. modelBusy keeps it running.
+let modelReply = null, modelFail = false, modelBusy = false
+const modelCalls = [], batches = new Map(), dropped = []
 global.fetch = async (url, init) => {
-  if (String(url).startsWith('https://api.anthropic.com/')) {
-    modelCalls.push(JSON.parse(init.body))
-    if (modelFail) throw Object.assign(new Error('timeout'), { name: 'TimeoutError' })
-    return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: JSON.stringify(modelReply) }] }) }
+  const u = String(url)
+  if (u.startsWith('https://api.anthropic.com/')) {
+    const [, id, results] = /batches\/?([^/]*)\/?(results)?$/.exec(u)
+    const ok = data => ({ ok: true, status: 200, json: async () => data, text: async () => JSON.stringify(data) })
+    if (init.method === 'POST') {
+      const params = JSON.parse(init.body).requests[0].params
+      modelCalls.push(params)
+      const next = `batch_${modelCalls.length}_${batches.size}`
+      batches.set(next, params)
+      return ok({ id: next })
+    }
+    if (init.method === 'DELETE') { dropped.push(id); batches.delete(id); return ok({}) }
+    if (!batches.has(id)) return { ok: false, status: 404 }
+    if (!results) return ok({ processing_status: modelBusy ? 'in_progress' : 'ended' })
+    return ok({ custom_id: 'review', result: modelFail ? { type: 'errored' } : { type: 'succeeded', message: { content: [{ type: 'text', text: JSON.stringify(modelReply) }] } } })
   }
   if (/missing/.test(url)) return { status: 404 }
   return { status: 200 }
@@ -158,12 +170,19 @@ const piece = {
   r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-off', slug } })
   assert.strictEqual(r.status, 409, 'only an approved writeup can be handed off')
 
-  // Automatic review: fails with search, then retries without search.
+  // Automatic review: the first request starts the fact check, a later one collects it.
+  r = await call(reviewer, 'POST', { key: 'k', body: { limit: 1 } })
+  assert.deepStrictEqual([r.body.reviewed, r.body.pending, r.body.failed], [0, [slug], []])
+  assert(modelCalls[0].tools, 'the first try uses web search')
+  modelBusy = true
+  r = await call(reviewer, 'POST', { key: 'k', body: { limit: 1 } })
+  assert.deepStrictEqual([r.body.pending, modelCalls.length, row(slug).review], [[slug], 1, 'submitted'], 'a running check is left alone')
+  modelBusy = false
+  // A failed check is started again without search.
   modelFail = true
   r = await call(reviewer, 'POST', { key: 'k', body: { limit: 1 } })
-  assert.deepStrictEqual([r.body.reviewed, r.body.failed], [0, [slug]])
-  assert.strictEqual(row(slug).reviewAttempts, 1)
-  assert(modelCalls[0].tools, 'the first try uses web search')
+  assert.deepStrictEqual([r.body.pending, row(slug).reviewAttempts, modelCalls.length], [[slug], 1, 2])
+  assert(!modelCalls[1].tools, 'the second try goes without search')
   modelFail = false
   modelReply = {
     recommendation: 'approve', summary: 'Facts check out.', political: { flag: false, note: '' },
@@ -173,7 +192,7 @@ const piece = {
   }
   r = await call(reviewer, 'POST', { key: 'k', body: { limit: 1 } })
   assert.strictEqual(r.body.reviewed, 1)
-  assert(!modelCalls[1].tools, 'the second try goes without search')
+  assert.strictEqual(batches.size, 0, 'finished batches are deleted')
   assert(/<article>/.test(modelCalls[1].messages[0].content), 'the piece is fenced off as material to review')
   let e = row(slug)
   assert.strictEqual(e.review, 'in-review')
@@ -229,6 +248,8 @@ const piece = {
   assert.strictEqual(r.status, 200)
   e = row(slug)
   assert.deepStrictEqual([e.review, e.version, e.reviewerDecision], ['submitted', 2, ''], 'a new version needs a fresh second review')
+  r = await call(reviewer, 'POST', { key: 'k', body: {} })
+  assert.strictEqual(r.body.pending.length, 1)
   r = await call(reviewer, 'POST', { key: 'k', body: {} })
   assert.strictEqual(r.body.reviewed, 1)
   assert.strictEqual(row(slug).recommendation, 'approve')
@@ -317,15 +338,18 @@ const piece = {
     classification: { verdict: 'article', researchSignals: 2, articleSignals: 4, reason: 'Mostly practical steps.', typeFits: false, suggestedType: 'Article' },
     reply: { subject: 'Your brief', body: 'Hi Amy,\n\nThanks.\n\nThe ODIPA Team' } }
   modelCalls.length = 0
-  const rev = await R.reviewSubmission(row(rs), { search: false })
+  await R.startFactCheck(row(rs), { search: false })
   assert(/Research Releases page/.test(modelCalls[0].system), 'research writeups use the research review prompt')
   assert(/Type chosen by the author: Research Brief/.test(modelCalls[0].messages[0].content))
+  const rev = await R.reviewSubmission(row(rs), { model: modelReply })
   assert(/tracking parameters/.test(rev.reviewNotes), 'tracking links are flagged')
   assert(/Classification/.test(rev.reviewNotes) && /MISMATCH/.test(rev.reviewNotes), 'a type that does not fit is flagged')
   assert(/Legal wording/.test(rev.reviewNotes))
   assert.strictEqual(rev.recommendation, 'request-changes', 'unsourced claims and a mismatch block an approve')
-  const art = await R.reviewSubmission(Object.assign({}, row(rs), { kind: 'article' }), { search: false })
+  await R.startFactCheck(Object.assign({}, row(rs), { kind: 'article' }), { search: false })
   assert(!/Research Releases page/.test(modelCalls[1].system), 'articles keep the article prompt')
+  const none = await R.reviewSubmission(row(rs), { error: 'model 529' })
+  assert(/could not run \(model 529\)/.test(none.reviewNotes) && none.recommendation === '', 'notes still come from the code checks')
 
   // Pipeline: clarification email, revised draft shared with the author, export for the intake task, hand-off.
   assert(/Remove them|tracking/.test(rev.reviewNotes))
@@ -398,7 +422,8 @@ const piece = {
   modelReply = { recommendation: 'approve', summary: 'Fine.', political: { flag: false }, claims: [], sources: 'ok', legal: [], style: [], questions: [], edits: [],
     classification: { verdict: 'research', researchSignals: 5, articleSignals: 0, reason: 'x', typeFits: true }, reply: { subject: 'Your brief', body: 'Hi Amy,\n\nApproved.\n\nThe ODIPA Team' } }
   const before = sent.length
-  r = await call(reviewer, 'POST', { key: 'k', body: { limit: 2 } })
+  // Earlier pieces may still be waiting, so ask until the queue is collected.
+  for (let i = 0; i < 6; i++) await call(reviewer, 'POST', { key: 'k', body: { limit: 2 } })
   const fbDraft = emailsOf(fb).find(m => m.status === 'feedback')
   assert(fbDraft && !fbDraft.sentAt && fbDraft.subject === 'Your brief')
   assert(sent.slice(before).every(m => m.to === 'team@odipa.org') && sent.slice(before).some(m => /Feedback Check/.test(m.subject)), 'findings go to the team only')
