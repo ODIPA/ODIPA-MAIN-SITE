@@ -75,13 +75,7 @@ export const releases: ResearchRelease[] = [
           "Grok Build (formerly Cursor) may transmit prompts, code context, and repository information. Privacy Mode prevents code training, and organizations can enforce Privacy Mode.",
           "Google Antigravity may transmit coding context, interaction data, metadata, and feedback. Interaction data may be used for improvement, subject to settings, and separate commercial terms apply.",
           "Hermes Agent, an open-source agent, may transmit prompts, file contents, and tool outputs when it uses external models. Training depends on the selected model provider.",
-          "Not every assistant transmits all of these categories, and access to a file does not necessarily mean its contents are uploaded. Coding agents that run on a developer's computer may also rely on remotely hosted AI models.",
-          "Informed consent and model training",
-          "A paid individual subscription does not necessarily give the same privacy protections as an enterprise account.",
-          "GitHub's April 2026 policy change allows interaction data from applicable individual Copilot subscriptions to be used for model training unless users opt out. Information shared during active Copilot sessions is treated differently from private repository contents stored on GitHub.",
-          "Google's Gemini Developer API also separates unpaid and paid services. Under the unpaid terms, submitted information may be used for model improvement and reviewed by humans, and Google warns against submitting confidential or personal information through these services. Paid API terms exclude prompts and responses from product improvement, although security-related logging may still occur. Regional exceptions apply.",
-          "Feedback submissions can also expose sensitive information. For example, voluntarily submitted Claude Code transcripts may contain source code and other sensitive context and follow separate retention arrangements.",
-          "From a governance perspective, organizations should set approved privacy configurations instead of relying only on individual developers to manage their settings. Developers should understand what information they are authorizing vendors to collect and use before granting access to sensitive projects."
+          "Not every assistant transmits all of these categories, and access to a file does not necessarily mean its contents are uploaded. Coding agents that run on a developer's computer may also rely on remotely hosted AI models."
         ],
         "links": [
           {
@@ -91,10 +85,6 @@ export const releases: ResearchRelease[] = [
           {
             "label": "Grok Build, Privacy and data",
             "href": "https://grok.com/help/security-and-privacy/privacy"
-          },
-          {
-            "label": "GitHub, Updates to GitHub Copilot interaction data usage policy",
-            "href": "https://blog.github.com/news-insights/company-news/updates-to-github-copilot-interaction-data-usage-policy/"
           },
           {
             "label": "Anthropic, Claude Code data usage",
@@ -115,7 +105,19 @@ export const releases: ResearchRelease[] = [
           {
             "label": "Grok, Cursor is now Grok Build",
             "href": "https://grok.com/news/cursor-is-now-grok-build"
-          },
+          }
+        ]
+      },
+      {
+        "heading": "Informed consent and model training",
+        "paragraphs": [
+          "A paid individual subscription does not necessarily give the same privacy protections as an enterprise account.",
+          "GitHub's April 2026 policy change allows interaction data from applicable individual Copilot subscriptions to be used for model training unless users opt out. Information shared during active Copilot sessions is treated differently from private repository contents stored on GitHub.",
+          "Google's Gemini Developer API also separates unpaid and paid services. Under the unpaid terms, submitted information may be used for model improvement and reviewed by humans, and Google warns against submitting confidential or personal information through these services. Paid API terms exclude prompts and responses from product improvement, although security-related logging may still occur. Regional exceptions apply.",
+          "Feedback submissions can also expose sensitive information. For example, voluntarily submitted Claude Code transcripts may contain source code and other sensitive context and follow separate retention arrangements.",
+          "From a governance perspective, organizations should set approved privacy configurations instead of relying only on individual developers to manage their settings. Developers should understand what information they are authorizing vendors to collect and use before granting access to sensitive projects."
+        ],
+        "links": [
           {
             "label": "GitHub, Updates to GitHub Copilot interaction data usage policy",
             "href": "https://blog.github.com/news-insights/company-news/updates-to-github-copilot-interaction-data-usage-policy/"
