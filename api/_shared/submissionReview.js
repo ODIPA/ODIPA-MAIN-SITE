@@ -270,7 +270,11 @@ async function collectFactCheck(batchId) {
 
 /** Remove a finished batch, so Anthropic does not keep the writeup longer than needed. */
 async function dropFactCheck(batchId) {
-  try { await anthropic(`${BATCHES}/${encodeURIComponent(batchId)}`, { method: 'DELETE' }) } catch (e) { /* it expires on its own */ }
+  const url = `${BATCHES}/${encodeURIComponent(batchId)}`
+  try { await anthropic(url, { method: 'DELETE' }) } catch (e) {
+    // A batch that is still running cannot be deleted, so stop it instead. It expires on its own.
+    try { await anthropic(`${url}/cancel`, { method: 'POST' }) } catch (e2) { /* it expires on its own */ }
+  }
 }
 
 /**
