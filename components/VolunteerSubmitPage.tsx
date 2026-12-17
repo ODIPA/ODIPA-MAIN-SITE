@@ -58,6 +58,8 @@ export default function VolunteerSubmitPage() {
   const [reviewOpen, setReviewOpen] = useState('')
   const [reviewNote, setReviewNote] = useState('')
   const [msg, setMsg] = useState('')
+  // The name of the last file read into the form. The file box is cleared after each pick, so it cannot show it.
+  const [readName, setReadName] = useState('')
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
@@ -92,6 +94,7 @@ export default function VolunteerSubmitPage() {
     const file = e.target.files && e.target.files[0]
     e.target.value = ''
     if (!file) return
+    setReadName('')
     if (!/\.(docx|md|txt)$/i.test(file.name)) { setMsg('Please choose a Word file (.docx), a Markdown file (.md) or a text file (.txt), or paste the text. PDF files are not read here, so save it as Word or paste the text.'); return }
     if (file.size > 10 * 1024 * 1024) { setMsg('That file is larger than 10 MB. Paste the text instead.'); return }
     const reader = new FileReader()
@@ -100,6 +103,7 @@ export default function VolunteerSubmitPage() {
         const text = String(reader.result || '').replace(/\r/g, '')
         const m = /^#\s+(.+)\n+/.exec(text)
         setForm(f => ({ ...f, title: f.title || (m ? m[1].trim() : ''), body: m ? text.slice(m[0].length) : text }))
+        setReadName(file.name)
         setMsg('Your file was read into the text box below. Check it, then submit. The file itself is not kept.')
       }
       reader.onerror = () => setMsg('The file could not be read. Paste the text instead.')
@@ -109,6 +113,7 @@ export default function VolunteerSubmitPage() {
     reader.onload = () => run(async () => {
       const d = await call({ method: 'POST', body: { action: 'convert', file: String(reader.result || '') } })
       setForm(f => ({ ...f, title: f.title || d.title || '', body: d.body || f.body, sources: f.sources || d.sources || '' }))
+      setReadName(file.name)
       setMsg('Your Word file was turned into text below. Check the headings, lists and links, then submit. The file itself is not kept.')
     })
     reader.onerror = () => setMsg('The file could not be read. Paste the text instead.')
@@ -119,11 +124,13 @@ export default function VolunteerSubmitPage() {
     const action = form.slug ? 'resubmit' : 'submit'
     await call({ method: 'POST', body: { action, ...form } })
     setForm({ ...blank, author: form.author })
+    setReadName('')
     await load()
     setMsg(action === 'resubmit' ? 'Your new version is in. It goes through review again.' : 'Thank you. Your writeup is in the review queue. You can follow its status below.')
   })
 
   const edit = (s: Mine) => {
+    setReadName('')
     setForm({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.body, sources: s.sources })
     setMsg('Loaded your article into the form. Make the changes, then send the new version.')
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -201,6 +208,7 @@ export default function VolunteerSubmitPage() {
               <div>
                 <label htmlFor="s-file" className={label}>Upload your document, up to 10 MB (optional)</label>
                 <input id="s-file" type="file" accept=".docx,.md,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain" onChange={onFile} disabled={busy} className="text-[13px]" />
+                {readName && <p className="text-[13px] font-semibold text-navy mt-2 break-all">Added: {readName}. Its text is in the form below.</p>}
                 <p className="text-[11px] text-slate-500 mt-1">A Word (.docx), Markdown (.md) or text (.txt) file is turned into text in the form below so you can check it. Only the text is kept, so pictures and charts are left out. You can also paste your text straight in. The file itself is not kept.</p>
               </div>
               <div><label htmlFor="s-title" className={label}>Title (required)</label><input id="s-title" aria-required="true" value={form.title} onChange={set('title')} maxLength={160} className={field} /></div>
@@ -227,7 +235,7 @@ export default function VolunteerSubmitPage() {
               </div>
               <div className="flex flex-wrap gap-3">
                 <button onClick={submit} aria-describedby={!form.title.trim() || !form.body.trim() ? 'submit-hint' : undefined} disabled={busy || !form.title.trim() || !form.body.trim()} className={`${btn} bg-gold text-navy`}>{form.slug ? 'Send the new version' : 'Submit for review'}</button>
-                {form.slug && <button onClick={() => { setForm({ ...blank, author: form.author }); setMsg('') }} className={`${btn} border border-navy text-navy`}>Cancel</button>}
+                {form.slug && <button onClick={() => { setForm({ ...blank, author: form.author }); setMsg(''); setReadName('') }} className={`${btn} border border-navy text-navy`}>Cancel</button>}
                 {(!form.title.trim() || !form.body.trim()) && <p id="submit-hint" className="text-[12px] text-slate-500 self-center">The button turns on once you add a title and the text. Your name, a summary and at least one source are also needed.</p>}
               </div>
             </div>
@@ -254,7 +262,7 @@ export default function VolunteerSubmitPage() {
                               <p className="font-semibold text-navy">Suggested edits for you to review</p>
                               <p>{s.revised.changes || 'Wording and link fixes'}. Please check each one, including any line marked as a suggested source.</p>
                               <ul className="space-y-1 text-[13px]">{(s.revised.edits || []).map((e, n) => <li key={n}><del><span className="sr-only">Remove: </span>{e.find}</del> <ins className="no-underline font-semibold"><span className="sr-only">Replace with: </span>{e.replace}</ins></li>)}</ul>
-                              <button onClick={() => { setForm({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.revised!.body, sources: s.revised!.sources }); setMsg('Loaded the revised draft into the form. Read it, change anything you disagree with, then send it as your new version.'); if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' }) }} className={`${btn} bg-gold text-navy`}>Load the revised draft into the form</button>
+                              <button onClick={() => { setReadName(''); setForm({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.revised!.body, sources: s.revised!.sources }); setMsg('Loaded the revised draft into the form. Read it, change anything you disagree with, then send it as your new version.'); if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' }) }} className={`${btn} bg-gold text-navy`}>Load the revised draft into the form</button>
                             </div>
                           )}
                           {s.messages.length > 0 && (
