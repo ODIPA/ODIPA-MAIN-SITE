@@ -66,7 +66,7 @@ export default function ToolListingPolicyPage() {
             This policy exists so that every badge on our site means the same thing to every
             visitor, and so that submitters know exactly what to expect.
           </p>
-          <p className="font-mono text-[11px] text-white/40 mt-6">Version 1.0 · August 2026</p>
+          <p className="font-mono text-[11px] text-white/40 mt-6">Version 1.1 · December 2026</p>
         </div>
       </div>
 
@@ -82,6 +82,14 @@ export default function ToolListingPolicyPage() {
               inspection. The submitter must disclose any affiliation with the tool, agree to
               our community standards, and consent to the specific status the tool will be
               listed under.
+            </p>
+            <p>
+              A tool must directly help individuals protect, understand or control their own
+              personal information. The person who benefits should be able to use the tool, or
+              the tool should protect their information without depending on someone else's
+              choice to use it. Tools built for organizations, such as compliance or marketing
+              aids, are not eligible unless they directly protect the data of the people they
+              affect. The submitter must explain this benefit on the submission form.
             </p>
             <p>
               A tool can be removed from the directory at any time if it no longer meets the
