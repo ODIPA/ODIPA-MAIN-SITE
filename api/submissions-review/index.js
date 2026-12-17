@@ -11,7 +11,9 @@
  *        reply and an unsent "in review" email for the author.
  *   { redo: true, dryRun?: false }   sends pieces whose review was saved without
  *        a fact check back to Submitted, so they are reviewed again. Only
- *        pieces still In review are touched. Dry run unless dryRun is false.
+ *        pieces still In review that nobody has acted on are touched, so a sent
+ *        email, a shared draft or a second reviewer's decision is left as it is.
+ *        Dry run unless dryRun is false.
  *   { nudge: true }                  one reminder email to the team saying how
  *        many submissions wait for a decision. Sent only when some do.
  *
@@ -99,13 +101,16 @@ module.exports = async function handler(context, req) {
 
     if (b.redo === true) {
       // Notes written without a fact check are saved with no model answer.
-      const unchecked = (await S.listSubmissions()).filter(e => e.review === 'in-review' && String(e.reviewJson || '').startsWith('{"model":null'))
-      if (b.dryRun !== false) return respond(context, 200, { ok: true, dryRun: true, wouldRedo: unchecked.length })
+      const noCheck = (await S.listSubmissions()).filter(e => e.review === 'in-review' && String(e.reviewJson || '').startsWith('{"model":null'))
+      const actedOn = e => e.revisedSharedAt || e.reviewerDecision || e.reviewerNote || S.parseList(e.emails).some(m => m.status === 'feedback' && m.sentAt)
+      const unchecked = noCheck.filter(e => !actedOn(e))
+      const skipped = noCheck.length - unchecked.length
+      if (b.dryRun !== false) return respond(context, 200, { ok: true, dryRun: true, wouldRedo: unchecked.length, skipped })
       for (const e of unchecked) {
         const move = S.statusPatch(e, 'submitted', { by: 'fact check redo', noEmail: true })
         await store.patch(e.rowKey, Object.assign(move, { reviewedVersion: 0, reviewAttempts: 0 }))
       }
-      return respond(context, 200, { ok: true, dryRun: false, redone: unchecked.length })
+      return respond(context, 200, { ok: true, dryRun: false, redone: unchecked.length, skipped })
     }
 
     if (b.nudge === true) {

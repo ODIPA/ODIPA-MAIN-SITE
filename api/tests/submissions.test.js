@@ -474,6 +474,10 @@ const piece = {
 
   // A review saved without a fact check can be sent round again.
   await store.patch(fb, { review: 'in-review', reviewJson: '{"model":null,"links":[]}' })
+  await store.patch(fb, { reviewerDecision: 'approve', reviewerNote: '' })
+  r = await call(reviewer, 'POST', { key: 'k', body: { redo: true } })
+  assert.deepStrictEqual([r.body.wouldRedo, r.body.skipped], [0, 1], 'a piece someone acted on is left alone')
+  await store.patch(fb, { reviewerDecision: '', revisedSharedAt: '', emails: '[]' })
   r = await call(reviewer, 'POST', { key: 'k', body: { redo: true } })
   assert.deepStrictEqual([r.body.dryRun, r.body.wouldRedo, row(fb).review], [true, 1, 'in-review'])
   r = await call(reviewer, 'POST', { key: 'k', body: { redo: true, dryRun: false } })
