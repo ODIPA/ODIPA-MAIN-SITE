@@ -20,6 +20,10 @@ on:
         description: 'Retention clean-up: only count what would be deleted'
         type: boolean
         default: false
+      redo_unchecked:
+        description: 'Review again any piece saved without a fact check'
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -38,6 +42,10 @@ jobs:
             curl -sS --fail-with-body --max-time 50 -X POST "$URL" \
               -H "x-admin-key: $ODIPA_ADMIN_KEY" -H "Content-Type: application/json" -d "$1"
           }
+          if [ "${{ github.event.inputs.redo_unchecked }}" = "true" ]; then
+            redone=$(post '{"redo": true, "dryRun": false}')
+            echo "Redo: $redone"
+          fi
           bad='[]'; reviewed=0; broke=0; deadline=$((SECONDS + 1200))
           while true; do
             skip="$bad"; waiting=0

@@ -472,5 +472,21 @@ const piece = {
   assert.strictEqual(docxToArticle(big10.toString('base64')).body, 'Only words.')
   assert(/10 MB/.test(docxToArticle(Buffer.alloc(11 * 1024 * 1024).toString('base64')).error))
 
+  // A review saved without a fact check can be sent round again.
+  await store.patch(fb, { review: 'in-review', reviewJson: '{"model":null,"links":[]}' })
+  await store.patch(fb, { reviewerDecision: 'approve', reviewerNote: '' })
+  r = await call(reviewer, 'POST', { key: 'k', body: { redo: true } })
+  assert.deepStrictEqual([r.body.wouldRedo, r.body.skipped], [0, 1], 'a piece someone acted on is left alone')
+  await store.patch(fb, { reviewerDecision: '', reviewedAt: '2026-01-01T00:00:00.000Z', emails: JSON.stringify([{ id: 'c1', status: 'clarification', sentAt: '2026-01-02T00:00:00.000Z' }]) })
+  r = await call(reviewer, 'POST', { key: 'k', body: { redo: true } })
+  assert.deepStrictEqual([r.body.wouldRedo, r.body.skipped], [0, 1], 'a piece whose writer was emailed is left alone')
+  await store.patch(fb, { reviewerDecision: '', revisedSharedAt: '', emails: '[]' })
+  r = await call(reviewer, 'POST', { key: 'k', body: { redo: true } })
+  assert.deepStrictEqual([r.body.dryRun, r.body.wouldRedo, row(fb).review], [true, 1, 'in-review'])
+  r = await call(reviewer, 'POST', { key: 'k', body: { redo: true, dryRun: false } })
+  assert.deepStrictEqual([r.body.redone, row(fb).review, row(fb).reviewedVersion], [1, 'submitted', 0])
+  r = await call(reviewer, 'POST', { key: 'k', body: { limit: 2 } })
+  assert(r.body.pending.includes(fb), 'it is fact checked again')
+
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })
