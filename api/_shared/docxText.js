@@ -12,7 +12,7 @@
  */
 const zlib = require('zlib')
 
-const MAX_FILE = 5 * 1024 * 1024
+const MAX_FILE = 10 * 1024 * 1024
 const MAX_PART = 8 * 1024 * 1024
 
 /** Read the named entries out of a ZIP buffer. Returns { name: Buffer }. */
@@ -202,7 +202,7 @@ function linesToBody(lines) {
 function docxToArticle(b64) {
   const data = typeof b64 === 'string' ? b64.replace(/^data:[^,]*,/, '') : ''
   if (!data) return { error: 'The file was empty.' }
-  if (data.length > Math.ceil(MAX_FILE * 4 / 3) + 8) return { error: 'The file is larger than 5 MB. Paste the text instead.' }
+  if (data.length > Math.ceil(MAX_FILE * 4 / 3) + 8) return { error: 'The file is larger than 10 MB. Paste the text instead.' }
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(data)) return { error: 'The file could not be read.' }
   const buf = Buffer.from(data, 'base64')
   if (buf.length < 4 || buf.readUInt32LE(0) !== 0x04034b50 || !buf.includes('word/document.xml')) {
@@ -224,7 +224,7 @@ function docxToArticle(b64) {
   if (!titleLine && first && first.kind === 'h') { titleLine = first; first.kind = 'blank' }
   const split = splitSources(lines)
   const body = linesToBody(split.lines)
-  if (body.length > 20000 || split.sources.length > 3000) return { error: 'That document is longer than the limit of 20,000 characters of text and 3,000 of sources. Please shorten it, or split it into parts and submit each part.' }
+  if (body.length > 100000 || split.sources.length > 10000) return { error: 'That document is longer than the limit of 100,000 characters of text and 10,000 of sources. Please shorten it, or split it into parts and submit each part.' }
   return { title: titleLine ? titleLine.text.slice(0, 160) : '', body, sources: split.sources }
 }
 

@@ -93,7 +93,7 @@ export default function VolunteerSubmitPage() {
     e.target.value = ''
     if (!file) return
     if (!/\.(docx|md|txt)$/i.test(file.name)) { setMsg('Please choose a Word file (.docx), a Markdown file (.md) or a text file (.txt), or paste the text. PDF files are not read here, so save it as Word or paste the text.'); return }
-    if (file.size > 5 * 1024 * 1024) { setMsg('That file is larger than 5 MB. Paste the text instead.'); return }
+    if (file.size > 10 * 1024 * 1024) { setMsg('That file is larger than 10 MB. Paste the text instead.'); return }
     const reader = new FileReader()
     if (/\.(md|txt)$/i.test(file.name)) {
       reader.onload = () => {
@@ -136,6 +136,11 @@ export default function VolunteerSubmitPage() {
     setMsg(decision === 'approve' ? 'Recorded your approval. The editor sees it now.' : 'Recorded your requested changes. The editor sees them now.')
   })
 
+  // Reports can be much longer than articles, which the Articles Dashboard limits.
+  const bodyMax = form.kind === 'article' ? 20000 : 100000
+
+  // The character count shows only when a writeup is close to the limit.
+  const nearLimit = form.body.length > bodyMax * 0.9
   const field = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-gold'
   const label = 'font-mono text-[10px] uppercase tracking-[2px] text-slate-500 block mb-1.5'
   const btn = 'font-mono text-[12px] font-semibold px-4 py-2.5 rounded-lg disabled:opacity-40 hover:opacity-90 transition-opacity'
@@ -194,9 +199,9 @@ export default function VolunteerSubmitPage() {
                 <p className="text-[11px] text-slate-500 mt-1">Articles are practical guidance for the public. Research Briefs, Privacy Digests, Special Investigations and Annual Reports go through a research review and need a source for every claim.</p>
               </div>
               <div>
-                <label htmlFor="s-file" className={label}>Upload your document (optional)</label>
+                <label htmlFor="s-file" className={label}>Upload your document, up to 10 MB (optional)</label>
                 <input id="s-file" type="file" accept=".docx,.md,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain" onChange={onFile} disabled={busy} className="text-[13px]" />
-                <p className="text-[11px] text-slate-500 mt-1">A Word (.docx), Markdown (.md) or text (.txt) file is turned into text in the form below so you can check it. You can also paste your text straight in. The file itself is not kept.</p>
+                <p className="text-[11px] text-slate-500 mt-1">A Word (.docx), Markdown (.md) or text (.txt) file is turned into text in the form below so you can check it. Only the text is kept, so pictures and charts are left out. You can also paste your text straight in. The file itself is not kept.</p>
               </div>
               <div><label htmlFor="s-title" className={label}>Title (required)</label><input id="s-title" aria-required="true" value={form.title} onChange={set('title')} maxLength={160} className={field} /></div>
               <div className="grid md:grid-cols-2 gap-4">
@@ -211,8 +216,8 @@ export default function VolunteerSubmitPage() {
               <div><label htmlFor="s-summary" className={label}>Summary, one or two sentences (required)</label><textarea id="s-summary" aria-required="true" value={form.summary} onChange={set('summary')} rows={2} maxLength={400} className={field} /></div>
               <div>
                 <label htmlFor="s-body" className={label}>Text of your writeup (required)</label>
-                <textarea id="s-body" aria-required="true" aria-describedby="s-body-count" value={form.body} onChange={set('body')} rows={18} className={`${field} font-mono text-[13px]`} />
-                <p id="s-body-count" className={`text-[11px] mt-1 ${form.body.length > 20000 ? 'text-red-700 font-semibold' : 'text-slate-500'}`}>{form.body.length.toLocaleString('en-US')} of 20,000 characters{form.body.length > 20000 ? '. Too long: please shorten it, or split it into parts.' : '.'}</p>
+                <textarea id="s-body" aria-required="true" aria-describedby={nearLimit ? 's-body-count' : undefined} value={form.body} onChange={set('body')} rows={18} className={`${field} font-mono text-[13px]`} />
+                {nearLimit && <p id="s-body-count" className={`text-[11px] mt-1 ${form.body.length > bodyMax ? 'text-red-700 font-semibold' : 'text-slate-500'}`}>{form.body.length.toLocaleString('en-US')} of {bodyMax.toLocaleString('en-US')} characters{form.body.length > bodyMax ? '. Too long: please shorten it, or split it into parts.' : '.'}</p>}
                 <p className="text-[11px] text-slate-500 mt-1">Start a heading with ##. Leave a blank line between paragraphs. Start lines with 1. or - for lists. Links look like [text](https://...). Please do not use em dashes, and keep to privacy topics, not politics.</p>
               </div>
               <div>

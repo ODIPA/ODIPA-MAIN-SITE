@@ -16,6 +16,37 @@ function getTable() {
   return TableClient.fromConnectionString(conn, TABLE)
 }
 
+// One Azure Table text field holds at most 32,000 characters, so long texts are stored in pieces.
+const LONG = ['body', 'revisedBody']
+const PIECE = 30000
+
+function pack(fields) {
+  const out = Object.assign({}, fields)
+  for (const name of LONG) {
+    if (typeof out[name] !== 'string') continue
+    const pieces = []
+    for (let at = 0; at < out[name].length;) {
+      let end = Math.min(at + PIECE, out[name].length)
+      // Never split a character that takes two code units, such as an emoji.
+      if (end < out[name].length && /[\uD800-\uDBFF]/.test(out[name][end - 1])) end--
+      pieces.push(out[name].slice(at, end))
+      at = end
+    }
+    out[name] = pieces[0] || ''
+    for (let i = 1; i < pieces.length; i++) out[`${name}_${i}`] = pieces[i]
+    // The count tells a later read to ignore pieces left over from a longer version.
+    out[`${name}Pieces`] = pieces.length
+  }
+  return out
+}
+
+function unpack(entity) {
+  for (const name of LONG) {
+    for (let i = 1; i < Number(entity[`${name}Pieces`] || 0); i++) entity[name] += entity[`${name}_${i}`] || ''
+  }
+  return entity
+}
+
 async function ensureTable(client) {
   try { await client.createTable() } catch (e) { /* already exists */ }
 }
@@ -24,14 +55,14 @@ async function get(slug) {
   if (!A.validSlug(slug)) return null
   const client = getTable()
   await ensureTable(client)
-  try { return await client.getEntity(PARTITION, slug) } catch (e) { return null }
+  try { return unpack(await client.getEntity(PARTITION, slug)) } catch (e) { return null }
 }
 
 async function list() {
   const client = getTable()
   await ensureTable(client)
   const out = []
-  for await (const ent of client.listEntities({ queryOptions: { filter: `PartitionKey eq '${PARTITION}'` } })) out.push(ent)
+  for await (const ent of client.listEntities({ queryOptions: { filter: `PartitionKey eq '${PARTITION}'` } })) out.push(unpack(ent))
   return out.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
 }
 
@@ -40,7 +71,7 @@ async function save(slug, fields) {
   await ensureTable(client)
   const now = new Date().toISOString()
   const existing = await get(slug)
-  const entity = Object.assign({}, fields, { partitionKey: PARTITION, rowKey: slug, updatedAt: now })
+  const entity = Object.assign(pack(fields), { partitionKey: PARTITION, rowKey: slug, updatedAt: now })
   if (!existing) entity.createdAt = now
   await client.upsertEntity(entity, 'Merge')
   return entity
@@ -52,7 +83,7 @@ async function create(slug, fields) {
   await ensureTable(client)
   const now = new Date().toISOString()
   try {
-    await client.createEntity(Object.assign({}, fields, { partitionKey: PARTITION, rowKey: slug, updatedAt: now, createdAt: now }))
+    await client.createEntity(Object.assign(pack(fields), { partitionKey: PARTITION, rowKey: slug, updatedAt: now, createdAt: now }))
     return true
   } catch (e) {
     if (e && (e.statusCode === 409 || e.code === 'EntityAlreadyExists')) return false
@@ -62,7 +93,7 @@ async function create(slug, fields) {
 
 async function patch(slug, fields) {
   const client = getTable()
-  await client.upsertEntity(Object.assign({ partitionKey: PARTITION, rowKey: slug, updatedAt: new Date().toISOString() }, fields), 'Merge')
+  await client.upsertEntity(Object.assign({ partitionKey: PARTITION, rowKey: slug, updatedAt: new Date().toISOString() }, pack(fields)), 'Merge')
 }
 
 async function del(slug) {

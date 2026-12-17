@@ -43,6 +43,9 @@ const KINDS = [
 ]
 const kindOf = v => KINDS.find(k => k.value === String(v || '')) || KINDS[0]
 const isResearch = e => kindOf(e && e.kind).research
+// Articles keep the Articles Dashboard limit, because they are handed off to it.
+// Reports and other writeups can be much longer.
+const limitsFor = kind => (kindOf(kind).value === 'article' ? { body: A.LIMITS.body, sources: A.LIMITS.sources } : { body: 100000, sources: 10000 })
 const MAX_OPEN_PER_PERSON = 10
 const SITE = () => String(process.env.SITE_URL || 'https://www.odipa.org').replace(/\/+$/, '')
 const SUBMIT_PAGE = () => `${SITE()}/admin/submit/`
@@ -132,12 +135,15 @@ function statusPatch(e, status, opts) {
 function validateSubmission(input) {
   // Never cut a writeup short without saying so.
   const src = input || {}
-  const bodyLen = String(src.body || '').length, sourcesLen = String(src.sources || '').length
-  if (bodyLen > A.LIMITS.body) return { error: `Your text is ${bodyLen.toLocaleString('en-US')} characters and the limit is ${A.LIMITS.body.toLocaleString('en-US')}. Please shorten it, or split it into parts and submit each part.` }
-  if (sourcesLen > A.LIMITS.sources) return { error: `Your sources are ${sourcesLen.toLocaleString('en-US')} characters and the limit is ${A.LIMITS.sources.toLocaleString('en-US')}. Please list the most important ones.` }
+  const max = limitsFor(src.kind)
+  const n = x => x.toLocaleString('en-US')
+  const body = String(src.body || ''), sources = String(src.sources || '')
+  if (body.length > max.body) return { error: `Your text is ${n(body.length)} characters and the limit is ${n(max.body)}. Please shorten it, or split it into parts and submit each part.` }
+  if (sources.length > max.sources) return { error: `Your sources are ${n(sources.length)} characters and the limit is ${n(max.sources)}. Please list the most important ones.` }
   const v = A.validateFields(input)
   if (v.error) return v
-  const f = v.value
+  // validateFields cuts to the Articles Dashboard limits, so put the full text back.
+  const f = Object.assign({}, v.value, { body, sources })
   const missing = []
   if (!f.author) missing.push('your name as it should appear')
   if (!f.summary) missing.push('a one or two sentence summary')
@@ -225,6 +231,6 @@ function exportMarkdown(e) {
 }
 
 module.exports = {
-  STATUSES, LABELS, TOPICS, KINDS, kindOf, isResearch, MAX_OPEN_PER_PERSON, SUBMIT_PAGE, parseList, packEmails, isSubmission,
+  STATUSES, LABELS, TOPICS, KINDS, limitsFor, kindOf, isResearch, MAX_OPEN_PER_PERSON, SUBMIT_PAGE, parseList, packEmails, isSubmission,
   emailTemplate, exportMarkdown, statusPatch, validateSubmission, toVolunteer, toReviewer, adminFields, emailHtml, listSubmissions,
 }
