@@ -101,8 +101,9 @@ module.exports = async function handler(context, req) {
 
     if (b.redo === true) {
       // Notes written without a fact check are saved with no model answer.
+      // Any email sent to the writer since the review (feedback or a clarification) counts as acting on it.
       const noCheck = (await S.listSubmissions()).filter(e => e.review === 'in-review' && String(e.reviewJson || '').startsWith('{"model":null'))
-      const actedOn = e => e.revisedSharedAt || e.reviewerDecision || e.reviewerNote || S.parseList(e.emails).some(m => m.status === 'feedback' && m.sentAt)
+      const actedOn = e => e.revisedSharedAt || e.reviewerDecision || e.reviewerNote || S.parseList(e.emails).some(m => m.sentAt && (!e.reviewedAt || m.sentAt >= e.reviewedAt))
       const unchecked = noCheck.filter(e => !actedOn(e))
       const skipped = noCheck.length - unchecked.length
       if (b.dryRun !== false) return respond(context, 200, { ok: true, dryRun: true, wouldRedo: unchecked.length, skipped })
