@@ -12,8 +12,9 @@
  *       sends one waiting author email, with the admin's edits. This is the
  *       only place a submission email is sent, and only on this explicit call.
  *   { action: 'discard-email', slug, id }
- *   { action: 'draft-email', slug, subject?, body? }
- *       adds an unsent clarification email to the author. With no text it is
+ *   { action: 'draft-email', slug, template?, subject?, body? }
+ *       adds an unsent clarification email to the author, or with template
+ *       'published' the "it is live" email once handed off. With no text it is
  *       built from the review's questions for the author. Nothing is sent.
  *   { action: 'share-revised', slug }
  *       shows the revised draft to the author on their page and adds an unsent
@@ -100,6 +101,7 @@ module.exports = async function handler(context, req) {
         const subject = String(b.subject || m.subject).replace(/\s+/g, ' ').trim().slice(0, 200)
         const body = String(b.body || m.body).slice(0, 4000)
         if (!subject || !body.trim()) return respond(context, 400, { error: 'The email needs a subject and a message.' })
+        if (body.includes('[add the link]')) return respond(context, 400, { error: 'Add the link to the live page before you send this email.' })
         const team = (process.env.SUBMISSIONS_REPLY_TO || 'info@odipa.org').trim()
         const copyTo = (process.env.EMAIL_COPY_TO || team).trim()
         await sendHtmlEmail({
@@ -117,12 +119,15 @@ module.exports = async function handler(context, req) {
     }
 
     if (action === 'draft-email') {
-      if (ent.review === 'handed-off') return respond(context, 409, { error: 'This one is already handed off.' })
-      const tpl = S.emailTemplate('clarification', Object.assign({}, ent, { questions: S.parseList(ent.authorQuestions) }))
+      // Questions can be asked until it is handed off. The "it is live" email can be drafted only after.
+      const which = b.template === 'published' ? 'published' : 'clarification'
+      if (which === 'clarification' && ent.review === 'handed-off') return respond(context, 409, { error: 'This one is already handed off.' })
+      if (which === 'published' && ent.review !== 'handed-off') return respond(context, 409, { error: 'Hand it off first.' })
+      const tpl = S.emailTemplate(which, Object.assign({}, ent, { questions: S.parseList(ent.authorQuestions) }))
       const subject = String(b.subject || tpl.subject).replace(/\s+/g, ' ').trim().slice(0, 200)
       const body = String(b.body || tpl.body).slice(0, 4000)
       const emails = S.parseList(ent.emails)
-      emails.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, status: 'clarification', subject, body, createdAt: new Date().toISOString(), sentAt: '', discardedAt: '' })
+      emails.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, status: which, subject, body, createdAt: new Date().toISOString(), sentAt: '', discardedAt: '' })
       await store.patch(ent.rowKey, { emails: S.packEmails(emails) })
       return respond(context, 200, { ok: true })
     }

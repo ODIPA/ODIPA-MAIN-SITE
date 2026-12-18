@@ -72,36 +72,42 @@ function emailTemplate(status, e) {
   const hi = `Hi ${firstName(e.author)},`
   const t = `"${e.title}"`
   const end = 'The ODIPA Team'
+  // Every email says what happened, the one thing the writer needs to do, and what happens next.
   switch (status) {
     case 'submitted':
       return {
         subject: `We received ${t}`,
-        body: `${hi}\n\nThank you for sending ${t}. It is in our review queue now. We first check the facts, sources and style, then an editor reads it.\n\nYou can follow its status any time at ${SUBMIT_PAGE()}\n\n${end}`,
+        body: `${hi}\n\nThank you for sending ${t}. We have it.\n\nWhat you need to do: nothing yet.\n\nWhat happens next: we check the facts, sources and style, then an editor reads it. We will write again if we need anything. You can follow its status any time at ${SUBMIT_PAGE()}\n\n${end}`,
       }
     case 'in-review':
       return {
-        subject: `${t} is in review`,
-        body: `${hi}\n\nYour ${noun} ${t} is in review. We will write again when it is approved or if we need any changes.\n\n${end}`,
+        subject: `${t} is being reviewed`,
+        body: `${hi}\n\nYour ${noun} ${t} has passed our first checks and an editor is reading it.\n\nWhat you need to do: nothing yet.\n\nWhat happens next: we will write again when we need something from you, or when it is approved.\n\n${end}`,
       }
     case 'changes-requested':
       return {
-        subject: `A few changes for ${t}`,
-        body: `${hi}\n\nThank you for ${t}. Before we can publish it, please make the changes below.\n\n1. \n\nWhen you are done, open your article at ${SUBMIT_PAGE()} and send the new version.\n\n${end}`,
+        subject: `Changes needed for ${t}`,
+        body: `${hi}\n\nThank you for ${t}. Before we can move it forward, we need the following from you.\n\n1. \n\nWhat you need to do: make these changes, then open your writeup at ${SUBMIT_PAGE()} and send the new version. If anything is unclear, reply to this email.\n\nWhat happens next: we review the new version and write to you again.\n\n${end}`,
       }
     case 'approved':
       return {
         subject: `${t} is approved`,
-        body: `${hi}\n\nGood news. Your ${noun} ${t} is approved. ${kindOf(e.kind).research ? 'It now goes to our publishing step, and we will tell you when it is scheduled.' : 'It will go live on the ODIPA site soon, and we will send you the link when it does.'}\n\nThank you for your work on it.\n\n${end}`,
+        body: `${hi}\n\nGood news. Your ${noun} ${t} is approved.\n\nWhat you need to do: nothing.\n\nWhat happens next: ${kindOf(e.kind).research ? 'it goes to our publishing step, and we will tell you when it is scheduled.' : 'it will go live on the ODIPA site soon, and we will send you the link when it does.'}\n\nThank you for your work on it.\n\n${end}`,
       }
     case 'clarification':
       return {
-        subject: `A question about ${t}`,
-        body: `${hi}\n\nThank you for ${t}. Before we can move it forward we need a little more from you.\n\n${(e.questions || []).length ? e.questions.map((q, n) => `${n + 1}. ${q}`).join('\n') : '1. '}\n\nYou can reply to this email, or open your writeup at ${SUBMIT_PAGE()} and send a new version.\n\n${end}`,
+        subject: `Questions about ${t}`,
+        body: `${hi}\n\nThank you for ${t}. Before we can move it forward, we have a few questions.\n\n${(e.questions || []).length ? e.questions.map((q, n) => `${n + 1}. ${q}`).join('\n') : '1. '}\n\nWhat you need to do: reply to this email with your answers.\n\nWhat happens next: we will use your answers to decide what, if anything, needs to change, and write to you again.\n\n${end}`,
       }
     case 'revised-draft':
       return {
-        subject: `A revised draft of ${t} for your review`,
-        body: `${hi}\n\nWe suggest some edits to ${t}: ${e.revisedChanges || 'wording and link fixes'}. Please check each one, including any suggested sources.\n\nYour revised draft is waiting for you at ${SUBMIT_PAGE()}. We do not send documents by email. Please open the page, read the revised draft, load it into the form if you are happy with it, and send it as your new version. If you disagree with any edit, change it back and tell us why.\n\n${end}`,
+        subject: `Please check the final edits to ${t}`,
+        body: `${hi}\n\nWe have made some small edits to ${t}: ${e.revisedChanges || 'wording and link fixes'}.\n\nWhat you need to do: open ${SUBMIT_PAGE()}, read the revised draft and check each edit, including any suggested sources. If you are happy with it, load it into the form and send it as your new version. If you disagree with an edit, change it back and tell us why. We do not send documents by email.\n\nWhat happens next: we check your new version and, if everything is in order, approve it.\n\n${end}`,
+      }
+    case 'published':
+      return {
+        subject: `${t} is live`,
+        body: `${hi}\n\nYour ${noun} ${t} is now live on the ODIPA site.\n\nHere is the link: [add the link]\n\nWhat you need to do: nothing. You are welcome to share it.\n\nThank you for your work on it.\n\n${end}`,
       }
     default:
       return null

@@ -26,7 +26,8 @@ type Assigned = {
 }
 
 const STEPS = ['submitted', 'in-review', 'changes-requested', 'approved', 'handed-off']
-const STEP_LABELS: Record<string, string> = { submitted: 'Submitted', 'in-review': 'In review', 'changes-requested': 'Changes requested', approved: 'Approved', 'handed-off': 'Handed off' }
+// What each status means for the writer, in plain words.
+const STEP_LABELS: Record<string, string> = { submitted: 'We have it', 'in-review': 'Being reviewed', 'changes-requested': 'Your turn', approved: 'Approved', 'handed-off': 'Being published' }
 const blank = { slug: '', kind: 'article', title: '', author: '', topic: 'Other', summary: '', body: '', sources: '' }
 const LOGIN = '/.auth/login/aad?post_login_redirect_uri=/admin/submit/'
 const LOGOUT = '/.auth/logout?post_logout_redirect_uri=/admin/submit/'

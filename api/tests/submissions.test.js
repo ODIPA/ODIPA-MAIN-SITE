@@ -260,6 +260,8 @@ const piece = {
   r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'resubmit', slug }) })
   assert.strictEqual(r.status, 409, 'an approved piece is locked for the author')
 
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'draft-email', slug, template: 'published' } })
+  assert.strictEqual(r.status, 409, 'no live email before hand-off')
   // Handing off an approved Article makes a draft in the Articles Dashboard. Nothing is published or sent.
   r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-off', slug } })
   assert.strictEqual(r.status, 200)
@@ -267,6 +269,12 @@ const piece = {
   assert.strictEqual(r.body.draftSlug, 'how-to-freeze-your-credit')
   const draft = await A.getArticle(r.body.draftSlug)
   assert(draft && draft.status === 'draft', 'a draft article is created')
+  // The "it is live" email can be drafted only after hand-off, and standard emails say what to do next.
+  const live = await call(admin, 'POST', { key: 'k', body: { action: 'draft-email', slug, template: 'published' } })
+  assert.strictEqual(live.status, 200)
+  assert(emailsOf(slug).some(m => m.status === 'published' && !m.sentAt && /What you need to do:/.test(m.body)))
+  const tplC = S.emailTemplate('changes-requested', { title: 'T', author: 'Amy Ng', kind: 'article' })
+  assert(/What you need to do:/.test(tplC.body) && /What happens next:/.test(tplC.body))
   assert.strictEqual(sent.length, 1)
   r = await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug, status: 'changes-requested' } })
   assert.strictEqual(r.status, 409, 'a handed off writeup is closed')
