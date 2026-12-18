@@ -48,6 +48,340 @@ export interface ResearchRelease {
 export const releases: ResearchRelease[] = [
   // Add new releases at the top.
   {
+    "slug": "ai-coding-assistants-privacy-comparison",
+    "title": "Who Sees Your Code? A Privacy Comparison of AI Coding Assistants",
+    "type": "Research Brief",
+    "date": "2026-12-16",
+    "author": "Bhavesh Sonawane",
+    "summary": "AI coding assistants can read source code, credentials, and customer data, and some of it may leave your computer. This brief compares six tools on consent, retention, data minimization, third-party accountability, and access controls, and ends with a privacy checklist for developers.",
+    "sections": [
+      {
+        "heading": "Introduction",
+        "paragraphs": [
+          "AI coding assistants have changed how developers work. Tools such as GitHub Copilot, Claude Code, OpenAI Codex, Grok Build, and Google Antigravity can navigate repositories, execute commands, and automate complex development tasks.",
+          "These capabilities also raise privacy concerns. For example, when a developer asks an AI assistant to troubleshoot a database connection, the assistant might inspect configuration files and application logs containing database credentials, infrastructure details, or customer information. Depending on its configuration, some of this information may be transmitted to an external service.",
+          "This brief looks at how AI coding assistants handle developer information through five privacy principles: informed consent, retention transparency, data minimization, third-party accountability, and least-privilege access."
+        ]
+      },
+      {
+        "heading": "1. Understanding AI coding assistants and their data practices",
+        "paragraphs": [
+          "AI coding assistants rely on context to give useful answers. How they gather that context depends on how they are used. A standalone chat tool that is not connected to a workspace relies on what the user types in. An assistant built into a developer environment or given access to a project folder can read the codebase for more context. Agentic assistants may also open other folders, run terminal commands, and use connected services.",
+          "Depending on the assistant's configuration and permissions, the information it can access may include source code (proprietary algorithms, business logic, and unpublished software), credentials (API keys, passwords, authentication tokens, and database connection strings), personal information (customer records, employee details, names, and email addresses), operational information (application logs, internal network addresses, and infrastructure configurations), and repository information (file names, project structure, and Git history).",
+          "What is collected and how it is used varies between providers. Subscription types, account settings, and contractual arrangements also affect the protections available to developers.",
+          "GitHub Copilot may transmit prompts, code snippets, and surrounding development context. Individual users can opt out of training on applicable subscriptions, and Business and Enterprise interaction data is excluded from training.",
+          "Claude Code may transmit prompts, accessed file contents, and terminal outputs. Training depends on the user's model-improvement preferences, and commercial use has no training by default.",
+          "OpenAI Codex may transmit prompts, repository context, and command outputs. Personal ChatGPT training preferences apply to individual use, and commercial use has no training by default.",
+          "Grok Build (formerly Cursor) may transmit prompts, code context, and repository information. Privacy Mode prevents code training, and organizations can enforce Privacy Mode.",
+          "Google Antigravity may transmit coding context, interaction data, metadata, and feedback. Interaction data may be used for improvement, subject to settings, and separate commercial terms apply.",
+          "Hermes Agent, an open-source agent, may transmit prompts, file contents, and tool outputs when it uses external models. Training depends on the selected model provider.",
+          "Not every assistant transmits all of these categories, and access to a file does not necessarily mean its contents are uploaded. Coding agents that run on a developer's computer may also rely on remotely hosted AI models."
+        ],
+        "links": [
+          {
+            "label": "GitHub Copilot Trust Center, FAQ",
+            "href": "https://copilot.github.trust.page/faq"
+          },
+          {
+            "label": "Grok Build, Privacy and data",
+            "href": "https://grok.com/help/security-and-privacy/privacy"
+          },
+          {
+            "label": "Anthropic, Claude Code data usage",
+            "href": "https://code.claude.com/docs/en/data-usage"
+          },
+          {
+            "label": "OpenAI, Using Codex with your ChatGPT plan",
+            "href": "https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan"
+          },
+          {
+            "label": "Google, Antigravity Additional Terms of Service",
+            "href": "https://antigravity.google/terms/"
+          },
+          {
+            "label": "Nous Research, Run Hermes locally with Ollama",
+            "href": "https://hermesagent.com/docs/guides/local-ollama-setup"
+          },
+          {
+            "label": "Grok, Cursor is now Grok Build",
+            "href": "https://grok.com/news/cursor-is-now-grok-build"
+          }
+        ]
+      },
+      {
+        "heading": "Informed consent and model training",
+        "paragraphs": [
+          "A paid individual subscription does not necessarily give the same privacy protections as an enterprise account.",
+          "GitHub's April 2026 policy change allows interaction data from applicable individual Copilot subscriptions to be used for model training unless users opt out. Information shared during active Copilot sessions is treated differently from private repository contents stored on GitHub.",
+          "Google's Gemini Developer API also separates unpaid and paid services. Under the unpaid terms, submitted information may be used for model improvement and reviewed by humans, and Google warns against submitting confidential or personal information through these services. Paid API terms exclude prompts and responses from product improvement, although security-related logging may still occur. Regional exceptions apply.",
+          "Feedback submissions can also expose sensitive information. For example, voluntarily submitted Claude Code transcripts may contain source code and other sensitive context and follow separate retention arrangements.",
+          "From a governance perspective, organizations should set approved privacy configurations instead of relying only on individual developers to manage their settings. Developers should understand what information they are authorizing vendors to collect and use before granting access to sensitive projects."
+        ],
+        "links": [
+          {
+            "label": "GitHub, Updates to GitHub Copilot interaction data usage policy",
+            "href": "https://blog.github.com/news-insights/company-news/updates-to-github-copilot-interaction-data-usage-policy/"
+          },
+          {
+            "label": "Anthropic, Claude Code data usage",
+            "href": "https://code.claude.com/docs/en/data-usage"
+          },
+          {
+            "label": "Google, Gemini API Additional Terms of Service",
+            "href": "https://ai.google.dev/gemini-api/terms"
+          }
+        ]
+      },
+      {
+        "heading": "2. Retention transparency: how long is your information stored?",
+        "paragraphs": [
+          "Even when information is excluded from model training, vendors may keep it for conversation history, security monitoring, debugging, or cloud-based development. Retention periods also differ by the type of information collected.",
+          "GitHub Copilot: Business and Enterprise inputs and outputs on supported local interfaces are not retained by default, subject to exceptions. Certain cloud experiences retain chat data for the account's lifetime. GitHub does not specify an equivalent comprehensive retention period for individual Copilot subscriptions in the documentation reviewed.",
+          "Claude Code: consumer coding-session data is kept for 30 days when model improvement is disabled, or up to five years when it is enabled. Standard commercial retention is generally 30 days.",
+          "OpenAI Codex: saved conversations remain until deleted. Deleted conversations are generally removed within 30 days, subject to exceptions. Cloud virtual machine recovery has a separate seven-day default window.",
+          "Grok Build: Cloud Agent snapshots expire after 30 days of inactivity. Conversation transcripts may remain indefinitely by default unless deleted or governed by an enterprise policy.",
+          "Google Antigravity: individual users can request deletion, but the product-specific terms reviewed did not set a comprehensive numerical retention period. Certain third-party models available through Antigravity require telemetry to be enabled and are subject to a 30-day safety-related data retention period by the model provider.",
+          "Hermes Agent: session history is stored locally in self-hosted setups, and automatic pruning is disabled by default.",
+          "These periods apply to different categories of data and should not be read as a ranking of privacy protections.",
+          "Cloud development creates a separate storage issue. Grok Build lets users delete Cloud Agent transcripts and artifacts on demand, while repository snapshots follow a 30-day inactivity lifecycle. OpenAI likewise separates Codex conversation deletion from cloud environment retention. Disconnecting an external application does not automatically delete information that was already part of conversations.",
+          "When assessing a vendor's privacy practices, I would examine conversation histories, hosted repository copies, and local records separately. Knowing how quickly a vendor deletes conversations tells us little about how long other copies of the information remain stored.",
+          "Retention policies explain how long vendors keep information, but they do not address whether that information needed to be collected in the first place."
+        ],
+        "links": [
+          {
+            "label": "GitHub Copilot Trust Center, FAQ",
+            "href": "https://copilot.github.trust.page/faq"
+          },
+          {
+            "label": "Anthropic, Claude Code data usage",
+            "href": "https://code.claude.com/docs/en/data-usage"
+          },
+          {
+            "label": "Google, Antigravity Additional Terms of Service",
+            "href": "https://antigravity.google/terms/"
+          },
+          {
+            "label": "OpenAI, Archiving and deleting Codex chats",
+            "href": "https://help.openai.com/en/articles/20001333-archiving-and-deleting-codex-chats-in-the-chatgpt-app"
+          },
+          {
+            "label": "OpenAI, Using Codex Cloud",
+            "href": "https://help.openai.com/en/articles/20001545-using-codex-cloud"
+          },
+          {
+            "label": "Grok Build, Cloud Agents security overview",
+            "href": "https://docs.grok.com/build/agents-window/cloud-agent/security"
+          },
+          {
+            "label": "GitHub, Upcoming changes to GitHub Copilot policies and billing",
+            "href": "https://blog.github.com/changelog/2026-08-28-upcoming-changes-to-github-copilot-policies-and-billing/"
+          },
+          {
+            "label": "Nous Research, Hermes Agent sessions",
+            "href": "https://hermesagent.com/docs/user-guide/sessions"
+          }
+        ]
+      },
+      {
+        "heading": "3. Data minimization: are assistants collecting more than they need?",
+        "paragraphs": [
+          "Data minimization means collecting only the information needed for a particular purpose. For AI coding assistants, this raises the question of how much repository context is actually needed to complete a development task.",
+          "In July 2026, an independent security researcher publishing as Cereblab reported that an earlier version of Grok Build uploaded entire Git repositories to external cloud storage, including historical contents and files beyond those needed for the immediate task. Disabling model improvement did not prevent these uploads in the tested configuration. Testing on July 13 found that the behavior had stopped after a server-side configuration change.",
+          "Although these findings concern a historical product version, the incident shows three separate privacy questions. What information leaves your computer? How long is that information stored? Can that information be used to improve AI models?",
+          "From a cybersecurity perspective, unnecessary data collection increases the potential impact of a disclosure. Historical Git commits, for example, may contain credentials that developers have already removed from the current version of their code.",
+          "Disabling model training is only one part of protecting developer information. Limiting what an assistant collects matters just as much, particularly when working with confidential repositories."
+        ],
+        "links": [
+          {
+            "label": "The Hacker News, Grok Build uploaded entire Git repositories to xAI storage",
+            "href": "https://thehackernews.com/2026/07/grok-build-uploads-entire-git.html"
+          },
+          {
+            "label": "The Register, Musk promises purge after Grok Build caught sending entire repos to the cloud",
+            "href": "https://www.theregister.com/ai-and-ml/2026/07/14/musk-promises-purge-after-grok-build-caught-sending-entire-repos-to-the-cloud/5271123"
+          }
+        ]
+      },
+      {
+        "heading": "4. Third-party accountability: who else receives your information?",
+        "paragraphs": [
+          "The company that provides an AI coding assistant may be one of several organizations handling developer information. Other recipients may include external model providers, cloud infrastructure providers, analytics services, and connected applications.",
+          "GitHub Copilot and Grok Build support models from multiple providers. Changing the selected model can change which organizations process developer information and the retention arrangements that apply.",
+          "Grok Build has zero-data-retention agreements with many model providers. However, some models require retention for safety-related purposes. Using a developer's own API key also places requests outside the platform's standard zero-data-retention agreements.",
+          "A zero-data-retention commitment that covers model requests may still allow the coding assistant itself to store conversations, repository snapshots, credentials, or operational logs.",
+          "When assessing third-party risk, approving a coding assistant should not automatically mean approving every model or integration available through it. Organizations should also consider which external providers receive their information and what privacy protections those providers offer."
+        ],
+        "links": [
+          {
+            "label": "Grok Build, Privacy and data",
+            "href": "https://grok.com/help/security-and-privacy/privacy"
+          },
+          {
+            "label": "Grok Build, Privacy and data governance",
+            "href": "https://docs.grok.com/build/agents-window/enterprise/privacy-and-data-governance"
+          }
+        ]
+      },
+      {
+        "heading": "Are open-source agents more private?",
+        "paragraphs": [
+          "Hermes Agent, developed by Nous Research, is an open-source alternative that can perform software development tasks, run commands, and work with locally hosted AI models through tools such as Ollama. Three distinctions matter. Open source means the application's code is available for inspection and modification. Self-hosting means the application runs in a developer-controlled environment. Local inference means the underlying AI model processes requests locally.",
+          "A self-hosted Hermes installation connected to an external model provider can still transmit code and sensitive information, and the provider's retention and training policies continue to apply. When both the agent and the model are hosted locally, inference requests can stay on the developer's computer, provided external integrations and outbound services are appropriately restricted.",
+          "Session histories, persistent memories, and backups may still hold sensitive information after tasks are completed. Developers must manage these records and assess the security of installed plugins.",
+          "Local inference can reduce dependence on external providers, although developers take on more responsibility for securing and maintaining the environment themselves."
+        ],
+        "links": [
+          {
+            "label": "Nous Research, Hermes Agent sessions",
+            "href": "https://hermesagent.com/docs/user-guide/sessions"
+          },
+          {
+            "label": "Nous Research, Run Hermes locally with Ollama",
+            "href": "https://hermesagent.com/docs/guides/local-ollama-setup"
+          },
+          {
+            "label": "Nous Research, Hermes Agent security policy",
+            "href": "https://github.com/NousResearch/hermes-agent/blob/main/SECURITY.md"
+          }
+        ]
+      },
+      {
+        "heading": "5. Least-privilege access: can assistants protect your secrets?",
+        "paragraphs": [
+          "Least privilege means giving a system only the access it needs for its intended task. An AI assistant fixing a frontend component, for example, has little reason to access production database credentials.",
+          "AI coding assistants offer several safeguards. File exclusions restrict which files are accessible through supported mechanisms. Secret redaction attempts to recognize and conceal sensitive values. Sandboxing restricts accessible files, commands, and network resources.",
+          "GitHub acknowledges that its content-exclusion mechanisms may not detect indirect access to excluded files through commands or scripts. Grok Build similarly states that terminal commands and connected tools can operate outside its normal file-exclusion controls. Google Antigravity provides a terminal sandbox that is enabled by default, although broader permission settings can reduce isolation.",
+          "Automatic redaction also has limits. A tool might recognize a commonly formatted API key while missing a custom authentication token. A customer's name or email address buried in an application log can be even harder to identify.",
+          "The documentation reviewed does not establish that any of the six products automatically prevents every credential or personal record from reaching an external model.",
+          "Restricting access to sensitive information before an assistant encounters it is better than relying entirely on automatic redaction. In many cases, a sanitized error log or synthetic dataset is enough to reproduce a bug without exposing real customer information."
+        ],
+        "links": [
+          {
+            "label": "GitHub, Content exclusion for Copilot",
+            "href": "https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/content-exclusion"
+          },
+          {
+            "label": "Grok Build, Ignore files",
+            "href": "https://docs.grok.com/build/agents-window/help/customization/ignore-files"
+          },
+          {
+            "label": "Google, Antigravity terminal sandbox",
+            "href": "https://antigravity.google/docs/sandbox/"
+          }
+        ]
+      },
+      {
+        "heading": "A privacy checklist for developers",
+        "paragraphs": [
+          "Before using an AI coding assistant, work through these steps.",
+          "Review your subscription's privacy protections and disable optional model training where appropriate.",
+          "Keep production secrets, private keys, and access tokens outside agent-accessible workspaces.",
+          "Replace personal information and sensitive debugging data with synthetic or redacted values.",
+          "Restrict filesystem access, command execution, network access, and connected services.",
+          "Review external model providers' processing and retention arrangements.",
+          "Inspect repository contents and Git history before starting hosted tasks.",
+          "Delete unnecessary conversations, local memories, and stored records.",
+          "Follow organizational policies when handling proprietary or regulated information.",
+          "Check feedback submissions and diagnostic reports for sensitive information.",
+          "Revoke or rotate exposed credentials and report suspected disclosures.",
+          "AI coding assistants should be treated like any other application that handles confidential information. Before granting access to a project, developers should understand what the assistant can read, where that information goes, how long it remains stored, and who is permitted to use it."
+        ]
+      },
+      {
+        "heading": "Research note",
+        "paragraphs": [
+          "This brief is based on publicly available vendor policies, technical documentation, and independent security research reviewed on December 16, 2026. No independent application or network-traffic testing was conducted. Product features and privacy policies may change. This release is general information, not legal advice."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "GitHub Copilot Trust Center, FAQ",
+        "href": "https://copilot.github.trust.page/faq"
+      },
+      {
+        "label": "Grok Build, Privacy and data",
+        "href": "https://grok.com/help/security-and-privacy/privacy"
+      },
+      {
+        "label": "The Hacker News, Grok Build uploaded entire Git repositories to xAI storage",
+        "href": "https://thehackernews.com/2026/07/grok-build-uploads-entire-git.html"
+      },
+      {
+        "label": "The Register, Musk promises purge after Grok Build caught sending entire repos to the cloud",
+        "href": "https://www.theregister.com/ai-and-ml/2026/07/14/musk-promises-purge-after-grok-build-caught-sending-entire-repos-to-the-cloud/5271123"
+      },
+      {
+        "label": "GitHub, Updates to GitHub Copilot interaction data usage policy",
+        "href": "https://blog.github.com/news-insights/company-news/updates-to-github-copilot-interaction-data-usage-policy/"
+      },
+      {
+        "label": "Anthropic, Claude Code data usage",
+        "href": "https://code.claude.com/docs/en/data-usage"
+      },
+      {
+        "label": "OpenAI, Using Codex with your ChatGPT plan",
+        "href": "https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan"
+      },
+      {
+        "label": "Google, Antigravity Additional Terms of Service",
+        "href": "https://antigravity.google/terms/"
+      },
+      {
+        "label": "Google, Gemini API Additional Terms of Service",
+        "href": "https://ai.google.dev/gemini-api/terms"
+      },
+      {
+        "label": "OpenAI, Archiving and deleting Codex chats",
+        "href": "https://help.openai.com/en/articles/20001333-archiving-and-deleting-codex-chats-in-the-chatgpt-app"
+      },
+      {
+        "label": "OpenAI, Using Codex Cloud",
+        "href": "https://help.openai.com/en/articles/20001545-using-codex-cloud"
+      },
+      {
+        "label": "Grok Build, Cloud Agents security overview",
+        "href": "https://docs.grok.com/build/agents-window/cloud-agent/security"
+      },
+      {
+        "label": "GitHub, Upcoming changes to GitHub Copilot policies and billing",
+        "href": "https://blog.github.com/changelog/2026-08-28-upcoming-changes-to-github-copilot-policies-and-billing/"
+      },
+      {
+        "label": "Nous Research, Hermes Agent sessions",
+        "href": "https://hermesagent.com/docs/user-guide/sessions"
+      },
+      {
+        "label": "Grok Build, Privacy and data governance",
+        "href": "https://docs.grok.com/build/agents-window/enterprise/privacy-and-data-governance"
+      },
+      {
+        "label": "Nous Research, Run Hermes locally with Ollama",
+        "href": "https://hermesagent.com/docs/guides/local-ollama-setup"
+      },
+      {
+        "label": "Nous Research, Hermes Agent security policy",
+        "href": "https://github.com/NousResearch/hermes-agent/blob/main/SECURITY.md"
+      },
+      {
+        "label": "GitHub, Content exclusion for Copilot",
+        "href": "https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/content-exclusion"
+      },
+      {
+        "label": "Grok Build, Ignore files",
+        "href": "https://docs.grok.com/build/agents-window/help/customization/ignore-files"
+      },
+      {
+        "label": "Google, Antigravity terminal sandbox",
+        "href": "https://antigravity.google/docs/sandbox/"
+      },
+      {
+        "label": "Grok, Cursor is now Grok Build",
+        "href": "https://grok.com/news/cursor-is-now-grok-build"
+      }
+    ]
+  },
+  {
     "slug": "privacy-digest-2026-12",
     "title": "Privacy Digest, December 2026: Medical Records Deadline, Meta and Tinder Fines, AI Chatbot Laws",
     "type": "Privacy Digest",
