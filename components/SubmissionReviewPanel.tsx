@@ -32,6 +32,10 @@ export async function downloadReleasePatch(post: (body: object) => Promise<{ fil
   a.href = url; a.download = d.filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
 }
 
+const MAIL_LABELS: Record<string, string> = {
+  submitted: 'the receipt', 'in-review': 'the in-review notice', 'changes-requested': 'changes', approved: 'approval',
+  feedback: 'review feedback', clarification: 'questions', 'revised-draft': 'the revised draft', published: 'the "it is live" notice',
+}
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 
 type Props = {
@@ -82,14 +86,20 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   const draftClarification = () => run(async () => {
     await post({ action: 'draft-email' })
     await reload()
-    setMsg('A question email is drafted in step 1, built from the review\'s questions. Edit it, then press Send to author. Nothing is sent yet.')
+    setMsg('A questions email is drafted in step 1, built from the review\'s questions. Edit it, then press Send to author. Nothing is sent yet.')
+  })
+
+  const draftPublished = () => run(async () => {
+    await post({ action: 'draft-email', template: 'published' })
+    await reload()
+    setMsg('An "it is live" email is drafted in step 5. Add the link to the live page, then press Send to author. Nothing is sent yet.')
   })
 
   const shareRevised = () => run(async () => {
     if (!window.confirm('Show the revised draft to the author on their page and draft an email that points them to it? The email is not sent until you press Send.')) return
     await post({ action: 'share-revised' })
     await reload()
-    setMsg('The revised draft is on the author\'s page. The email telling them is drafted in step 4 and waits for you.')
+    setMsg('The revised draft is on the author\'s page. The email telling them is drafted in step 3 and waits for you.')
   })
 
   const exportFile = () => run(async () => {
@@ -121,39 +131,40 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   const needsReviewer = !!row.reviewer && row.reviewerDecision !== 'approved'
 
   // Which step an author email belongs to, so each draft sits beside the action that made it.
+  // Step 1 holds everything that asks the writer for something. Receipts and notices sit there too.
   const stepOf = (m: AuthorEmail) => {
-    if (m.status === 'changes-requested') return 2
-    if (m.status === 'revised-draft') return 4
-    if (m.status === 'approved') return 6
-    if (m.status === 'feedback') return row.recommendation === 'approve' ? 6 : 2
+    if (m.status === 'revised-draft') return 3
+    if (m.status === 'approved' || m.status === 'published') return m.status === 'published' ? 5 : 4
+    if (m.status === 'feedback' && row.recommendation === 'approve') return 4
     return 1
   }
   const version = Number(row.version || 1)
-  const wasSent = (n: number) => sent.some(m => stepOf(m) === n)
-  // Only a sent question email finishes step 1. The receipt and in-review notices also sit there.
-  const asked = sent.some(m => m.status === 'clarification')
   const reviewed = !!row.reviewNotes && Number(row.reviewedVersion) === version
-  // The step that needs attention now. 8 means every step is finished.
-  const current = review === 'handed-off' ? 8
-    : review === 'approved' ? 7
-    : review === 'changes-requested' ? (waiting.some(m => stepOf(m) === 2) ? 2 : 3)
-    : review === 'submitted' ? (version > 1 ? 3 : 1)
-    : (row.questions || []).length > 0 && !asked && version === 1 ? 1
-    : row.recommendation === 'request-changes' ? 2
-    : row.hasRevised && !row.revisedSharedAt ? 4
-    : needsReviewer ? 5
-    : 6
+  // An email that asks the writer for answers or changes, sent since the review of this version.
+  const asksWriter = (m: AuthorEmail) => ['clarification', 'changes-requested'].includes(m.status) || (m.status === 'feedback' && row.recommendation !== 'approve')
+  const asked = sent.some(m => asksWriter(m) && m.sentAt >= (row.reviewedAt || ''))
+  const hasQuestions = (row.questions || []).length > 0
+  // The step that needs attention now. 6 means every step is finished.
+  const current = review === 'handed-off' ? 6
+    : review === 'approved' ? 5
+    : review === 'changes-requested' ? (waiting.some(m => stepOf(m) === 1 && asksWriter(m)) ? 1 : 2)
+    : review === 'submitted' ? (version > 1 ? 2 : 1)
+    : (row.recommendation === 'request-changes' || (hasQuestions && version === 1)) && !asked ? 1
+    : asked && row.recommendation === 'request-changes' ? 2
+    : row.hasRevised && !row.revisedSharedAt ? 3
+    : 4
   const done: Record<number, boolean> = {
-    1: asked, 2: wasSent(2), 3: version > 1 && current > 3, 4: !!row.revisedSharedAt,
-    5: row.reviewerDecision === 'approved', 6: review === 'approved' || live, 7: live,
+    1: asked || version > 1, 2: version > 1 && current > 2, 3: !!row.revisedSharedAt,
+    4: review === 'approved' || live, 5: live,
   }
 
+  const mailLabel = (m: AuthorEmail) => MAIL_LABELS[m.status] || m.status
   const emailBox = (m: AuthorEmail) => {
     const d = drafts[m.id] || { subject: m.subject, body: m.body }
     const setD = (k: 'subject' | 'body') => (e: { target: { value: string } }) => setDrafts(x => ({ ...x, [m.id]: { ...d, [k]: e.target.value } }))
     return (
       <div key={m.id} className="border border-slate-200 rounded-lg p-3 space-y-2 bg-white">
-        <p className="font-mono text-[11px] text-slate-500">Email not sent yet · for {REVIEW_LABELS[m.status] || (m.status === 'feedback' ? 'review feedback' : m.status === 'clarification' ? 'a question' : m.status === 'revised-draft' ? 'the revised draft' : m.status)} · drafted {fmt(m.createdAt)} · to {row.submittedBy}</p>
+        <p className="font-mono text-[11px] text-slate-500">Email not sent yet · for {mailLabel(m)} · drafted {fmt(m.createdAt)} · to {row.submittedBy}</p>
         <input aria-label="Email subject" value={d.subject} onChange={setD('subject')} className={field} />
         <textarea aria-label="Email message" value={d.body} onChange={setD('body')} rows={7} className={field} />
         <div className="flex flex-wrap gap-3">
@@ -168,6 +179,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
     const mails = waiting.filter(m => stepOf(m) === n)
     const past = sent.filter(m => stepOf(m) === n)
     const state = n === current ? 'Do this now' : done[n] ? 'Done' : n < current ? 'Skipped' : 'Later'
+    const several = n === 1 && mails.filter(asksWriter).length > 1
     return (
       <li aria-current={n === current ? 'step' : undefined}>
         <details key={`${row.slug}-${n}-${n === current}`} open={n === current} className={`rounded-lg border ${n === current ? 'border-navy border-2' : 'border-slate-200'}`}>
@@ -179,6 +191,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           </summary>
           <div className="px-3 pb-3 space-y-3">
             {children}
+            {several && <p className="text-[12px] text-amber-800">More than one email is waiting here. Send one and discard the others, so the writer gets a single message that asks for one thing.</p>}
             {mails.map(emailBox)}
             {past.length > 0 && <ul className="text-[12px] text-slate-600">{past.map(m => <li key={m.id}>Sent {fmt(m.sentAt)} · {m.subject}</li>)}</ul>}
           </div>
@@ -205,30 +218,27 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
       </details>
 
       <ol className="space-y-2" aria-label="Review steps, in order">
-        {step(1, 'Ask questions', <>
-          {(row.questions || []).length > 0
+        {step(1, 'Ask the writer for answers and changes', <>
+          {hasQuestions
             ? <div className={note}><p className="font-semibold text-navy mb-1">Questions from the review</p><ol className="list-decimal ml-5 space-y-0.5">{(row.questions || []).map((q, n) => <li key={n}>{q}</li>)}</ol></div>
-            : <p className={note}>The review has no questions. Draft your own, or go on to the next step.</p>}
+            : <p className={note}>The review has no questions for the writer.</p>}
+          <p className={note}>Send one email that asks for everything you need, then move the piece to the writer. Edit the draft first.</p>
           {!live && <div className="flex flex-wrap gap-3">
-            <button onClick={draftClarification} disabled={busy} className={secondary}>Draft a question email</button>
+            {['submitted', 'in-review'].includes(review) && <button onClick={() => move('changes-requested')} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>Ask for changes, writer's turn</button>}
+            <button onClick={draftClarification} disabled={busy} className={secondary}>Draft a questions-only email</button>
             {review === 'submitted' && <button onClick={() => move('in-review')} disabled={busy} className={secondary}>Mark in review</button>}
           </div>}
         </>)}
 
-        {step(2, 'Ask for changes', <>
-          <p className={note}>After the writer answers, ask for the changes. Edit the email before you send it.</p>
-          {['submitted', 'in-review', 'approved'].includes(review) && <button onClick={() => move('changes-requested')} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>Request changes</button>}
-        </>)}
-
-        {step(3, 'Writer makes the changes', <p className={note}>
-          {review === 'changes-requested' ? `Waiting for the writer to send a new version from the submit page.`
+        {step(2, 'The writer revises', <p className={note}>
+          {review === 'changes-requested' ? 'Waiting for the writer to send a new version from the submit page. Nothing to do until they do.'
             : review === 'submitted' && version > 1 ? 'The new version is in and waits for the automatic review.'
             : version > 1 ? `The writer sent version ${version}.`
-            : 'The writer has not been asked to send a new version.'}
+            : 'The writer has not been asked for a new version.'}
         </p>)}
 
-        {step(4, 'Draft the revised publication', <>
-          <p className={note}>{row.hasRevised ? `A revised draft is ready: ${row.revisedChanges || 'small fixes'}. ${row.revisedSharedAt ? `Shared with the writer ${fmt(row.revisedSharedAt)}.` : 'The writer does not see it until you share it.'}` : 'There is no revised draft. The automatic review makes one only when it fixes something.'}</p>
+        {step(3, 'Check the final edits with the writer', <>
+          <p className={note}>{row.hasRevised ? `A revised draft is ready: ${row.revisedChanges || 'small fixes'}. ${row.revisedSharedAt ? `Shared with the writer ${fmt(row.revisedSharedAt)}.` : 'The writer does not see it until you share it. Skip this step if the edits are not needed.'}` : 'There is no revised draft, so you can skip this step. The automatic review makes one only when it fixes something.'}</p>
           {(row.revisedEdits || []).length > 0 && (
             <details className="text-[13px]">
               <summary className="cursor-pointer text-navy">Wording edits in the revised draft ({(row.revisedEdits || []).length})</summary>
@@ -237,42 +247,40 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           )}
           <div className="flex flex-wrap gap-3">
             {row.hasRevised && !row.revisedSharedAt && ['in-review', 'changes-requested'].includes(review) && <button onClick={shareRevised} disabled={busy} className={secondary}>Share the revised draft with the writer</button>}
-            {['in-review', 'approved'].includes(review) && <button onClick={exportFile} disabled={busy} className={secondary}>Download for the research intake task</button>}
+            {['in-review', 'approved'].includes(review) && !isArticle && row.research && <button onClick={exportFile} disabled={busy} className={secondary}>Download for the research intake task</button>}
           </div>
-          {row.kind && !isArticle && <p className="text-[12px] text-slate-500">This is a {row.kindLabel}. Download it for the research intake task, and publish it once you have approved it there.</p>}
+          {row.research && <p className="text-[12px] text-slate-500">This is a {row.kindLabel}. Download it for the research intake task and approve it there before you approve it here.</p>}
           {row.exportedAt && <p className="text-[12px] text-slate-500">Downloaded {fmt(row.exportedAt)}.</p>}
         </>)}
 
-        {step(5, 'Ask for approval', <>
-          <p className={note}>Optional. Ask a second reviewer to approve, for example for legal pieces.</p>
-          <div className="flex flex-wrap items-end gap-3">
+        {step(4, 'Approve', <>
+          <p className={note}>Optional: ask a second reviewer to approve first, for example for legal pieces. Approve unlocks when they do, or when you remove them.</p>
+          {!live && <div className="flex flex-wrap items-end gap-3">
             <input aria-label="Second reviewer's odipa.org email" value={reviewer} onChange={e => setReviewer(e.target.value)} placeholder="firstname.lastname@odipa.org" className={`${field} max-w-xs`} />
             <button onClick={() => assign(reviewer.trim())} disabled={busy || !reviewer.trim() || reviewer.trim().toLowerCase() === row.reviewer} className={secondary}>Assign</button>
             {row.reviewer && <button onClick={() => assign('')} disabled={busy} className={`${btn} border border-slate-300 text-slate-600`}>Remove</button>}
-          </div>
+          </div>}
           {row.reviewer && (
             <p className={note}>
               {row.reviewerDecision === 'approved' ? `${row.reviewer} approved it ${fmt(row.reviewerAt)}.` : row.reviewerDecision === 'changes' ? `${row.reviewer} asked for changes ${fmt(row.reviewerAt)}.` : `Waiting on ${row.reviewer}.`}
               {row.reviewerNote && <span className="block whitespace-pre-wrap mt-1 bg-slate-50 border border-slate-200 rounded-lg p-2">{row.reviewerNote}</span>}
             </p>
           )}
-        </>)}
-
-        {step(6, 'Approve', <>
           {['submitted', 'in-review'].includes(review) && <button onClick={() => move('approved')} disabled={busy || needsReviewer} className={`${btn} bg-navy text-white`}>Approve</button>}
-          {needsReviewer && ['submitted', 'in-review'].includes(review) && <p className="text-[12px] text-amber-800">Approve unlocks when the second reviewer approves, or remove them.</p>}
           {(review === 'approved' || live) && <p className={note}>Approved.</p>}
           {review === 'changes-requested' && <p className={note}>Approve once the writer has sent the changes.</p>}
         </>)}
 
-        {step(7, 'Publish', <>
+        {step(5, 'Publish', <>
           {live
             ? <p className={note}>Handed off {fmt(row.handedOffAt)}{row.handedOffSlug ? `. Publish its draft article, ${row.handedOffSlug}, from the Articles Dashboard.` : ' to the research release process.'}</p>
-            : <p className={note}>{isArticle ? 'Hand it off to create a draft in the Articles Dashboard, then publish it there.' : row.research ? 'Download the release patch, then hand it off. It goes live when its pull request is approved and merged.' : 'Hand it off once it has been through the research release process.'}</p>}
+            : <p className={note}>{isArticle ? 'Hand it off to create a draft in the Articles Dashboard, then publish it there.' : row.research ? 'Download the release patch, then hand it off. It goes live when its pull request is approved and merged.' : 'Hand it off once it is ready.'}</p>}
           <div className="flex flex-wrap gap-3">
             {row.research && review === 'approved' && <button onClick={() => run(async () => { await downloadReleasePatch(post); setMsg('Release patch downloaded. Put it in Documents/odipapatches.') })} disabled={busy} className={secondary}>Download release patch</button>}
             {review === 'approved' && <button onClick={handOff} disabled={busy || needsReviewer} className={`${btn} bg-gold text-navy`}>Hand off</button>}
+            {live && <button onClick={draftPublished} disabled={busy} className={secondary}>Draft the "it is live" email</button>}
           </div>
+          {live && <p className="text-[12px] text-slate-500">Add the link to the live page before you send it.</p>}
         </>)}
       </ol>
     </div>
