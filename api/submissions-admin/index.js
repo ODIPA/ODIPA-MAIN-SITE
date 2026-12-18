@@ -101,6 +101,7 @@ module.exports = async function handler(context, req) {
         const subject = String(b.subject || m.subject).replace(/\s+/g, ' ').trim().slice(0, 200)
         const body = String(b.body || m.body).slice(0, 4000)
         if (!subject || !body.trim()) return respond(context, 400, { error: 'The email needs a subject and a message.' })
+        if (body.includes('[add the link]')) return respond(context, 400, { error: 'Add the link to the live page before you send this email.' })
         const team = (process.env.SUBMISSIONS_REPLY_TO || 'info@odipa.org').trim()
         const copyTo = (process.env.EMAIL_COPY_TO || team).trim()
         await sendHtmlEmail({

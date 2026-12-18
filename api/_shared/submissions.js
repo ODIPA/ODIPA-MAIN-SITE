@@ -102,7 +102,7 @@ function emailTemplate(status, e) {
     case 'revised-draft':
       return {
         subject: `Please check the final edits to ${t}`,
-        body: `${hi}\n\nWe have made some small edits to ${t}: ${e.revisedChanges || 'wording and link fixes'}.\n\nWhat you need to do: open ${SUBMIT_PAGE()}, read the revised draft and check each edit, including any suggested sources. If you are happy with it, load it into the form and send it as your new version. If you disagree with an edit, change it back and tell us why. We do not send documents by email.\n\nWhat happens next: once we have your new version, we approve it.\n\n${end}`,
+        body: `${hi}\n\nWe have made some small edits to ${t}: ${e.revisedChanges || 'wording and link fixes'}.\n\nWhat you need to do: open ${SUBMIT_PAGE()}, read the revised draft and check each edit, including any suggested sources. If you are happy with it, load it into the form and send it as your new version. If you disagree with an edit, change it back and tell us why. We do not send documents by email.\n\nWhat happens next: we check your new version and, if everything is in order, approve it.\n\n${end}`,
       }
     case 'published':
       return {

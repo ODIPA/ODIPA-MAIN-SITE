@@ -145,7 +145,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   const asked = sent.some(m => asksWriter(m) && m.sentAt >= (row.reviewedAt || ''))
   const hasQuestions = (row.questions || []).length > 0
   // The step that needs attention now. 6 means every step is finished.
-  const current = review === 'handed-off' ? 6
+  const current = review === 'handed-off' ? (waiting.some(m => stepOf(m) === 5) ? 5 : 6)
     : review === 'approved' ? 5
     : review === 'changes-requested' ? (waiting.some(m => stepOf(m) === 1 && asksWriter(m)) ? 1 : 2)
     : review === 'submitted' ? (version > 1 ? 2 : 1)
@@ -224,7 +224,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
             : <p className={note}>The review has no questions for the writer.</p>}
           <p className={note}>Send one email that asks for everything you need, then move the piece to the writer. Edit the draft first.</p>
           {!live && <div className="flex flex-wrap gap-3">
-            {['submitted', 'in-review'].includes(review) && <button onClick={() => move('changes-requested')} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>Ask for changes, writer's turn</button>}
+            {['submitted', 'in-review', 'approved'].includes(review) && <button onClick={() => move('changes-requested')} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>Ask for changes, writer's turn</button>}
             <button onClick={draftClarification} disabled={busy} className={secondary}>Draft a questions-only email</button>
             {review === 'submitted' && <button onClick={() => move('in-review')} disabled={busy} className={secondary}>Mark in review</button>}
           </div>}
@@ -247,9 +247,9 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           )}
           <div className="flex flex-wrap gap-3">
             {row.hasRevised && !row.revisedSharedAt && ['in-review', 'changes-requested'].includes(review) && <button onClick={shareRevised} disabled={busy} className={secondary}>Share the revised draft with the writer</button>}
-            {['in-review', 'approved'].includes(review) && !isArticle && row.research && <button onClick={exportFile} disabled={busy} className={secondary}>Download for the research intake task</button>}
+            {['in-review', 'approved'].includes(review) && !isArticle && <button onClick={exportFile} disabled={busy} className={secondary}>Download for the research intake task</button>}
           </div>
-          {row.research && <p className="text-[12px] text-slate-500">This is a {row.kindLabel}. Download it for the research intake task and approve it there before you approve it here.</p>}
+          {!isArticle && <p className="text-[12px] text-slate-500">This is a {row.kindLabel}. Download it for the research intake task and approve it there before you approve it here.</p>}
           {row.exportedAt && <p className="text-[12px] text-slate-500">Downloaded {fmt(row.exportedAt)}.</p>}
         </>)}
 
