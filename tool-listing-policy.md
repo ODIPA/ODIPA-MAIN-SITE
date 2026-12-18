@@ -1,12 +1,14 @@
 # ODIPA Tool Listing Policy
 
-**Community Privacy Tools Directory · Version 1.0 · August 2026**
+**Community Privacy Tools Directory · Version 1.1 · December 2026**
 
 This policy defines how tools enter, appear in, and move between the statuses of ODIPA's Community Privacy Tools directory. It exists so that every badge on our site means the same thing to every visitor, and so that submitters know exactly what to expect. Listing is always at ODIPA's discretion, is never sold, and is never a substitute for a submitter's own security practices.
 
 ## What every listing requires
 
 All tools in the directory, at any tier, must be open source under a recognized open source license, with the complete source code publicly available for inspection. The submitter must disclose any affiliation with the tool, agree to our community standards, and consent to the specific status the tool will be listed under. A tool can be removed from the directory at any time if it no longer meets the requirements of its tier, if the project is abandoned, or if ODIPA determines that continued listing could mislead or harm users. We do not accept payment or other consideration for any listing decision.
+
+A tool must directly help individuals protect, understand or control their own personal information. The person who benefits should be able to use the tool, or the tool should protect their information without depending on someone else's choice to use it. Tools built for organizations, such as compliance or marketing aids, are not eligible unless they directly protect the data of the people they affect. The submitter must explain this benefit on the submission form.
 
 ## Tier 1. Approved
 
