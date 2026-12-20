@@ -113,6 +113,12 @@ module.exports = async function handler(context, req) {
           plainText: `${body}\n\nReplies reach our team at ${team}.`,
         })
         Object.assign(m, { subject, body, sentAt: new Date().toISOString(), discardedAt: '' })
+        // Sending the questions email is what puts the questions on the writer's page.
+        if (Array.isArray(m.qids) && m.qids.length) {
+          const qa = S.qaList(ent)
+          for (const q of qa) if (m.qids.includes(q.id) && !q.askedAt) q.askedAt = m.sentAt
+          await store.patch(ent.rowKey, { qa: S.packQa(qa) })
+        }
       }
       await store.patch(ent.rowKey, { emails: S.packEmails(emails) })
       return respond(context, 200, { ok: true })
@@ -123,12 +129,44 @@ module.exports = async function handler(context, req) {
       const which = b.template === 'published' ? 'published' : 'clarification'
       if (which === 'clarification' && ent.review === 'handed-off') return respond(context, 409, { error: 'This one is already handed off.' })
       if (which === 'published' && ent.review !== 'handed-off') return respond(context, 409, { error: 'Hand it off first.' })
-      const tpl = S.emailTemplate(which, Object.assign({}, ent, { questions: S.parseList(ent.authorQuestions) }))
+      // Questions to ask: everything not yet put to the writer, from the review or added by hand.
+      const qa = S.qaList(ent)
+      let qids = []
+      if (which === 'clarification') {
+        const have = new Set(qa.map(q => q.text))
+        for (const t of S.parseList(ent.authorQuestions)) if (!have.has(t)) qa.push({ id: S.newId(), text: t, source: 'review', askedAt: '', answer: '', answeredAt: '', resolvedAt: '' })
+        qids = qa.filter(q => !q.askedAt).map(q => q.id)
+      }
+      const tpl = S.emailTemplate(which, Object.assign({}, ent, { questions: qa.filter(q => qids.includes(q.id)).map(q => q.text) }))
       const subject = String(b.subject || tpl.subject).replace(/\s+/g, ' ').trim().slice(0, 200)
       const body = String(b.body || tpl.body).slice(0, 4000)
       const emails = S.parseList(ent.emails)
-      emails.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, status: which, subject, body, createdAt: new Date().toISOString(), sentAt: '', discardedAt: '' })
-      await store.patch(ent.rowKey, { emails: S.packEmails(emails) })
+      emails.push({ id: S.newId(), status: which, subject, body, createdAt: new Date().toISOString(), sentAt: '', discardedAt: '', qids })
+      await store.patch(ent.rowKey, { emails: S.packEmails(emails), qa: S.packQa(qa) })
+      return respond(context, 200, { ok: true })
+    }
+
+    if (action === 'add-question' || action === 'remove-question' || action === 'resolve-question') {
+      const qa = S.qaList(ent)
+      const now = new Date().toISOString()
+      if (action === 'add-question') {
+        const text = S.trim(b.text, 500)
+        if (!text) return respond(context, 400, { error: 'Type the question.' })
+        qa.push({ id: S.newId(), text, source: 'admin', askedAt: '', answer: '', answeredAt: '', resolvedAt: '' })
+        await store.patch(ent.rowKey, { qa: S.packQa(qa) })
+        return respond(context, 200, { ok: true })
+      }
+      const q = qa.find(x => x.id === String(b.id || ''))
+      if (!q) return respond(context, 404, { error: 'Question not found' })
+      if (action === 'remove-question') {
+        if (q.askedAt) return respond(context, 409, { error: 'The writer has already been asked this one. Mark it resolved instead.' })
+        await store.patch(ent.rowKey, { qa: S.packQa(qa.filter(x => x !== q)) })
+        return respond(context, 200, { ok: true })
+      }
+      q.resolvedAt = now
+      const thread = S.threadList(ent)
+      thread.push({ id: S.newId(), at: now, by: 'admin', kind: 'resolved', audience: 'all', text: `Resolved: ${q.text}` })
+      await store.patch(ent.rowKey, { qa: S.packQa(qa), thread: S.packThread(thread) })
       return respond(context, 200, { ok: true })
     }
 

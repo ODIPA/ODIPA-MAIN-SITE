@@ -29,6 +29,7 @@ const { respond, sendHtmlEmail } = require('../_shared/mailer')
 const A = require('../_shared/articles')
 const S = require('../_shared/submissions')
 const store = require('../_shared/submissionStore')
+const { notifyTeam } = require('../_shared/submissionNotify')
 const { reviewSubmission, startFactCheck, collectFactCheck, dropFactCheck } = require('../_shared/submissionReview')
 
 const RETENTION_DAYS = 30
@@ -112,6 +113,27 @@ module.exports = async function handler(context, req) {
         await store.patch(e.rowKey, Object.assign(move, { reviewedVersion: 0, reviewAttempts: 0 }))
       }
       return respond(context, 200, { ok: true, dryRun: false, redone: unchecked.length, skipped })
+    }
+
+    // Reminders: when the writer has had open questions for 7 days, draft a reminder email.
+    // It is drafted only, and waits for an admin to press Send. One per week at most.
+    if (b.remind === true) {
+      const cutoff = Date.now() - S.REMIND_DAYS * 86400000
+      let drafted = 0
+      for (const e of await S.listSubmissions()) {
+        if (e.review === 'handed-off') continue
+        const open = S.qaList(e).filter(q => q.askedAt && !q.answer && !q.resolvedAt)
+        if (!open.length || Date.parse(open.reduce((a, q) => (q.askedAt < a ? q.askedAt : a), open[0].askedAt)) > cutoff) continue
+        if (e.reminderDraftedAt && Date.parse(e.reminderDraftedAt) > cutoff) continue
+        const tpl = S.emailTemplate('reminder', Object.assign({}, e, { questions: open.map(q => q.text) }))
+        const now = new Date().toISOString()
+        const emails = S.parseList(e.emails)
+        emails.push({ id: S.newId(), status: 'reminder', subject: tpl.subject, body: tpl.body, createdAt: now, sentAt: '', discardedAt: '' })
+        await store.patch(e.rowKey, { emails: S.packEmails(emails), reminderDraftedAt: now })
+        drafted++
+      }
+      if (drafted) await notifyTeam(context, 'reminders', `ODIPA submissions: ${drafted} reminder${drafted === 1 ? '' : 's'} to send`, `${drafted} writer${drafted === 1 ? ' has' : 's have'} had open questions for more than ${S.REMIND_DAYS} days. A reminder is drafted on each card and waits for you to press Send.\n\nOpen https://www.odipa.org/admin/submissions/`)
+      return respond(context, 200, { ok: true, drafted })
     }
 
     if (b.nudge === true) {

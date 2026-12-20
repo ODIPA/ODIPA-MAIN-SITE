@@ -496,5 +496,72 @@ const piece = {
   r = await call(reviewer, 'POST', { key: 'k', body: { limit: 2 } })
   assert(r.body.pending.includes(fb), 'it is fact checked again')
 
+  // Questions and answers: one place, tracked, and nothing sent without an admin.
+  process.env.INQUIRY_NUDGE_EMAIL = 'team@odipa.org'
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Answer Flow', sources: 'A | https://a.org/x' }) })
+  const qs = r.body.slug
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: qs, status: 'in-review' } })
+  await store.patch(qs, { authorQuestions: JSON.stringify(['Where is the order published?', 'Who reviewed the numbers?']) })
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'draft-email', slug: qs } })
+  assert.strictEqual(r.status, 200)
+  const qmail = emailsOf(qs).find(m => m.status === 'clarification')
+  assert(qmail.qids.length === 2 && /type your answer under each question/.test(qmail.body), 'the email sends the writer to their page')
+  r = await call(submissions, 'GET', { as: AMY })
+  const seen = () => r.body.submissions.find(x => x.slug === qs)
+  assert.deepStrictEqual(seen().questions, [], 'questions are not on the writer\'s page before the email is sent')
+  r = await call(submissions, 'POST', { as: AMY, body: { action: 'answer', slug: qs, answers: [{ id: qmail.qids[0], text: 'Too early' }] } })
+  assert.strictEqual(r.status, 400)
+  await call(admin, 'POST', { key: 'k', body: { action: 'send-email', slug: qs, id: qmail.id } })
+  r = await call(submissions, 'GET', { as: AMY })
+  assert.strictEqual(seen().questions.length, 2)
+  assert.strictEqual(seen().nextStep, 'answer')
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'answer', slug: qs, answers: [{ id: qmail.qids[0], text: 'Not mine' }] } })
+  assert.strictEqual(r.status, 404, 'only the writer can answer')
+  const teamBefore = sent.length
+  r = await call(submissions, 'POST', { as: AMY, body: { action: 'answer', slug: qs, answers: [{ id: qmail.qids[0], text: 'The state attorney general site.' }] } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(row(qs).review, 'in-review', 'answering does not restart the review')
+  assert(sent.length === teamBefore + 1 && sent[sent.length - 1].to === 'team@odipa.org' && /Writer answered/.test(sent[sent.length - 1].subject), 'the team is told, nobody else')
+  r = await call(admin, 'GET', { key: 'k' })
+  const adminRow = r.body.submissions.find(x => x.slug === qs)
+  assert.deepStrictEqual([adminRow.answersWaiting, adminRow.unanswered], [1, 1])
+  assert(adminRow.timeline.some(t => t.by === 'writer' && /attorney general/.test(t.text)))
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'resolve-question', slug: qs, id: qmail.qids[0] } })
+  assert.strictEqual(r.status, 200)
+  r = await call(submissions, 'POST', { as: AMY, body: { action: 'answer', slug: qs, answers: [{ id: qmail.qids[0], text: 'Changed my mind' }] } })
+  assert.strictEqual(r.status, 400, 'a resolved question takes no more answers')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'add-question', slug: qs, text: 'Any other source?' } })
+  const withNew = S.qaList(row(qs))
+  const fresh = withNew.find(q => q.text === 'Any other source?')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'remove-question', slug: qs, id: qmail.qids[1] } })
+  assert.strictEqual(r.status, 409, 'a question already asked cannot be removed')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'remove-question', slug: qs, id: fresh.id } })
+  assert.strictEqual(r.status, 200)
+
+  // A new version carries the writer's note into the conversation.
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: qs, status: 'changes-requested' } })
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'resubmit', slug: qs, title: 'Answer Flow', sources: 'A | https://a.org/x', note: 'Fixed the link' }) })
+  assert.strictEqual(r.status, 200)
+  r = await call(submissions, 'GET', { as: AMY })
+  assert(seen().timeline.some(t => t.by === 'writer' && /Sent version 2: Fixed the link/.test(t.text)))
+
+  // A second reviewer's note is in the team's timeline and never the writer's.
+  await store.patch(qs, { thread: JSON.stringify([...S.threadList(row(qs)), { id: 'z', at: new Date().toISOString(), by: 'reviewer', kind: 'note', audience: 'team', text: 'Second reviewer approved it' }]) })
+  assert(S.timelineFor(row(qs), 'team').some(t => /Second reviewer approved/.test(t.text)))
+  assert(!S.timelineFor(row(qs), 'all').some(t => /Second reviewer approved/.test(t.text)))
+
+  // Reminders are drafted after 7 days of silence, once a week, and never sent.
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Quiet Writer', sources: 'A | https://a.org/x' }) })
+  const quiet = r.body.slug
+  await store.patch(quiet, { qa: S.packQa([{ id: 'q1', text: 'Which law?', source: 'admin', askedAt: new Date(Date.now() - 8 * 86400000).toISOString(), answer: '', answeredAt: '', resolvedAt: '' }]) })
+  const sentBefore = sent.length
+  r = await call(reviewer, 'POST', { key: 'k', body: { remind: true } })
+  assert.strictEqual(r.body.drafted, 1)
+  const rem = emailsOf(quiet).find(m => m.status === 'reminder')
+  assert(rem && !rem.sentAt && /Which law\?/.test(rem.body))
+  assert(sent.slice(sentBefore).every(m => m.to === 'team@odipa.org'), 'a reminder is never sent to the writer')
+  r = await call(reviewer, 'POST', { key: 'k', body: { remind: true } })
+  assert.strictEqual(r.body.drafted, 0, 'not again within a week')
+
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })

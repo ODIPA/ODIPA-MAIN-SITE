@@ -66,6 +66,52 @@ function packEmails(list) {
   return json
 }
 
+const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+const REMIND_DAYS = 7
+const MAX_ANSWER = 3000
+
+/** The questions put to the writer: { id, text, source, askedAt ('' until the email is sent), answer, answeredAt, resolvedAt }. */
+const qaList = e => parseList(e.qa)
+const packQa = list => JSON.stringify(list.slice(-40))
+/** Notes and answers that are not in the email list or the status history. */
+const threadList = e => parseList(e.thread)
+function packThread(list) {
+  let l = list.slice(-60)
+  let json = JSON.stringify(l)
+  while (json.length > 30000 && l.length > 1) { l = l.slice(1); json = JSON.stringify(l) }
+  return json
+}
+const trim = (v, n) => String(v == null ? '' : v).replace(/\u0000/g, '').trim().slice(0, n)
+
+/**
+ * One list of everything that happened, oldest first, for the admin, the writer
+ * or the second reviewer. 'team' entries (a second reviewer's note) are never shown to the writer.
+ * `by` is editor, writer, reviewer or system.
+ */
+function timelineFor(e, audience) {
+  const out = []
+  for (const h of parseList(e.history)) {
+    out.push({ at: h.at, by: h.by === 'automatic review' ? 'system' : 'editor', kind: 'status', text: h.by === 'automatic review' ? 'The automatic review finished' : `Moved to ${LABELS[h.status] || h.status}`, audience: 'all' })
+  }
+  for (const m of parseList(e.emails)) if (m.sentAt) out.push({ at: m.sentAt, by: 'editor', kind: 'email', text: m.subject, audience: 'all' })
+  for (const q of qaList(e)) {
+    if (q.askedAt) out.push({ at: q.askedAt, by: 'editor', kind: 'question', text: q.text, audience: 'all' })
+  }
+  for (const t of threadList(e)) out.push({ at: t.at, by: t.by === 'author' ? 'writer' : t.by, kind: t.kind, text: t.text, audience: t.audience || 'all' })
+  return out.filter(x => x.at && (audience === 'team' || x.audience === 'all')).sort((a, b) => String(a.at).localeCompare(String(b.at)))
+}
+
+/** What the writer should do next, for the panel on their page. */
+function nextStepFor(e) {
+  const open = qaList(e).filter(q => q.askedAt && !q.resolvedAt && !q.answer)
+  if (e.review === 'handed-off') return 'done'
+  if (e.review === 'approved') return 'approved'
+  if (e.review === 'changes-requested') return open.length ? 'answer' : (e.revisedSharedAt && e.revisedBody ? 'check-edits' : 'revise')
+  if (open.length) return 'answer'
+  if (e.review === 'in-review') return 'reviewing'
+  return Number(e.version || 1) > 1 ? 'resubmitted' : 'received'
+}
+
 /** The standard email for each status. The automatic review's reply can replace it. */
 function emailTemplate(status, e) {
   const noun = kindOf(e.kind).label.toLowerCase().replace('something else', 'writeup')
@@ -97,7 +143,16 @@ function emailTemplate(status, e) {
     case 'clarification':
       return {
         subject: `Questions about ${t}`,
-        body: `${hi}\n\nThank you for ${t}. Before we can move it forward, we have a few questions.\n\n${(e.questions || []).length ? e.questions.map((q, n) => `${n + 1}. ${q}`).join('\n') : '1. '}\n\nWhat you need to do: reply to this email with your answers.\n\nWhat happens next: we will use your answers to decide what, if anything, needs to change, and write to you again.\n\n${end}`,
+        body: `${hi}\n\nThank you for ${t}. Before we can move it forward, we have a few questions.\n\n${(e.questions || []).length ? e.questions.map((q, n) => `${n + 1}. ${q}`).join('\n') : '1. '}\n\nWhat you need to do: open ${SUBMIT_PAGE()} and type your answer under each question. You do not need to resend the writeup.
+
+What happens next: we are told when you answer, and we will write again if we need anything more. You can also reply to this email.
+
+What happens next: we will use your answers to decide what, if anything, needs to change, and write to you again.\n\n${end}`,
+      }
+    case 'reminder':
+      return {
+        subject: `A reminder about ${t}`,
+        body: `${hi}\n\nA few days ago we asked you some questions about ${t}. They are still waiting for your answers.\n\n${(e.questions || []).map((q, n) => `${n + 1}. ${q}`).join('\n')}\n\nWhat you need to do: open ${SUBMIT_PAGE()} and type your answers under each question.\n\nWhat happens next: once you answer, we pick it up again. If you no longer want to go ahead, reply and tell us.\n\n${end}`,
       }
     case 'revised-draft':
       return {
@@ -170,6 +225,8 @@ function toVolunteer(e) {
     review: e.review, reviewLabel: LABELS[e.review] || e.review,
     submittedAt: e.submittedAt || '', updatedAt: e.updatedAt || '', handedOffAt: e.handedOffAt || '',
     canEdit: (e.review === 'submitted' || e.review === 'changes-requested'),
+    questions: qaList(e).filter(q => q.askedAt).map(q => ({ id: q.id, text: q.text, askedAt: q.askedAt, answer: q.answer || '', answeredAt: q.answeredAt || '', resolved: !!q.resolvedAt })),
+    nextStep: nextStepFor(e), timeline: timelineFor(e, 'all'),
     revised: e.revisedSharedAt && e.revisedBody ? { body: e.revisedBody, sources: e.revisedSources || e.sources, changes: e.revisedChanges || '', edits: parseList(e.revisedEdits) } : null,
     messages,
   }
@@ -183,6 +240,7 @@ function toReviewer(e) {
     review: e.review, reviewLabel: LABELS[e.review] || e.review,
     reviewNotes: e.reviewNotes || '', reviewerDecision: e.reviewerDecision || '', reviewerNote: e.reviewerNote || '',
     canDecide: e.review === 'submitted' || e.review === 'in-review',
+    timeline: timelineFor(e, 'team'),
   }
 }
 
@@ -201,6 +259,9 @@ function adminFields(e) {
     suggestedSubject: e.suggestedSubject || '', suggestedBody: e.suggestedBody || '',
     reviewer: e.reviewer || '', reviewerDecision: e.reviewerDecision || '', reviewerNote: e.reviewerNote || '', reviewerAt: e.reviewerAt || '',
     emails: parseList(e.emails), history: parseList(e.history),
+    qa: qaList(e), timeline: timelineFor(e, 'team'),
+    answersWaiting: qaList(e).filter(q => q.answer && !q.resolvedAt).length,
+    unanswered: qaList(e).filter(q => q.askedAt && !q.answer && !q.resolvedAt).length,
   }
 }
 
@@ -237,6 +298,7 @@ function exportMarkdown(e) {
 }
 
 module.exports = {
+  newId, REMIND_DAYS, MAX_ANSWER, qaList, packQa, threadList, packThread, trim, timelineFor, nextStepFor,
   STATUSES, LABELS, TOPICS, KINDS, limitsFor, kindOf, isResearch, MAX_OPEN_PER_PERSON, SUBMIT_PAGE, parseList, packEmails, isSubmission,
   emailTemplate, exportMarkdown, statusPatch, validateSubmission, toVolunteer, toReviewer, adminFields, emailHtml, listSubmissions,
 }
