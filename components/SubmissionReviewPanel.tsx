@@ -92,10 +92,11 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   })
 
   const [newQuestion, setNewQuestion] = useState('')
+  const [followUp, setFollowUp] = useState('')
   const addQuestion = (andDraft: boolean) => run(async () => {
-    await post({ action: 'add-question', text: newQuestion })
+    await post({ action: 'add-question', text: andDraft ? followUp : newQuestion })
     if (andDraft) await post({ action: 'draft-email' })
-    setNewQuestion('')
+    if (andDraft) setFollowUp(''); else setNewQuestion('')
     await reload()
     setMsg(andDraft ? 'The follow-up is added and an email is drafted in step 1. Press Send to author when you are ready.' : 'Question added. It goes to the writer with the next questions email.')
   })
@@ -295,9 +296,9 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
               {!live && (
                 <div className="flex flex-wrap items-end gap-2 mt-2">
                   <label className="flex-1 min-w-[16rem]"><span className="sr-only">Follow-up question</span>
-                    <input value={newQuestion} onChange={e => setNewQuestion(e.target.value)} maxLength={500} placeholder="Ask a follow-up" className={field} />
+                    <input value={followUp} onChange={e => setFollowUp(e.target.value)} maxLength={500} placeholder="Ask a follow-up" className={field} />
                   </label>
-                  <button onClick={() => addQuestion(true)} disabled={busy || !newQuestion.trim()} className={secondary}>Ask follow-up</button>
+                  <button onClick={() => addQuestion(true)} disabled={busy || !followUp.trim()} className={secondary}>Ask follow-up</button>
                 </div>
               )}
             </div>

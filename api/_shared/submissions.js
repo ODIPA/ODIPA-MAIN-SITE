@@ -145,9 +145,7 @@ function emailTemplate(status, e) {
         subject: `Questions about ${t}`,
         body: `${hi}\n\nThank you for ${t}. Before we can move it forward, we have a few questions.\n\n${(e.questions || []).length ? e.questions.map((q, n) => `${n + 1}. ${q}`).join('\n') : '1. '}\n\nWhat you need to do: open ${SUBMIT_PAGE()} and type your answer under each question. You do not need to resend the writeup.
 
-What happens next: we are told when you answer, and we will write again if we need anything more. You can also reply to this email.
-
-What happens next: we will use your answers to decide what, if anything, needs to change, and write to you again.\n\n${end}`,
+What happens next: we are told when you answer, and we will write again if we need anything more. You can also reply to this email.\n\n${end}`,
       }
     case 'reminder':
       return {

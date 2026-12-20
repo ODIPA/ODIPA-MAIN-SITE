@@ -289,8 +289,8 @@ export default function VolunteerSubmitPage() {
                               done: 'Finished. Thank you for your work on it.',
                             }
                             return (
-                              <div className="bg-navy/5 border border-navy/20 rounded-lg p-3 space-y-3" aria-live="polite">
-                                <p><span className="font-semibold text-navy">What happens next: </span>{text[s.nextStep] || text.received}</p>
+                              <div className="bg-navy/5 border border-navy/20 rounded-lg p-3 space-y-3">
+                                <p aria-live="polite"><span className="font-semibold text-navy">What happens next: </span>{text[s.nextStep] || text.received}</p>
                                 {open.length > 0 && (
                                   <div className="space-y-3">
                                     <h3 className="font-semibold text-navy">Questions for you</h3>
