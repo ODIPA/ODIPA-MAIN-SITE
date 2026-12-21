@@ -505,7 +505,7 @@ const piece = {
   r = await call(admin, 'POST', { key: 'k', body: { action: 'draft-email', slug: qs } })
   assert.strictEqual(r.status, 200)
   const qmail = emailsOf(qs).find(m => m.status === 'clarification')
-  assert(qmail.qids.length === 2 && /type your answer under each question/.test(qmail.body), 'the email sends the writer to their page')
+  assert(qmail.qids.length === 2 && /all in one place/.test(qmail.body), 'the email sends the writer to their page')
   r = await call(submissions, 'GET', { as: AMY })
   const seen = () => r.body.submissions.find(x => x.slug === qs)
   assert.deepStrictEqual(seen().questions, [], 'questions are not on the writer\'s page before the email is sent')
@@ -601,6 +601,89 @@ const piece = {
   assert(!row(secondDup) && row(firstDup), 'only that one is gone')
   r = await call(submissions, 'GET', { as: AMY })
   assert(!r.body.submissions.some(x => x.slug === secondDup))
+
+  // One place: the review's questions and changes become items on the page, and the email only notifies.
+  process.env.INQUIRY_NUDGE_EMAIL = 'team@odipa.org'
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'One Place Flow', sources: 'A | https://a.org/x' }) })
+  const op = r.body.slug
+  modelReply = { recommendation: 'request-changes', summary: 'Needs work.', political: { flag: false }, claims: [], sources: 'ok', style: [],
+    questions: ['Which law applies?'], changes: ['Add a source for the 40 percent figure.', 'Shorten the intro.'], edits: [],
+    classification: { verdict: 'article', researchSignals: 0, articleSignals: 4, reason: 'x' }, reply: { subject: 'Your writeup', body: 'Hi Ben,\n\nThanks for the clear steps.\n\nThe ODIPA Team' } }
+  for (let i = 0; i < 12 && !emailsOf(op).some(m => m.status === 'feedback'); i++) await call(reviewer, 'POST', { key: 'k', body: { limit: 2 } })
+  const fbOp = emailsOf(op).find(m => m.status === 'feedback')
+  assert(fbOp && fbOp.qids.length === 3, 'one item per question and change')
+  assert(/1 question and 2 changes waiting for you/.test(fbOp.body) && /admin\/submit/.test(fbOp.body) && /ODIPA Team\s*$/.test(fbOp.body), 'the email is a notice that points to the page')
+  assert(!/Add a source for the 40 percent/.test(fbOp.body), 'the list is on the page, not in the email')
+  r = await call(submissions, 'GET', { as: BEN })
+  assert.deepStrictEqual(r.body.submissions.find(x => x.slug === op).questions, [], 'nothing on the page until the email is sent')
+  await call(admin, 'POST', { key: 'k', body: { action: 'send-email', slug: op, id: fbOp.id } })
+  assert.strictEqual(row(op).review, 'changes-requested', 'asking for a change hands the piece to the writer')
+  r = await call(submissions, 'GET', { as: BEN })
+  const mineOp = r.body.submissions.find(x => x.slug === op)
+  assert.deepStrictEqual(mineOp.questions.map(q => q.type).sort(), ['change', 'change', 'question'])
+  assert(mineOp.canEdit && mineOp.nextStep === 'answer')
+  const ids = Object.fromEntries(mineOp.questions.map(q => [q.text, q.id]))
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'answer', slug: op, answers: [
+    { id: ids['Which law applies?'], text: 'The state privacy act.' },
+    { id: ids['Shorten the intro.'], done: true, text: 'Cut two paragraphs.' },
+    { id: ids['Add a source for the 40 percent figure.'], done: false, text: 'ignored' } ] } })
+  assert.strictEqual(r.body.answered, 2, 'a change counts only when ticked as done')
+  const saved = S.qaList(row(op))
+  assert.strictEqual(saved.find(q => q.type === 'change' && q.answer).answer, 'Cut two paragraphs.')
+  assert(S.timelineFor(row(op), 'all').some(t => /Change made: Shorten the intro/.test(t.text)))
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'resubmit', slug: op, title: 'One Place Flow', sources: 'A | https://a.org/x', note: 'Cut the intro' }) })
+  assert.strictEqual(r.status, 200, 'the writer changes the text from the same place')
+
+  // Answers saved earlier do not block a new version, and are not sent again.
+  r = await call(submissions, 'GET', { as: BEN })
+  const open2 = r.body.submissions.find(x => x.slug === op)
+  assert(open2 && open2.questions.some(q => q.answer), 'an earlier answer is saved')
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'answer', slug: op, answers: [{ id: open2.questions.find(q => q.answer).id, text: open2.questions.find(q => q.answer).answer }] } })
+  assert.strictEqual(r.status, 400, 'resending the same answer is refused, so the page must not send it')
+
+  // A question-only email leaves the piece with the team, and the writer still cannot edit it.
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Questions Only', sources: 'A | https://a.org/x' }) })
+  const qo = r.body.slug
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: qo, status: 'in-review' } })
+  await call(admin, 'POST', { key: 'k', body: { action: 'add-question', slug: qo, text: 'Is this your own research?' } })
+  await call(admin, 'POST', { key: 'k', body: { action: 'draft-email', slug: qo } })
+  const qoMail = emailsOf(qo).find(m => m.status === 'clarification')
+  await call(admin, 'POST', { key: 'k', body: { action: 'send-email', slug: qo, id: qoMail.id, body: 'Hi Ben,\n\nA quick question.\n\nThe ODIPA Team' } })
+  assert.strictEqual(row(qo).review, 'in-review')
+  assert(/admin\/submit/.test(emailsOf(qo).find(m => m.id === qoMail.id).body), 'a hand-written email still points to the page')
+  r = await call(submissions, 'GET', { as: BEN })
+  assert.strictEqual(r.body.submissions.find(x => x.slug === qo).canEdit, false)
+
+  // Free messages, both ways. The team's reach the writer only when the notice email is sent.
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: '   ' } })
+  assert.strictEqual(r.status, 400)
+  r = await call(submissions, 'POST', { as: AMY, body: { action: 'message', slug: op, text: 'Not mine' } })
+  assert.strictEqual(r.status, 404, 'only the writer can write on their writeup')
+  const beforeMsg = sent.length
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: 'Can I add a chart?' } })
+  assert.strictEqual(r.status, 200)
+  assert(sent.length === beforeMsg + 1 && sent[sent.length - 1].to === 'team@odipa.org' && /Message from the writer/.test(sent[sent.length - 1].subject), 'the team is told')
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: 'Again right away' } })
+  assert.strictEqual(r.status, 429, 'messages are spaced out')
+  r = await call(admin, 'GET', { key: 'k' })
+  assert.strictEqual(r.body.submissions.find(x => x.slug === op).writerMessaged, true)
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'message', slug: op, text: 'Yes, send it as an image link.' } })
+  assert.strictEqual(r.status, 200)
+  const msgMail = emailsOf(op).find(m => m.status === 'message')
+  assert(msgMail && !msgMail.sentAt && !/image link/.test(msgMail.body), 'the notice does not carry the message')
+  r = await call(submissions, 'GET', { as: BEN })
+  assert(!r.body.submissions.find(x => x.slug === op).timeline.some(t => /image link/.test(t.text)), 'unsent: the writer cannot see it')
+  r = await call(admin, 'GET', { key: 'k' })
+  assert(r.body.submissions.find(x => x.slug === op).timeline.some(t => /image link/.test(t.text) && t.unsent), 'the team sees it flagged')
+  await call(admin, 'POST', { key: 'k', body: { action: 'send-email', slug: op, id: msgMail.id } })
+  r = await call(submissions, 'GET', { as: BEN })
+  assert(r.body.submissions.find(x => x.slug === op).timeline.some(t => t.kind === 'message' && t.by === 'admin' && /image link/.test(t.text)), 'sending the notice shows it')
+  r = await call(admin, 'GET', { key: 'k' })
+  assert.strictEqual(r.body.submissions.find(x => x.slug === op).writerMessaged, false, 'answered')
+  await call(admin, 'POST', { key: 'k', body: { action: 'message', slug: op, text: 'Draft to throw away' } })
+  const dropMail = emailsOf(op).filter(m => m.status === 'message').pop()
+  await call(admin, 'POST', { key: 'k', body: { action: 'discard-email', slug: op, id: dropMail.id } })
+  assert(!S.threadList(row(op)).some(t => /throw away/.test(t.text)), 'a discarded notice drops its message')
 
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })

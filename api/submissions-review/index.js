@@ -125,7 +125,7 @@ module.exports = async function handler(context, req) {
         const open = S.qaList(e).filter(q => q.askedAt && !q.answer && !q.resolvedAt)
         if (!open.length || Date.parse(open.reduce((a, q) => (q.askedAt < a ? q.askedAt : a), open[0].askedAt)) > cutoff) continue
         if (e.reminderDraftedAt && Date.parse(e.reminderDraftedAt) > cutoff) continue
-        const tpl = S.emailTemplate('reminder', Object.assign({}, e, { questions: open.map(q => q.text) }))
+        const tpl = S.emailTemplate('reminder', Object.assign({}, e, { questions: open.filter(q => q.type === 'question').map(q => q.text), changes: open.filter(q => q.type === 'change').map(q => q.text) }))
         const now = new Date().toISOString()
         const emails = S.parseList(e.emails)
         emails.push({ id: S.newId(), status: 'reminder', subject: tpl.subject, body: tpl.body, createdAt: now, sentAt: '', discardedAt: '' })
@@ -180,8 +180,24 @@ module.exports = async function handler(context, req) {
       const stamp = new Date().toISOString()
       const emails = S.parseList(now.emails).map(m => (m.status === 'feedback' && !m.sentAt && !m.discardedAt ? Object.assign(m, { discardedAt: stamp }) : m))
       const tpl = S.emailTemplate('in-review', now)
-      emails.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, status: 'feedback', subject: patch.suggestedSubject || tpl.subject, body: patch.suggestedBody || tpl.body, createdAt: stamp, sentAt: '', discardedAt: '' })
-      await store.patch(ent.rowKey, Object.assign(patch, move, { emails: S.packEmails(emails) }))
+      // What the review needs from the writer becomes questions and change requests on their page.
+      // Sending the feedback email is what puts them there, so the email only tells the writer to open the page.
+      // Keep unsent items that a waiting questions email still points to, so it never sends with nothing behind it.
+      const inDrafts = new Set(S.parseList(now.emails).filter(m => !m.sentAt && !m.discardedAt && m.status !== 'feedback').flatMap(m => m.qids || []))
+      const qa = S.qaList(now).filter(q => q.askedAt || q.source !== 'review' || inDrafts.has(q.id))
+      const items = [...S.parseList(patch.authorQuestions).map(t => ({ t, type: 'question' })), ...S.parseList(patch.authorChanges).map(t => ({ t, type: 'change' }))]
+      const qids = []
+      for (const it of items) {
+        if (qa.some(q => q.text === it.t && q.type === it.type)) continue
+        const id = S.newId()
+        qa.push({ id, type: it.type, text: it.t, source: 'review', askedAt: '', answer: '', answeredAt: '', resolvedAt: '' })
+        qids.push(id)
+      }
+      // Count what will be open on the page once this email is sent, not repeats of items already answered or resolved.
+      const waiting = qa.filter(q => qids.includes(q.id) || (q.askedAt && !q.answer && !q.resolvedAt))
+      const feedbackBody = S.withPageNotice(patch.suggestedBody || tpl.body, { questions: waiting.filter(q => q.type === 'question').length, changes: waiting.filter(q => q.type === 'change').length })
+      emails.push({ id: S.newId(), status: 'feedback', subject: patch.suggestedSubject || tpl.subject, body: feedbackBody, createdAt: stamp, sentAt: '', discardedAt: '', qids })
+      await store.patch(ent.rowKey, Object.assign(patch, move, { emails: S.packEmails(emails), qa: S.packQa(qa) }))
       if (check.model) await dropFactCheck(ent.reviewBatchId)
       reviewed++
       await emailFindings(context, now, patch)

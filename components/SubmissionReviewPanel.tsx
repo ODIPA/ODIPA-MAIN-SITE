@@ -12,15 +12,15 @@
 import { useEffect, useState } from 'react'
 
 export type AuthorEmail = { id: string; status: string; subject: string; body: string; createdAt: string; sentAt: string; discardedAt: string }
-export type QA = { id: string; text: string; source: string; askedAt: string; answer: string; answeredAt: string; resolvedAt: string }
+export type QA = { id: string; type?: string; text: string; source: string; askedAt: string; answer: string; answeredAt: string; resolvedAt: string }
 export type Submission = {
   slug: string; title: string; summary?: string; author?: string; body?: string; sources?: string
-  questions?: string[]; revisedEdits?: { find: string; replace: string; reason: string }[]; hasRevised?: boolean; revisedChanges?: string; revisedSharedAt?: string; exportedAt?: string; handedOffAt?: string; handedOffSlug?: string
+  questions?: string[]; changes?: string[]; revisedEdits?: { find: string; replace: string; reason: string }[]; hasRevised?: boolean; revisedChanges?: string; revisedSharedAt?: string; exportedAt?: string; handedOffAt?: string; handedOffSlug?: string
   submittedBy?: string; submittedAt?: string; topic?: string; kind?: string; kindLabel?: string; research?: boolean; review?: string; version?: number; reviewedVersion?: number; reviewedAt?: string
   reviewNotes?: string; recommendation?: string; suggestedSubject?: string; suggestedBody?: string
   reviewer?: string; reviewerDecision?: string; reviewerNote?: string; reviewerAt?: string
   emails?: AuthorEmail[]
-  qa?: QA[]; timeline?: { at: string; by: string; kind: string; text: string }[]; answersWaiting?: number; unanswered?: number
+  qa?: QA[]; timeline?: { at: string; by: string; kind: string; text: string; unsent?: boolean }[]; writerMessaged?: boolean; answersWaiting?: number; unanswered?: number
 }
 
 export const REVIEW_LABELS: Record<string, string> = {
@@ -36,7 +36,7 @@ export async function downloadReleasePatch(post: (body: object) => Promise<{ fil
 
 const MAIL_LABELS: Record<string, string> = {
   submitted: 'the receipt', 'in-review': 'the in-review notice', 'changes-requested': 'changes', approved: 'approval',
-  feedback: 'review feedback', clarification: 'questions', reminder: 'a reminder', 'revised-draft': 'the revised draft', published: 'the "it is live" notice',
+  feedback: 'review feedback', clarification: 'questions', message: 'a message', reminder: 'a reminder', 'revised-draft': 'the revised draft', published: 'the "it is live" notice',
 }
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 
@@ -91,10 +91,17 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
     setMsg('A questions email is drafted in step 1, listing every question not yet sent. Edit it, then press Send to author. The questions appear on the writer\'s page when you send it.')
   })
 
+  const [msgText, setMsgText] = useState('')
+  const sendMessage = () => run(async () => {
+    await post({ action: 'message', text: msgText })
+    setMsgText('')
+    await reload()
+    setMsg('The message is drafted with a notice email in step 1. It shows on the writer\'s page when you press Send to author.')
+  })
   const [newQuestion, setNewQuestion] = useState('')
   const [followUp, setFollowUp] = useState('')
-  const addQuestion = (andDraft: boolean) => run(async () => {
-    await post({ action: 'add-question', text: andDraft ? followUp : newQuestion })
+  const addQuestion = (andDraft: boolean, type: 'question' | 'change' = 'question') => run(async () => {
+    await post({ action: 'add-question', type, text: andDraft ? followUp : newQuestion })
     if (andDraft) await post({ action: 'draft-email' })
     if (andDraft) setFollowUp(''); else setNewQuestion('')
     await reload()
@@ -106,7 +113,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
     setMsg(action === 'resolve-question' ? 'Marked resolved.' : 'Removed.')
   })
   const qa = row.qa || []
-  const reviewQuestions = (row.questions || []).filter(t => !qa.some(q => q.text === t))
+  const reviewQuestions = [...(row.questions || []).map(t => ({ t, type: 'question' })), ...(row.changes || []).map(t => ({ t, type: 'change' }))].filter(x => !qa.some(q => q.text === x.t))
   const answered = qa.filter(q => q.answer && !q.resolvedAt)
 
   const draftPublished = () => run(async () => {
@@ -244,6 +251,24 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           : <p className={`${note} mt-2`}>{row.reviewNotes ? 'The volunteer sent a new version. It is reviewed again within the hour, or use Run the automatic review now.' : 'Not reviewed yet. It runs every hour, or use Run the automatic review now.'}</p>}
       </details>
 
+      <div className="space-y-2">
+        <h4 className="font-semibold text-navy text-[14px]">Messages with the writer{row.writerMessaged ? ' · the writer wrote last' : ''}</h4>
+        {(row.timeline || []).filter(t => t.kind === 'message').slice().reverse().map((t, i) => (
+          <div key={i} className={`rounded-lg border p-2 text-[13px] ${t.by === 'writer' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
+            <p className="font-mono text-[11px] text-slate-500">{fmt(t.at)} · {t.by === 'writer' ? 'Writer' : 'ODIPA'}{t.unsent ? ' · not sent yet' : ''}</p>
+            <p className="whitespace-pre-wrap mt-1">{t.text}</p>
+          </div>
+        ))}
+        {!live && (
+          <>
+            <label htmlFor={`m-${row.slug}`} className="sr-only">Message to the writer</label>
+            <textarea id={`m-${row.slug}`} rows={3} maxLength={3000} value={msgText} onChange={e => setMsgText(e.target.value)} placeholder="Write a message to the writer" className={field} />
+            <button onClick={sendMessage} disabled={busy || !msgText.trim()} className={secondary}>Draft the message</button>
+            <span className="ml-3 text-[12px] text-slate-500">It reaches the writer's page when you send its notice email.</span>
+          </>
+        )}
+      </div>
+
       {(row.timeline || []).length > 0 && (
         <details>
           <summary className="cursor-pointer text-[13px] text-navy">Conversation and history ({(row.timeline || []).length})</summary>
@@ -257,25 +282,26 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
         {step(1, 'Ask the writer for answers and changes', <>
           {(qa.length > 0 || hasQuestions) ? (
             <div className={note}>
-              <p className="font-semibold text-navy mb-1">Questions for the writer</p>
+              <p className="font-semibold text-navy mb-1">Questions and changes for the writer</p>
               <ol className="list-decimal ml-5 space-y-1">
-                {qa.map(q => <li key={q.id}>{q.text} <span className="text-[11px] text-slate-500">{q.resolvedAt ? '(resolved)' : q.answer ? '(answered)' : q.askedAt ? `(asked ${fmt(q.askedAt)})` : '(not sent yet)'}</span>{!q.askedAt && <button onClick={() => questionAction('remove-question', q.id)} disabled={busy} aria-label={`Remove the question: ${q.text}`} className="ml-2 text-[11px] underline text-red-700">Remove</button>}</li>)}
-                {reviewQuestions.map((t, n) => <li key={`r${n}`}>{t} <span className="text-[11px] text-slate-500">(from the review, not sent yet)</span></li>)}
+                {qa.map(q => <li key={q.id}>{q.type === 'change' ? <span className="font-semibold">Change: </span> : null}{q.text} <span className="text-[11px] text-slate-500">{q.resolvedAt ? '(resolved)' : q.answer ? '(answered)' : q.askedAt ? `(asked ${fmt(q.askedAt)})` : '(not sent yet)'}</span>{!q.askedAt && <button onClick={() => questionAction('remove-question', q.id)} disabled={busy} aria-label={`Remove the question: ${q.text}`} className="ml-2 text-[11px] underline text-red-700">Remove</button>}</li>)}
+                {reviewQuestions.map((x, n) => <li key={`r${n}`}>{x.type === 'change' ? <span className="font-semibold">Change: </span> : null}{x.t} <span className="text-[11px] text-slate-500">(from the review, not sent yet)</span></li>)}
               </ol>
             </div>
           ) : <p className={note}>The review has no questions for the writer.</p>}
           {!live && (
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex-1 min-w-[16rem]"><span className="sr-only">Add a question</span>
-                <input value={newQuestion} onChange={e => setNewQuestion(e.target.value)} maxLength={500} placeholder="Add a question of your own" className={field} />
+                <input value={newQuestion} onChange={e => setNewQuestion(e.target.value)} maxLength={500} placeholder="Add a question or a change of your own" className={field} />
               </label>
-              <button onClick={() => addQuestion(false)} disabled={busy || !newQuestion.trim()} className={secondary}>Add</button>
+              <button onClick={() => addQuestion(false)} disabled={busy || !newQuestion.trim()} className={secondary}>Add as a question</button>
+              <button onClick={() => addQuestion(false, 'change')} disabled={busy || !newQuestion.trim()} className={secondary}>Add as a change</button>
             </div>
           )}
-          <p className={note}>Send one email that asks for everything you need, then move the piece to the writer. Edit the draft first.</p>
+          <p className={note}>The writer answers and makes changes on their page. The email only tells them to open it. Send one email that asks for everything you need, then move the piece to the writer. Edit the draft first.</p>
           {!live && <div className="flex flex-wrap gap-3">
             {['submitted', 'in-review', 'approved'].includes(review) && <button onClick={() => move('changes-requested')} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>Ask for changes, writer's turn</button>}
-            <button onClick={draftClarification} disabled={busy} className={secondary}>Draft a questions-only email</button>
+            <button onClick={draftClarification} disabled={busy} className={secondary}>Draft the email that sends these to the writer</button>
             {review === 'submitted' && <button onClick={() => move('in-review')} disabled={busy} className={secondary}>Mark in review</button>}
           </div>}
         </>)}
@@ -289,12 +315,12 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           </p>
           {qa.some(q => q.askedAt) && (
             <div className={note}>
-              <p className="font-semibold text-navy mb-1">Answers {answered.length > 0 ? `(${answered.length} to read)` : ''}</p>
+              <p className="font-semibold text-navy mb-1">Answers and changes {answered.length > 0 ? `(${answered.length} to read)` : ''}</p>
               <ul className="space-y-2">
                 {qa.filter(q => q.askedAt).map(q => (
                   <li key={q.id} className="border border-slate-200 rounded-lg p-2">
-                    <p className="font-semibold">{q.text}</p>
-                    {q.answer ? <p className="whitespace-pre-wrap mt-1">{q.answer} <span className="text-[11px] text-slate-500">{fmt(q.answeredAt)}</span></p> : <p className="text-slate-500 mt-1">No answer yet. Asked {fmt(q.askedAt)}.</p>}
+                    <p className="font-semibold">{q.type === 'change' ? 'Change: ' : ''}{q.text}</p>
+                    {q.answer ? <p className="whitespace-pre-wrap mt-1">{q.answer} <span className="text-[11px] text-slate-500">{fmt(q.answeredAt)}</span></p> : <p className="text-slate-500 mt-1">{q.type === 'change' ? 'Not marked done yet' : 'No answer yet'}. Asked {fmt(q.askedAt)}.</p>}
                     {!q.resolvedAt && !live && <button onClick={() => questionAction('resolve-question', q.id)} disabled={busy} aria-label={`Mark resolved: ${q.text}`} className="mt-1 text-[12px] underline text-navy">Mark resolved</button>}
                     {q.resolvedAt && <p className="text-[11px] text-emerald-700 mt-1">Resolved {fmt(q.resolvedAt)}</p>}
                   </li>

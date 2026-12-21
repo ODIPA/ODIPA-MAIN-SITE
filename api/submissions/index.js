@@ -9,9 +9,10 @@
  *   POST { action: 'convert', file }        a Word (.docx) file as base64, returned as
  *                                           article text for the form. Nothing is stored.
  *   POST { action: 'submit', title, summary, author, body, sources, topic, kind }
- *   POST { action: 'resubmit', slug, ...same fields }   only while Submitted or Changes requested
+ *   POST { action: 'resubmit', slug, ...same fields }   only while Submitted or Changes requested, or In review with a change request not yet resolved
  *   POST { action: 'submit', ... , allowDuplicate: true }   files it even though the writer already sent the same title
- *   POST { action: 'answer', slug, answers: [{ id, text }] }   answers to questions the team asked
+ *   POST { action: 'answer', slug, answers: [{ id, text, done }] }   answers to questions, and changes marked done
+ *   POST { action: 'message', slug, text }   a free message to the team
  *   POST { action: 'second-review', slug, decision: 'approve' | 'changes', note }
  *
  * kind is article, research-brief, privacy-digest, special-investigation,
@@ -115,17 +116,34 @@ module.exports = async function handler(context, req) {
       let unchanged = false
       for (const a of given) {
         const q = qa.find(x => x.id === String(a && a.id))
-        const text = S.trim(a && a.text, S.MAX_ANSWER)
+        // A change request is answered by marking it done, with an optional note.
+        const text = q && q.type === 'change' ? (a && a.done === true ? (S.trim(a.text, S.MAX_ANSWER) || 'Done') : '') : S.trim(a && a.text, S.MAX_ANSWER)
         if (!q || !q.askedAt || q.resolvedAt || !text) continue
         if (q.answer === text) { unchanged = true; continue }
         q.answer = text; q.answeredAt = now
-        thread.push({ id: S.newId(), at: now, by: 'author', kind: 'answer', audience: 'all', ref: q.id, text: `${q.text}\n${text}` })
+        thread.push({ id: S.newId(), at: now, by: 'author', kind: 'answer', audience: 'all', ref: q.id, text: q.type === 'change' ? `Change made: ${q.text}${text === 'Done' ? '' : `\n${text}`}` : `${q.text}\n${text}` })
         taken.push({ q: q.text, a: text })
       }
-      if (!taken.length) return reply(context, 400, { error: unchanged ? 'Your answers are already saved. Change one if you want to send an update.' : 'Type an answer to at least one open question.' })
+      if (!taken.length) return reply(context, 400, { error: unchanged ? 'Your answers are already saved. Change one if you want to send an update.' : 'Type an answer to at least one open question, or tick a change you made.' })
       await store.patch(ent.rowKey, { qa: S.packQa(qa), thread: S.packThread(thread), reminderDraftedAt: '' })
       await notifyTeam(context, ent.rowKey, `Writer answered: ${ent.title}`, [`${ent.author} answered ${taken.length} question${taken.length === 1 ? '' : 's'} on "${ent.title}".`, '', ...taken.map((t, n) => `${n + 1}. ${t.q}\n   ${t.a}`), '', 'Open https://www.odipa.org/admin/submissions/'].join('\n'))
       return reply(context, 200, { ok: true, answered: taken.length })
+    }
+
+    if (action === 'message') {
+      const ent = await store.get(String(b.slug || ''))
+      if (!ent || ent.submittedBy !== me) return reply(context, 404, { error: 'Writeup not found' })
+      if (ent.review === 'handed-off') return reply(context, 409, { error: 'This one is finished. Email us if you need anything.' })
+      const text = S.trim(b.text, S.MAX_ANSWER)
+      if (!text) return reply(context, 400, { error: 'Type your message first.' })
+      const thread = S.threadList(ent)
+      // One message every 30 seconds per writeup, so the team inbox cannot be flooded.
+      const lastMine = thread.filter(t => t.kind === 'message' && t.by === 'author').pop()
+      if (lastMine && Date.now() - Date.parse(lastMine.at) < 30000) return reply(context, 429, { error: 'Please wait a moment before sending another message.' })
+      thread.push({ id: S.newId(), at: new Date().toISOString(), by: 'author', kind: 'message', audience: 'all', text })
+      await store.patch(ent.rowKey, { thread: S.packThread(thread) })
+      await notifyTeam(context, ent.rowKey, `Message from the writer: ${ent.title}`, `${ent.author} sent a message about "${ent.title}".\n\n${text}\n\nOpen https://www.odipa.org/admin/submissions/`)
+      return reply(context, 200, { ok: true })
     }
 
     if (action === 'second-review') {
