@@ -182,7 +182,9 @@ module.exports = async function handler(context, req) {
       const tpl = S.emailTemplate('in-review', now)
       // What the review needs from the writer becomes questions and change requests on their page.
       // Sending the feedback email is what puts them there, so the email only tells the writer to open the page.
-      const qa = S.qaList(now).filter(q => q.askedAt || q.source !== 'review')
+      // Keep unsent items that a waiting questions email still points to, so it never sends with nothing behind it.
+      const inDrafts = new Set(S.parseList(now.emails).filter(m => !m.sentAt && !m.discardedAt && m.status !== 'feedback').flatMap(m => m.qids || []))
+      const qa = S.qaList(now).filter(q => q.askedAt || q.source !== 'review' || inDrafts.has(q.id))
       const items = [...S.parseList(patch.authorQuestions).map(t => ({ t, type: 'question' })), ...S.parseList(patch.authorChanges).map(t => ({ t, type: 'change' }))]
       const qids = []
       for (const it of items) {

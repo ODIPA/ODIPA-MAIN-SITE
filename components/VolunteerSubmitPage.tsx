@@ -159,8 +159,9 @@ export default function VolunteerSubmitPage() {
   }
   const edited = (s: Mine) => !!ed && ed.slug === s.slug && (ed.body + '\u0000' + ed.sources + '\u0000' + ed.title + '\u0000' + ed.summary) !== ed.original
   const typedAnswers = (s: Mine) => [
-    ...s.questions.filter(q => !q.resolved && q.type !== 'change').map(q => ({ id: q.id, text: answers[q.id] ?? q.answer })),
-    ...s.questions.filter(q => !q.resolved && q.type === 'change' && ticks[q.id]?.done).map(q => ({ id: q.id, done: true, text: ticks[q.id]?.note || '' })),
+    // Only what is new or changed is sent. Answers saved earlier stay as they are.
+    ...s.questions.filter(q => !q.resolved && q.type !== 'change' && answers[q.id] !== undefined && answers[q.id].trim() !== q.answer.trim()).map(q => ({ id: q.id, text: answers[q.id] })),
+    ...s.questions.filter(q => !q.resolved && q.type === 'change' && !q.answer && ticks[q.id]?.done).map(q => ({ id: q.id, done: true, text: ticks[q.id]?.note || '' })),
   ].filter(a => ('done' in a) || (a.text && a.text.trim()))
   // One button sends the answers and the new version together.
   const sendAll = (s: Mine) => run(async () => {

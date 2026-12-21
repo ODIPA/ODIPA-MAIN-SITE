@@ -634,6 +634,13 @@ const piece = {
   r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'resubmit', slug: op, title: 'One Place Flow', sources: 'A | https://a.org/x', note: 'Cut the intro' }) })
   assert.strictEqual(r.status, 200, 'the writer changes the text from the same place')
 
+  // Answers saved earlier do not block a new version, and are not sent again.
+  r = await call(submissions, 'GET', { as: BEN })
+  const open2 = r.body.submissions.find(x => x.slug === op)
+  assert(open2 && open2.questions.some(q => q.answer), 'an earlier answer is saved')
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'answer', slug: op, answers: [{ id: open2.questions.find(q => q.answer).id, text: open2.questions.find(q => q.answer).answer }] } })
+  assert.strictEqual(r.status, 400, 'resending the same answer is refused, so the page must not send it')
+
   // A question-only email leaves the piece with the team, and the writer still cannot edit it.
   r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Questions Only', sources: 'A | https://a.org/x' }) })
   const qo = r.body.slug
