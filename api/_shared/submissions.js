@@ -91,16 +91,19 @@ const trim = (v, n) => String(v == null ? '' : v).replace(/\u0000/g, '').trim().
 function timelineFor(e, audience) {
   const out = []
   for (const h of parseList(e.history)) {
-    out.push({ at: h.at, by: h.by === 'automatic review' ? 'system' : (h.by === e.submittedBy ? 'writer' : 'editor'), kind: 'status', text: h.by === 'automatic review' ? 'The automatic review finished' : `Moved to ${LABELS[h.status] || h.status}`, audience: 'all' })
+    out.push({ at: h.at, by: h.by === 'automatic review' ? 'system' : (h.by === e.submittedBy ? 'writer' : 'editor'), kind: 'status', text: h.by === 'automatic review' ? 'The automatic review finished' : `Moved to ${LABELS[h.status] || h.status}`, audience: h.by === 'automatic review' ? 'team' : 'all' })
   }
   for (const m of parseList(e.emails)) if (m.sentAt) out.push({ at: m.sentAt, by: 'editor', kind: 'email', text: m.subject, audience: 'all' })
   for (const q of qaList(e)) {
     if (q.askedAt) out.push({ at: q.askedAt, by: 'editor', kind: 'question', text: q.text, audience: 'all' })
   }
   // An editor's message reaches the writer only when its notice email is sent, so it is flagged until then.
-  for (const t of threadList(e)) out.push({ at: t.at, by: t.by === 'author' ? 'writer' : t.by, kind: t.kind, text: t.text, audience: t.audience || 'all', unsent: !!t.unsent })
+  for (const t of threadList(e)) out.push({ at: t.at, by: t.by === 'author' ? 'writer' : t.by === 'admin' ? 'editor' : t.by, kind: t.kind, text: t.text, audience: t.audience || 'all', unsent: !!t.unsent })
   return out.filter(x => x.at && (audience === 'team' || (x.audience === 'all' && !x.unsent))).sort((a, b) => String(a.at).localeCompare(String(b.at)))
 }
+
+/** A saved JSON object, or null. */
+function parseList2(v) { try { const o = JSON.parse(v || 'null'); return o && typeof o === 'object' && !Array.isArray(o) ? o : null } catch (e) { return null } }
 
 /** Questions and change requests the writer has been sent and has not yet dealt with. */
 const openItems = e => qaList(e).filter(q => q.askedAt && !q.resolvedAt && !q.answer)
@@ -322,8 +325,10 @@ function adminFields(e) {
     reviewer: e.reviewer || '', reviewerDecision: e.reviewerDecision || '', reviewerNote: e.reviewerNote || '', reviewerAt: e.reviewerAt || '',
     emails: parseList(e.emails), history: parseList(e.history),
     qa: qaList(e), timeline: timelineFor(e, 'team'),
+    suggestion: (() => { const g = parseList2(e.suggestion); return g && g.status === 'pending' ? g : null })(),
+    analysisPending: e.analysisPending || '',
     // The writer wrote last, and nobody on the team has answered since.
-    writerMessaged: (() => { const m = threadList(e).filter(t => t.kind === 'message'); const last = m[m.length - 1]; return !!last && last.by === 'author' && !parseList(e.emails).some(x => x.sentAt && x.sentAt > last.at) })(),
+    writerMessaged: (() => { const m = threadList(e).filter(t => t.kind === 'message'); const last = m[m.length - 1]; return !!last && last.by === 'author' })(),
     answersWaiting: qaList(e).filter(q => q.answer && !q.resolvedAt).length,
     unanswered: qaList(e).filter(q => q.askedAt && !q.answer && !q.resolvedAt).length,
   }
@@ -362,6 +367,7 @@ function exportMarkdown(e) {
 }
 
 module.exports = {
+  parseObject: parseList2,
   itemsFromEmail, askedByEmail,
   openItems, canEditNow,
   withPageNotice,

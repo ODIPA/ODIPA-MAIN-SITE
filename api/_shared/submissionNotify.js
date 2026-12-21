@@ -5,6 +5,7 @@
  */
 const { sendHtmlEmail } = require('../_shared/mailer')
 const A = require('./articles')
+const S = require('./submissions')
 
 async function notifyTeam(context, slug, subject, text) {
   const to = process.env.SUBMISSIONS_NUDGE_EMAIL || process.env.INQUIRY_NUDGE_EMAIL
@@ -22,4 +23,25 @@ async function notifyTeam(context, slug, subject, text) {
   }
 }
 
-module.exports = { notifyTeam }
+/**
+ * A short notice to the writer that something new is waiting on their page. It carries no
+ * content: the page is where the conversation is. Sent when an editor posts, so it follows
+ * an action the editor took. The team is copied, like every other email to a writer.
+ */
+async function notifyWriter(context, ent) {
+  try {
+    const tpl = S.emailTemplate('message', ent)
+    const team = (process.env.SUBMISSIONS_REPLY_TO || 'info@odipa.org').trim()
+    const copyTo = (process.env.EMAIL_COPY_TO || team).trim()
+    await sendHtmlEmail({
+      to: ent.submittedBy, bcc: copyTo.toLowerCase() === 'off' ? undefined : copyTo, replyTo: team,
+      subject: tpl.subject, html: S.emailHtml(tpl.body, team), plainText: `${tpl.body}\n\nReplies reach our team at ${team}.`,
+    })
+    return true
+  } catch (e) {
+    context.log.warn(`Writer notice failed for ${ent.rowKey}: ${e.message}`)
+    return false
+  }
+}
+
+module.exports = { notifyTeam, notifyWriter }
