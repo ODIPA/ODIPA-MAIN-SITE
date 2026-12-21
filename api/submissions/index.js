@@ -67,8 +67,10 @@ module.exports = async function handler(context, req) {
       if (action === 'submit') {
         const mine = (await S.listSubmissions()).filter(e => e.submittedBy === me)
         // The same title from the same writer is almost always a second copy, so ask before filing it.
-        const norm = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-        const twin = mine.find(e => norm(e.title) === norm(v.value.title))
+        // Letters and numbers in any script count, so titles in other alphabets are not all treated as the same.
+        const norm = t => String(t || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+        const key = norm(v.value.title)
+        const twin = key ? mine.find(e => norm(e.title) === key) : undefined
         if (twin && b.allowDuplicate !== true) {
           return reply(context, 409, { error: `You already sent a writeup called "${twin.title}".`, duplicate: { slug: twin.rowKey, title: twin.title, review: twin.review, reviewLabel: S.LABELS[twin.review] || twin.review, canEdit: S.toVolunteer(twin).canEdit } })
         }

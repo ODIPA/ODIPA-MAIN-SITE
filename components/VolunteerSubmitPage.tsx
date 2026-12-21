@@ -265,7 +265,7 @@ export default function VolunteerSubmitPage() {
                   <p className="font-semibold text-navy">You already sent a writeup called &quot;{dup.title}&quot; ({dup.reviewLabel}).</p>
                   <p>{dup.canEdit ? 'To change it, open it in your list below and send a new version. That keeps one copy, with its history and answers.' : 'It is with our team now. If something needs changing, reply to our email or answer our questions on that writeup below. Filing it again creates a second copy that someone has to clear up.'}</p>
                   <div className="flex flex-wrap gap-3">
-                    <button onClick={() => { setOpenSlug(dup.slug); setDup(null); if (typeof window !== 'undefined') window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }) }} className={`${btn} bg-gold text-navy`}>Open the one I already sent</button>
+                    <button onClick={() => { const slug = dup.slug; setOpenSlug(slug); setDup(null); setTimeout(() => { const el = document.getElementById(`mine-${slug}`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus() } }, 0) }} className={`${btn} bg-gold text-navy`}>Open the one I already sent</button>
                     <button onClick={() => submit(true)} disabled={busy} className={`${btn} border border-slate-400 text-slate-700`}>This is a different writeup, submit it anyway</button>
                   </div>
                 </div>
@@ -284,7 +284,7 @@ export default function VolunteerSubmitPage() {
                   {mine.map(s => (
                     <li key={s.slug} className="py-3 space-y-2">
                       <div className="flex flex-wrap items-center gap-3">
-                        <button onClick={() => setOpenSlug(openSlug === s.slug ? '' : s.slug)} aria-expanded={openSlug === s.slug} className="text-left text-[15px] font-semibold text-navy underline decoration-gold underline-offset-2">{s.title}</button>
+                        <button id={`mine-${s.slug}`} onClick={() => setOpenSlug(openSlug === s.slug ? '' : s.slug)} aria-expanded={openSlug === s.slug} className="text-left text-[15px] font-semibold text-navy underline decoration-gold underline-offset-2">{s.title}</button>
                         <span className="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-slate-100 text-slate-700">{s.kindLabel}</span>
                         <span className={`font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded ${s.review === 'handed-off' ? 'bg-green-100 text-green-800' : s.review === 'changes-requested' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{s.reviewLabel}</span>
                         <span className="font-mono text-[11px] text-slate-500 ml-auto">sent {fmt(s.submittedAt)}</span>

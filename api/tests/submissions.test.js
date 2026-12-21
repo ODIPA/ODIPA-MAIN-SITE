@@ -581,6 +581,13 @@ const piece = {
   r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, dupPiece, { allowDuplicate: true }) })
   assert.strictEqual(r.status, 200, 'allowDuplicate files it anyway')
   const secondDup = r.body.slug
+  // Titles in other alphabets are compared by their letters, not all treated as the same.
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, dupPiece, { title: 'Δοκιμή ένα' }) })
+  assert.strictEqual(r.status, 200)
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, dupPiece, { title: 'Δοκιμή δύο' }) })
+  assert.strictEqual(r.status, 200, 'a different non-Latin title is not a duplicate')
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, dupPiece, { title: 'δοκιμή ΈΝΑ!' }) })
+  assert.strictEqual(r.status, 409, 'the same non-Latin title is caught')
   assert.notStrictEqual(secondDup, firstDup)
 
   // Delete is admin only, needs confirm, and removes the row.
