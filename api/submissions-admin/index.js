@@ -198,8 +198,8 @@ module.exports = async function handler(context, req) {
       const thread = S.threadList(ent)
       thread.push({ id: S.newId(), at: new Date().toISOString(), by: 'admin', kind: 'message', audience: 'all', text })
       await store.patch(ent.rowKey, { thread: S.packThread(thread) })
-      await notifyWriter(context, ent)
-      return respond(context, 200, { ok: true })
+      const notified = await notifyWriter(context, ent)
+      return respond(context, 200, { ok: true, notified })
     }
 
     if (action === 'apply-suggestion' || action === 'dismiss-suggestion') {
@@ -236,8 +236,8 @@ module.exports = async function handler(context, req) {
         patch = Object.assign(patch, S.statusPatch(ent, to, { by: 'admin', noEmail: true }))
       }
       await store.patch(ent.rowKey, patch)
-      if (replyText || added.length) await notifyWriter(context, ent)
-      return respond(context, 200, { ok: true, review: patch.review || ent.review, added: added.length })
+      const notified = replyText || added.length ? await notifyWriter(context, ent) : false
+      return respond(context, 200, { ok: true, review: patch.review || ent.review, added: added.length, notified })
     }
 
     if (action === 'analyze') {

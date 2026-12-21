@@ -397,7 +397,7 @@ export default function VolunteerSubmitPage() {
                           <section aria-label="Conversation" className="space-y-2">
                             <h3 className="font-semibold text-navy">Conversation with the team</h3>
                             {s.timeline.length === 0 && <p className="text-[13px] text-slate-500">Nothing yet. Anything you or the team write will show here.</p>}
-                            <ol className="space-y-1.5 max-h-[420px] overflow-auto" aria-label="Conversation">
+                            <ol className="space-y-1.5 max-h-[420px] overflow-auto" aria-label="Messages and updates">
                               {s.timeline.map((t, i) => {
                                 const chat = ['message', 'answer', 'version', 'question', 'resolved'].includes(t.kind)
                                 return chat ? (

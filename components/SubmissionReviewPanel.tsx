@@ -100,19 +100,20 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   const [msgText, setMsgText] = useState('')
   // Posting is sending: it shows on the writer's page at once, and they get a short notice by email.
   const sendMessage = () => run(async () => {
-    await post({ action: 'message', text: msgText })
+    const d = await post({ action: 'message', text: msgText })
     setMsgText('')
     await reload()
-    setMsg('Posted on the writer\'s page. They have been emailed a short notice.')
+    setMsg(d.notified ? 'Posted on the writer\'s page. They have been emailed a short notice.' : 'Posted on the writer\'s page, but the email notice could not be sent.')
   })
   const sug = row.suggestion || null
   const [sugReply, setSugReply] = useState(sug ? sug.reply : '')
   useEffect(() => { setSugReply(sug ? sug.reply : '') }, [sug?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const NEXT: Record<string, string> = { approve: 'Approved', 'move-on': 'In review, back with you', 'follow-up': 'With the writer' }
+  // A follow-up moves the piece only when it adds a change request, so its label does not promise a move.
+  const NEXT: Record<string, string> = { approve: 'Accept: send this and approve', 'move-on': 'Accept: send this and move to In review', 'follow-up': 'Accept: send this to the writer' }
   const acceptSuggestion = () => run(async () => {
     const d = await post({ action: 'apply-suggestion', reply: sugReply })
     await reload()
-    setMsg(`Done. ${d.added ? `${d.added} new request${d.added === 1 ? '' : 's'} sent to the writer. ` : ''}The writer has been emailed a short notice${d.review ? ` and the piece is now ${REVIEW_LABELS[d.review] || d.review}` : ''}.`)
+    setMsg(`Done. ${d.added ? `${d.added} new request${d.added === 1 ? '' : 's'} sent to the writer. ` : ''}${d.notified ? 'The writer has been emailed a short notice' : 'No email notice was sent'}${d.review ? ` and the piece is now ${REVIEW_LABELS[d.review] || d.review}` : ''}.`)
   })
   const dismissSuggestion = () => run(async () => {
     await post({ action: 'dismiss-suggestion' })
@@ -297,7 +298,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
             <textarea id={`sr-${row.slug}`} rows={5} value={sugReply} onChange={e => setSugReply(e.target.value)} className={field} />
           </div>
           <div className="flex flex-wrap gap-3 items-center">
-            <button onClick={acceptSuggestion} disabled={busy || live} className={`${btn} bg-gold text-navy`}>Accept: send this and move to {NEXT[sug.action]}</button>
+            <button onClick={acceptSuggestion} disabled={busy || live} className={`${btn} bg-gold text-navy`}>{NEXT[sug.action]}</button>
             <button onClick={dismissSuggestion} disabled={busy} className={`${btn} border border-slate-300 text-slate-600`}>Not now</button>
             <span className="text-[12px] text-slate-500">The writer sees your reply on their page and gets a short email notice.</span>
           </div>
@@ -312,7 +313,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           <h4 className="font-semibold text-navy text-[14px]">Conversation with the writer{row.writerMessaged ? ' · the writer wrote last' : ''}</h4>
           {!live && !sug && !row.analysisPending && <button onClick={analyzeNow} disabled={busy} className="text-[12px] underline text-navy">Get a recommendation on the latest</button>}
         </div>
-        <ol className="space-y-1.5 max-h-[420px] overflow-auto" aria-label="Conversation">
+        <ol className="space-y-1.5 max-h-[420px] overflow-auto" aria-label="Messages and updates">
           {(row.timeline || []).map((t, i) => {
             const chat = ['message', 'answer', 'version', 'question', 'resolved', 'note'].includes(t.kind)
             const mine = t.by === 'writer'
