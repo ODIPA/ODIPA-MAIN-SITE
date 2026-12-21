@@ -191,7 +191,9 @@ module.exports = async function handler(context, req) {
         qa.push({ id, type: it.type, text: it.t, source: 'review', askedAt: '', answer: '', answeredAt: '', resolvedAt: '' })
         qids.push(id)
       }
-      const feedbackBody = S.withPageNotice(patch.suggestedBody || tpl.body, { questions: items.filter(i => i.type === 'question').length, changes: items.filter(i => i.type === 'change').length })
+      // Count what will be open on the page once this email is sent, not repeats of items already answered or resolved.
+      const waiting = qa.filter(q => qids.includes(q.id) || (q.askedAt && !q.answer && !q.resolvedAt))
+      const feedbackBody = S.withPageNotice(patch.suggestedBody || tpl.body, { questions: waiting.filter(q => q.type === 'question').length, changes: waiting.filter(q => q.type === 'change').length })
       emails.push({ id: S.newId(), status: 'feedback', subject: patch.suggestedSubject || tpl.subject, body: feedbackBody, createdAt: stamp, sentAt: '', discardedAt: '', qids })
       await store.patch(ent.rowKey, Object.assign(patch, move, { emails: S.packEmails(emails), qa: S.packQa(qa) }))
       if (check.model) await dropFactCheck(ent.reviewBatchId)

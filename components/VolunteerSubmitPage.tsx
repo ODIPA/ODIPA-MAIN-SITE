@@ -302,7 +302,7 @@ export default function VolunteerSubmitPage() {
                   {mine.map(s => (
                     <li key={s.slug} className="py-3 space-y-2">
                       <div className="flex flex-wrap items-center gap-3">
-                        <button id={`mine-${s.slug}`} onClick={() => setOpenSlug(openSlug === s.slug ? '' : s.slug)} aria-expanded={openSlug === s.slug} className="text-left text-[15px] font-semibold text-navy underline decoration-gold underline-offset-2">{s.title}</button>
+                        <button id={`mine-${s.slug}`} onClick={() => { setOpenSlug(openSlug === s.slug ? '' : s.slug); setMsgText('') }} aria-expanded={openSlug === s.slug} className="text-left text-[15px] font-semibold text-navy underline decoration-gold underline-offset-2">{s.title}</button>
                         <span className="font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-slate-100 text-slate-700">{s.kindLabel}</span>
                         <span className={`font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded ${s.review === 'handed-off' ? 'bg-green-100 text-green-800' : s.review === 'changes-requested' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{s.reviewLabel}</span>
                         <span className="font-mono text-[11px] text-slate-500 ml-auto">sent {fmt(s.submittedAt)}</span>

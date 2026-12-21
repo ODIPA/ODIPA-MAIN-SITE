@@ -9,7 +9,7 @@
  *   POST { action: 'convert', file }        a Word (.docx) file as base64, returned as
  *                                           article text for the form. Nothing is stored.
  *   POST { action: 'submit', title, summary, author, body, sources, topic, kind }
- *   POST { action: 'resubmit', slug, ...same fields }   only while Submitted or Changes requested
+ *   POST { action: 'resubmit', slug, ...same fields }   only while Submitted or Changes requested, or In review with a change request not yet resolved
  *   POST { action: 'submit', ... , allowDuplicate: true }   files it even though the writer already sent the same title
  *   POST { action: 'answer', slug, answers: [{ id, text, done }] }   answers to questions, and changes marked done
  *   POST { action: 'message', slug, text }   a free message to the team
