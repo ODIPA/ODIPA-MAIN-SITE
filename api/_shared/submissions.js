@@ -103,8 +103,9 @@ function timelineFor(e, audience) {
 
 /** Questions and change requests the writer has been sent and has not yet dealt with. */
 const openItems = e => qaList(e).filter(q => q.askedAt && !q.resolvedAt && !q.answer)
-/** The writer can edit while the piece is theirs, or while a change request is open. */
-const canEditNow = e => e.review === 'submitted' || e.review === 'changes-requested' || (e.review === 'in-review' && openItems(e).some(q => q.type === 'change'))
+/** The writer can edit while the piece is theirs, or while a change request is not yet resolved. */
+// A ticked change stays open until the team resolves it, so the new version can still be sent after the tick.
+const canEditNow = e => e.review === 'submitted' || e.review === 'changes-requested' || (e.review === 'in-review' && qaList(e).some(q => q.type === 'change' && q.askedAt && !q.resolvedAt))
 
 /** What the writer should do next, for the panel on their page. */
 function nextStepFor(e) {
@@ -128,9 +129,14 @@ function withPageNotice(body, counts) {
   const page = SUBMIT_PAGE()
   if (text.includes(page) && !waiting) return text
   const lines = []
-  if (waiting) lines.push(`There ${(c.questions || 0) + (c.changes || 0) === 1 ? 'is' : 'are'} ${waiting} waiting for you.`)
-  lines.push(`Please open your page to answer and make changes, all in one place: ${page}`)
-  lines.push('You can also reply to this email, but answers on the page reach the right person faster.')
+  if (waiting) {
+    lines.push(`There ${(c.questions || 0) + (c.changes || 0) === 1 ? 'is' : 'are'} ${waiting} waiting for you.`)
+    lines.push(`Please open your page to answer and make changes, all in one place: ${page}`)
+    lines.push('You can also reply to this email, but answers on the page reach the right person faster.')
+  } else {
+    // Approval and published emails go through here too, so do not tell the writer they have work to do.
+    lines.push(`Your page shows everything about this writeup, and it is where you answer anything we ask: ${page}`)
+  }
   // The sign-off stays last.
   const m = /\n+(The ODIPA Team)\s*$/.exec(text)
   const main = m ? text.slice(0, m.index).trimEnd() : text
@@ -186,7 +192,7 @@ function emailTemplate(status, e) {
     case 'revised-draft':
       return {
         subject: `Please check the final edits to ${t}`,
-        body: `${hi}\n\nWe have made some small edits to ${t}: ${e.revisedChanges || 'wording and link fixes'}.\n\nWhat you need to do: open ${SUBMIT_PAGE()}, read the revised draft and check each edit, including any suggested sources. If you are happy with it, load it into the form and send it as your new version. If you disagree with an edit, change it back and tell us why. We do not send documents by email.\n\nWhat happens next: we check your new version and, if everything is in order, approve it.\n\n${end}`,
+        body: `${hi}\n\nWe have made some small edits to ${t}: ${e.revisedChanges || 'wording and link fixes'}.\n\nWhat you need to do: open ${SUBMIT_PAGE()}, read the revised draft and check each edit, including any suggested sources. If you are happy with it, choose Start from our suggested edits and send it as your new version. If you disagree with an edit, change it back and tell us why. We do not send documents by email.\n\nWhat happens next: we check your new version and, if everything is in order, approve it.\n\n${end}`,
       }
     case 'published':
       return {
