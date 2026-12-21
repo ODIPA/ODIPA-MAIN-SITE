@@ -107,7 +107,13 @@ const openItems = e => qaList(e).filter(q => q.askedAt && !q.resolvedAt && !q.an
 /** The writer can edit while the piece is theirs, or while a change request is not yet resolved. */
 // A ticked change stays open until the team resolves it, so the new version can still be sent after the tick.
 // It is also theirs once a request email has gone out that asks for changes, even one sent before the requests were kept on the page.
-const askedByEmail = e => e.recommendation === 'request-changes' && parseList(e.emails).some(m => m.sentAt && ['feedback', 'clarification', 'changes-requested'].includes(m.status) && m.sentAt >= (e.reviewedAt || ''))
+// Only an email sent after the latest version counts, so a writer who has already sent the new version is not told to revise again.
+const lastSubmittedAt = e => parseList(e.history).filter(h => h.status === 'submitted' && h.at).map(h => String(h.at)).sort().pop() || ''
+const askedByEmail = e => {
+  if (e.recommendation !== 'request-changes') return false
+  const since = [String(e.reviewedAt || ''), lastSubmittedAt(e)].sort().pop()
+  return parseList(e.emails).some(m => m.sentAt && ['feedback', 'clarification', 'changes-requested'].includes(m.status) && m.sentAt >= since)
+}
 const canEditNow = e => e.review === 'submitted' || e.review === 'changes-requested' || (e.review === 'in-review' && (qaList(e).some(q => q.type === 'change' && q.askedAt && !q.resolvedAt) || askedByEmail(e)))
 
 /** The numbered list in an email, as separate items. A line ending in a question mark is a question, the rest are changes. */
