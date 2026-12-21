@@ -11,7 +11,7 @@
  *   POST { action: 'submit', title, summary, author, body, sources, topic, kind }
  *   POST { action: 'resubmit', slug, ...same fields }   only while Submitted or Changes requested
  *   POST { action: 'submit', ... , allowDuplicate: true }   files it even though the writer already sent the same title
- *   POST { action: 'answer', slug, answers: [{ id, text }] }   answers to questions the team asked
+ *   POST { action: 'answer', slug, answers: [{ id, text, done }] }   answers to questions, and changes marked done
  *   POST { action: 'second-review', slug, decision: 'approve' | 'changes', note }
  *
  * kind is article, research-brief, privacy-digest, special-investigation,
@@ -115,14 +115,15 @@ module.exports = async function handler(context, req) {
       let unchanged = false
       for (const a of given) {
         const q = qa.find(x => x.id === String(a && a.id))
-        const text = S.trim(a && a.text, S.MAX_ANSWER)
+        // A change request is answered by marking it done, with an optional note.
+        const text = q && q.type === 'change' ? (a && a.done === true ? (S.trim(a.text, S.MAX_ANSWER) || 'Done') : '') : S.trim(a && a.text, S.MAX_ANSWER)
         if (!q || !q.askedAt || q.resolvedAt || !text) continue
         if (q.answer === text) { unchanged = true; continue }
         q.answer = text; q.answeredAt = now
-        thread.push({ id: S.newId(), at: now, by: 'author', kind: 'answer', audience: 'all', ref: q.id, text: `${q.text}\n${text}` })
+        thread.push({ id: S.newId(), at: now, by: 'author', kind: 'answer', audience: 'all', ref: q.id, text: q.type === 'change' ? `Change made: ${q.text}${text === 'Done' ? '' : `\n${text}`}` : `${q.text}\n${text}` })
         taken.push({ q: q.text, a: text })
       }
-      if (!taken.length) return reply(context, 400, { error: unchanged ? 'Your answers are already saved. Change one if you want to send an update.' : 'Type an answer to at least one open question.' })
+      if (!taken.length) return reply(context, 400, { error: unchanged ? 'Your answers are already saved. Change one if you want to send an update.' : 'Type an answer to at least one open question, or tick a change you made.' })
       await store.patch(ent.rowKey, { qa: S.packQa(qa), thread: S.packThread(thread), reminderDraftedAt: '' })
       await notifyTeam(context, ent.rowKey, `Writer answered: ${ent.title}`, [`${ent.author} answered ${taken.length} question${taken.length === 1 ? '' : 's'} on "${ent.title}".`, '', ...taken.map((t, n) => `${n + 1}. ${t.q}\n   ${t.a}`), '', 'Open https://www.odipa.org/admin/submissions/'].join('\n'))
       return reply(context, 200, { ok: true, answered: taken.length })

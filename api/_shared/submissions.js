@@ -71,7 +71,7 @@ const REMIND_DAYS = 7
 const MAX_ANSWER = 3000
 
 /** The questions put to the writer: { id, text, source, askedAt ('' until the email is sent), answer, answeredAt, resolvedAt }. */
-const qaList = e => parseList(e.qa)
+const qaList = e => parseList(e.qa).map(q => Object.assign({ type: 'question' }, q))
 const packQa = list => JSON.stringify(list.slice(-40))
 /** Notes and answers that are not in the email list or the status history. */
 const threadList = e => parseList(e.thread)
@@ -101,15 +101,48 @@ function timelineFor(e, audience) {
   return out.filter(x => x.at && (audience === 'team' || x.audience === 'all')).sort((a, b) => String(a.at).localeCompare(String(b.at)))
 }
 
+/** Questions and change requests the writer has been sent and has not yet dealt with. */
+const openItems = e => qaList(e).filter(q => q.askedAt && !q.resolvedAt && !q.answer)
+/** The writer can edit while the piece is theirs, or while a change request is open. */
+const canEditNow = e => e.review === 'submitted' || e.review === 'changes-requested' || (e.review === 'in-review' && openItems(e).some(q => q.type === 'change'))
+
 /** What the writer should do next, for the panel on their page. */
 function nextStepFor(e) {
-  const open = qaList(e).filter(q => q.askedAt && !q.resolvedAt && !q.answer)
+  const open = openItems(e)
   if (e.review === 'handed-off') return 'done'
   if (e.review === 'approved') return 'approved'
   if (e.review === 'changes-requested') return open.length ? 'answer' : (e.revisedSharedAt && e.revisedBody ? 'check-edits' : 'revise')
   if (open.length) return 'answer'
   if (e.review === 'in-review') return 'reviewing'
   return Number(e.version || 1) > 1 ? 'resubmitted' : 'received'
+}
+
+/**
+ * Every email to a writer is a notification. The work happens on their page, so each one ends
+ * by saying so. `counts` adds how many questions and changes are waiting there.
+ */
+function withPageNotice(body, counts) {
+  const text = String(body || '').trimEnd()
+  const c = counts || {}
+  const waiting = [c.questions ? `${c.questions} question${c.questions === 1 ? '' : 's'}` : '', c.changes ? `${c.changes} change${c.changes === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')
+  const page = SUBMIT_PAGE()
+  if (text.includes(page) && !waiting) return text
+  const lines = []
+  if (waiting) lines.push(`There ${(c.questions || 0) + (c.changes || 0) === 1 ? 'is' : 'are'} ${waiting} waiting for you.`)
+  lines.push(`Please open your page to answer and make changes, all in one place: ${page}`)
+  lines.push('You can also reply to this email, but answers on the page reach the right person faster.')
+  // The sign-off stays last.
+  const m = /\n+(The ODIPA Team)\s*$/.exec(text)
+  const main = m ? text.slice(0, m.index).trimEnd() : text
+  return `${main}\n\n${lines.join(' ')}${m ? '\n\nThe ODIPA Team' : ''}`
+}
+
+/** Numbered lists of what the writer is being asked, as text for the notice emails. */
+function listItems(e) {
+  const out = []
+  if ((e.questions || []).length) out.push('Questions:', ...e.questions.map((q, n) => `${n + 1}. ${q}`))
+  if ((e.changes || []).length) out.push(...(out.length ? [''] : []), 'Changes:', ...e.changes.map((q, n) => `${n + 1}. ${q}`))
+  return out.length ? out.join('\n') : '1. '
 }
 
 /** The standard email for each status. The automatic review's reply can replace it. */
@@ -142,15 +175,13 @@ function emailTemplate(status, e) {
       }
     case 'clarification':
       return {
-        subject: `Questions about ${t}`,
-        body: `${hi}\n\nThank you for ${t}. Before we can move it forward, we have a few questions.\n\n${(e.questions || []).length ? e.questions.map((q, n) => `${n + 1}. ${q}`).join('\n') : '1. '}\n\nWhat you need to do: open ${SUBMIT_PAGE()} and type your answer under each question. You do not need to resend the writeup.
-
-What happens next: we are told when you answer, and we will write again if we need anything more. You can also reply to this email.\n\n${end}`,
+        subject: `${(e.changes || []).length ? 'Questions and changes' : 'Questions'} about ${t}`,
+        body: `${hi}\n\nThank you for ${t}. Before we can move it forward, we need a few things from you.\n\n${listItems(e)}\n\nWhat you need to do: open ${SUBMIT_PAGE()}. Answer each question and make each change there, all in one place. You do not need to resend the writeup separately.\n\nWhat happens next: we are told when you answer, and we will write again if we need anything more.\n\n${end}`,
       }
     case 'reminder':
       return {
         subject: `A reminder about ${t}`,
-        body: `${hi}\n\nA few days ago we asked you some questions about ${t}. They are still waiting for your answers.\n\n${(e.questions || []).map((q, n) => `${n + 1}. ${q}`).join('\n')}\n\nWhat you need to do: open ${SUBMIT_PAGE()} and type your answers under each question.\n\nWhat happens next: once you answer, we pick it up again. If you no longer want to go ahead, reply and tell us.\n\n${end}`,
+        body: `${hi}\n\nA few days ago we asked you for some things about ${t}. They are still waiting.\n\n${listItems(e)}\n\nWhat you need to do: open ${SUBMIT_PAGE()} and answer or make each one there.\n\nWhat happens next: once you do, we pick it up again. If you no longer want to go ahead, reply and tell us.\n\n${end}`,
       }
     case 'revised-draft':
       return {
@@ -222,8 +253,8 @@ function toVolunteer(e) {
     topic: e.topic || 'Other', kind: kindOf(e.kind).value, kindLabel: kindOf(e.kind).label,
     review: e.review, reviewLabel: LABELS[e.review] || e.review,
     submittedAt: e.submittedAt || '', updatedAt: e.updatedAt || '', handedOffAt: e.handedOffAt || '',
-    canEdit: (e.review === 'submitted' || e.review === 'changes-requested'),
-    questions: qaList(e).filter(q => q.askedAt).map(q => ({ id: q.id, text: q.text, askedAt: q.askedAt, answer: q.answer || '', answeredAt: q.answeredAt || '', resolved: !!q.resolvedAt })),
+    canEdit: canEditNow(e),
+    questions: qaList(e).filter(q => q.askedAt).map(q => ({ id: q.id, type: q.type, text: q.text, askedAt: q.askedAt, answer: q.answer || '', answeredAt: q.answeredAt || '', resolved: !!q.resolvedAt })),
     nextStep: nextStepFor(e), timeline: timelineFor(e, 'all'),
     revised: e.revisedSharedAt && e.revisedBody ? { body: e.revisedBody, sources: e.revisedSources || e.sources, changes: e.revisedChanges || '', edits: parseList(e.revisedEdits) } : null,
     messages,
@@ -247,7 +278,7 @@ function adminFields(e) {
   if (!isSubmission(e)) return {}
   return {
     slug: e.rowKey, title: e.title, summary: e.summary, author: e.author, body: e.body, sources: e.sources,
-    questions: parseList(e.authorQuestions), revisedEdits: parseList(e.revisedEdits), revisedChanges: e.revisedChanges || '', hasRevised: !!e.revisedBody,
+    questions: parseList(e.authorQuestions), changes: parseList(e.authorChanges), revisedEdits: parseList(e.revisedEdits), revisedChanges: e.revisedChanges || '', hasRevised: !!e.revisedBody,
     revisedBody: e.revisedBody || '', revisedSources: e.revisedSources || '', revisedSharedAt: e.revisedSharedAt || '',
     exportedAt: e.exportedAt || '', handedOffAt: e.handedOffAt || '', handedOffSlug: e.handedOffSlug || '',
     submittedBy: e.submittedBy, submittedAt: e.submittedAt || '', topic: e.topic || 'Other',
@@ -296,6 +327,8 @@ function exportMarkdown(e) {
 }
 
 module.exports = {
+  openItems, canEditNow,
+  withPageNotice,
   newId, REMIND_DAYS, MAX_ANSWER, qaList, packQa, threadList, packThread, trim, timelineFor, nextStepFor,
   STATUSES, LABELS, TOPICS, KINDS, limitsFor, kindOf, isResearch, MAX_OPEN_PER_PERSON, SUBMIT_PAGE, parseList, packEmails, isSubmission,
   emailTemplate, exportMarkdown, statusPatch, validateSubmission, toVolunteer, toReviewer, adminFields, emailHtml, listSubmissions,

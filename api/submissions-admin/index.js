@@ -101,7 +101,8 @@ module.exports = async function handler(context, req) {
           return respond(context, 409, { error: 'This draft tells the writer it is approved. Move it to Approved first, or discard the draft.' })
         }
         const subject = String(b.subject || m.subject).replace(/\s+/g, ' ').trim().slice(0, 200)
-        const body = String(b.body || m.body).slice(0, 4000)
+        // Every email tells the writer to use their page. Add the line when an admin's own wording left it out.
+        const body = S.withPageNotice(String(b.body || m.body).slice(0, 3800))
         if (!subject || !body.trim()) return respond(context, 400, { error: 'The email needs a subject and a message.' })
         if (body.includes('[add the link]')) return respond(context, 400, { error: 'Add the link to the live page before you send this email.' })
         const team = (process.env.SUBMISSIONS_REPLY_TO || 'info@odipa.org').trim()
@@ -119,7 +120,10 @@ module.exports = async function handler(context, req) {
         if (Array.isArray(m.qids) && m.qids.length) {
           const qa = S.qaList(ent)
           for (const q of qa) if (m.qids.includes(q.id) && !q.askedAt) q.askedAt = m.sentAt
-          await store.patch(ent.rowKey, { qa: S.packQa(qa) })
+          const patch = { qa: S.packQa(qa) }
+          // Asking for a change puts the piece in the writer's hands.
+          if (qa.some(q => m.qids.includes(q.id) && q.type === 'change') && (ent.review === 'in-review' || ent.review === 'submitted')) Object.assign(patch, S.statusPatch(ent, 'changes-requested', { by: 'admin', noEmail: true }))
+          await store.patch(ent.rowKey, patch)
         }
       }
       await store.patch(ent.rowKey, { emails: S.packEmails(emails) })
@@ -136,10 +140,12 @@ module.exports = async function handler(context, req) {
       let qids = []
       if (which === 'clarification') {
         const have = new Set(qa.map(q => q.text))
-        for (const t of S.parseList(ent.authorQuestions)) if (!have.has(t)) qa.push({ id: S.newId(), text: t, source: 'review', askedAt: '', answer: '', answeredAt: '', resolvedAt: '' })
+        for (const t of S.parseList(ent.authorQuestions)) if (!have.has(t)) qa.push({ id: S.newId(), type: 'question', text: t, source: 'review', askedAt: '', answer: '', answeredAt: '', resolvedAt: '' })
+        for (const t of S.parseList(ent.authorChanges)) if (!have.has(t)) qa.push({ id: S.newId(), type: 'change', text: t, source: 'review', askedAt: '', answer: '', answeredAt: '', resolvedAt: '' })
         qids = qa.filter(q => !q.askedAt).map(q => q.id)
       }
-      const tpl = S.emailTemplate(which, Object.assign({}, ent, { questions: qa.filter(q => qids.includes(q.id)).map(q => q.text) }))
+      const picked = qa.filter(q => qids.includes(q.id))
+      const tpl = S.emailTemplate(which, Object.assign({}, ent, { questions: picked.filter(q => q.type === 'question').map(q => q.text), changes: picked.filter(q => q.type === 'change').map(q => q.text) }))
       const subject = String(b.subject || tpl.subject).replace(/\s+/g, ' ').trim().slice(0, 200)
       const body = String(b.body || tpl.body).slice(0, 4000)
       const emails = S.parseList(ent.emails)
@@ -160,7 +166,7 @@ module.exports = async function handler(context, req) {
       if (action === 'add-question') {
         const text = S.trim(b.text, 500)
         if (!text) return respond(context, 400, { error: 'Type the question.' })
-        qa.push({ id: S.newId(), text, source: 'admin', askedAt: '', answer: '', answeredAt: '', resolvedAt: '' })
+        qa.push({ id: S.newId(), type: b.type === 'change' ? 'change' : 'question', text, source: 'admin', askedAt: '', answer: '', answeredAt: '', resolvedAt: '' })
         await store.patch(ent.rowKey, { qa: S.packQa(qa) })
         return respond(context, 200, { ok: true })
       }

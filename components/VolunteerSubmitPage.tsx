@@ -15,7 +15,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-type Question = { id: string; text: string; askedAt: string; answer: string; answeredAt: string; resolved: boolean }
+type Question = { id: string; type: string; text: string; askedAt: string; answer: string; answeredAt: string; resolved: boolean }
 type TimelineItem = { at: string; by: string; kind: string; text: string }
 type Message = { subject: string; body: string; sentAt: string; status: string }
 type Mine = {
@@ -60,6 +60,9 @@ export default function VolunteerSubmitPage() {
   const [openSlug, setOpenSlug] = useState('')
   const [reviewOpen, setReviewOpen] = useState('')
   const [reviewNote, setReviewNote] = useState('')
+  // The inline editor and the ticked changes, so a writer answers and edits in one place.
+  const [ed, setEd] = useState<{ slug: string; kind: string; title: string; author: string; topic: string; summary: string; body: string; sources: string; note: string; original: string } | null>(null)
+  const [ticks, setTicks] = useState<Record<string, { done: boolean; note: string }>>({})
   const [dup, setDup] = useState<{ slug: string; title: string; reviewLabel: string; canEdit: boolean } | null>(null)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState('')
@@ -141,20 +144,27 @@ export default function VolunteerSubmitPage() {
     setMsg(action === 'resubmit' ? 'Your new version is in. It goes through review again.' : 'Thank you. Your writeup is in the review queue. You can follow its status below.')
   })
 
-  const sendAnswers = (s: Mine) => run(async () => {
-    const list = s.questions.filter(q => !q.resolved).map(q => ({ id: q.id, text: answers[q.id] ?? q.answer })).filter(a => a.text && a.text.trim())
-    const d = await call({ method: 'POST', body: { action: 'answer', slug: s.slug, answers: list } })
-    setAnswers({})
-    await load()
-    setMsg(`Thank you. Your ${d.answered === 1 ? 'answer is' : 'answers are'} with the team now. You do not need to resend your writeup.`)
-  })
-
-  const edit = (s: Mine) => {
-    setReadName('')
-    setForm({ ...blank, slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.body, sources: s.sources })
-    setMsg('Loaded your article into the form. Make the changes, then send the new version.')
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+  const startEdit = (s: Mine, useRevised = false) => {
+    const body = useRevised && s.revised ? s.revised.body : s.body
+    const sources = useRevised && s.revised ? s.revised.sources : s.sources
+    setEd({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body, sources, note: '', original: s.body + '\u0000' + s.sources + '\u0000' + s.title + '\u0000' + s.summary })
   }
+  const edited = (s: Mine) => !!ed && ed.slug === s.slug && (ed.body + '\u0000' + ed.sources + '\u0000' + ed.title + '\u0000' + ed.summary) !== ed.original
+  const typedAnswers = (s: Mine) => [
+    ...s.questions.filter(q => !q.resolved && q.type !== 'change').map(q => ({ id: q.id, text: answers[q.id] ?? q.answer })),
+    ...s.questions.filter(q => !q.resolved && q.type === 'change' && ticks[q.id]?.done).map(q => ({ id: q.id, done: true, text: ticks[q.id]?.note || '' })),
+  ].filter(a => ('done' in a) || (a.text && a.text.trim()))
+  // One button sends the answers and the new version together.
+  const sendAll = (s: Mine) => run(async () => {
+    const list = typedAnswers(s)
+    let answered = 0
+    if (list.length) answered = (await call({ method: 'POST', body: { action: 'answer', slug: s.slug, answers: list } })).answered
+    const sendVersion = edited(s)
+    if (sendVersion && ed) await call({ method: 'POST', body: { action: 'resubmit', slug: s.slug, kind: ed.kind, title: ed.title, author: ed.author, topic: ed.topic, summary: ed.summary, body: ed.body, sources: ed.sources, note: ed.note } })
+    setAnswers({}); setTicks({}); setEd(null)
+    await load()
+    setMsg(sendVersion ? `Sent${answered ? ' with your answers' : ''}. It goes through review again.` : 'Thank you. Your answers are with the team now. You do not need to resend your writeup.')
+  })
 
   const decide = (slug: string, decision: 'approve' | 'changes') => run(async () => {
     await call({ method: 'POST', body: { action: 'second-review', slug, decision, note: reviewNote } })
@@ -296,42 +306,84 @@ export default function VolunteerSubmitPage() {
                           </ol>
                           {(() => {
                             const open = s.questions.filter(q => !q.resolved)
+                            const qs = open.filter(q => q.type !== 'change')
+                            const changes = open.filter(q => q.type === 'change')
                             const text: Record<string, string> = {
                               received: 'We have your writeup. The automatic checks run first, then an editor reads it. Nothing is needed from you yet.',
                               reviewing: 'An editor is reading your writeup. Nothing is needed from you yet. We will write if we need anything.',
                               resubmitted: 'We have your new version. The checks run again. Nothing is needed from you yet.',
-                              answer: 'We have questions for you. Please answer them below. You do not need to resend your writeup.',
-                              revise: 'We asked for changes. Please make them and send a new version. Use the button below.',
-                              'check-edits': 'We suggested some edits. Please check them below, then send your new version.',
+                              answer: 'We need a few things from you. Answer, make the changes and send it all from this page. You do not need to reply by email.',
+                              revise: 'We asked for changes. Make them below and send your new version from this page.',
+                              'check-edits': 'We suggested some edits. Check them below, change anything you disagree with, then send your new version.',
                               approved: 'Approved. We are getting it ready to publish, and we will email you when it is live. Nothing is needed from you.',
                               done: 'Finished. Thank you for your work on it.',
                             }
+                            const can = typedAnswers(s).length > 0 || edited(s)
                             return (
                               <div className="bg-navy/5 border border-navy/20 rounded-lg p-3 space-y-3">
                                 <p aria-live="polite"><span className="font-semibold text-navy">What happens next: </span>{text[s.nextStep] || text.received}</p>
-                                {open.length > 0 && (
+                                {qs.length > 0 && (
                                   <div className="space-y-3">
                                     <h3 className="font-semibold text-navy">Questions for you</h3>
-                                    {open.map((q, n) => (
+                                    {qs.map((q, n) => (
                                       <div key={q.id}>
                                         <label htmlFor={`q-${q.id}`} className="block text-[13px] font-semibold text-navy">{n + 1}. {q.text}</label>
                                         <textarea id={`q-${q.id}`} rows={3} maxLength={3000} value={answers[q.id] ?? q.answer} onChange={e => setAnswers(a => ({ ...a, [q.id]: e.target.value }))} className={field} />
                                         {q.answeredAt && <p className="text-[11px] text-slate-500">You answered {fmt(q.answeredAt)}. You can change your answer until we mark it resolved.</p>}
                                       </div>
                                     ))}
-                                    <button onClick={() => sendAnswers(s)} disabled={busy || !open.some(q => (answers[q.id] ?? q.answer).trim())} className={`${btn} bg-gold text-navy`}>Send my answers</button>
+                                  </div>
+                                )}
+                                {changes.length > 0 && (
+                                  <div className="space-y-2">
+                                    <h3 className="font-semibold text-navy">Changes we asked for</h3>
+                                    <p className="text-[12px] text-slate-600">Make each change in your text with the editor below, then tick it. Add a short note if you did it differently.</p>
+                                    {changes.map((q, n) => (
+                                      <div key={q.id} className="border border-slate-200 rounded-lg bg-white p-2">
+                                        <label className="flex items-start gap-2 text-[13px]">
+                                          <input type="checkbox" checked={!!ticks[q.id]?.done || !!q.answer} disabled={!!q.answer} onChange={e => setTicks(t => ({ ...t, [q.id]: { done: e.target.checked, note: t[q.id]?.note || '' } }))} className="mt-1" />
+                                          <span><span className="font-semibold text-navy">{n + 1}. {q.text}</span>{q.answer && <span className="text-slate-500"> (you marked this done {fmt(q.answeredAt)})</span>}</span>
+                                        </label>
+                                        {ticks[q.id]?.done && !q.answer && <input aria-label={`Note for change ${n + 1}`} value={ticks[q.id]?.note || ''} onChange={e => setTicks(t => ({ ...t, [q.id]: { done: true, note: e.target.value } }))} maxLength={300} placeholder="Optional note" className={`${field} mt-1`} />}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                                {s.canEdit && (
+                                  <div className="space-y-2">
+                                    {!ed || ed.slug !== s.slug ? (
+                                      <div className="flex flex-wrap gap-3">
+                                        <button onClick={() => startEdit(s)} className={`${btn} border border-navy text-navy`}>Edit my writeup here</button>
+                                        {s.revised && <button onClick={() => startEdit(s, true)} className={`${btn} border border-navy text-navy`}>Start from our suggested edits</button>}
+                                      </div>
+                                    ) : (
+                                      <div className="space-y-2 bg-white border border-slate-200 rounded-lg p-3">
+                                        <h3 className="font-semibold text-navy">Your writeup</h3>
+                                        <div><label htmlFor="e-title" className={label}>Title</label><input id="e-title" value={ed.title} onChange={e => setEd({ ...ed, title: e.target.value })} maxLength={160} className={field} /></div>
+                                        <div><label htmlFor="e-summary" className={label}>Summary</label><textarea id="e-summary" rows={2} value={ed.summary} onChange={e => setEd({ ...ed, summary: e.target.value })} maxLength={400} className={field} /></div>
+                                        <div><label htmlFor="e-body" className={label}>Text</label><textarea id="e-body" rows={16} value={ed.body} onChange={e => setEd({ ...ed, body: e.target.value })} className={`${field} font-mono text-[13px]`} /></div>
+                                        <div><label htmlFor="e-sources" className={label}>Sources, one per line, written as Name of the page | https://link</label><textarea id="e-sources" rows={4} value={ed.sources} onChange={e => setEd({ ...ed, sources: e.target.value })} className={`${field} font-mono text-[13px]`} /></div>
+                                        <div><label htmlFor="e-note" className={label}>What did you change? (optional)</label><textarea id="e-note" rows={2} value={ed.note} onChange={e => setEd({ ...ed, note: e.target.value })} maxLength={600} className={field} /></div>
+                                        <button onClick={() => setEd(null)} className={`${btn} border border-slate-300 text-slate-600`}>Close the editor without saving</button>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                                {(qs.length > 0 || changes.length > 0 || s.canEdit) && (
+                                  <div>
+                                    <button onClick={() => sendAll(s)} disabled={busy || !can} className={`${btn} bg-gold text-navy`}>{edited(s) ? (typedAnswers(s).length ? 'Send my answers and new version' : 'Send my new version') : 'Send my answers'}</button>
+                                    {!can && <span className="ml-3 text-[12px] text-slate-500">Answer a question, tick a change or edit your text first.</span>}
                                   </div>
                                 )}
                               </div>
                             )
                           })()}
                           {s.revised && s.canEdit && (
-                            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
-                              <p className="font-semibold text-navy">Suggested edits for you to review</p>
-                              <p>{s.revised.changes || 'Wording and link fixes'}. Please check each one, including any line marked as a suggested source.</p>
-                              <ul className="space-y-1 text-[13px]">{(s.revised.edits || []).map((e, n) => <li key={n}><del><span className="sr-only">Remove: </span>{e.find}</del> <ins className="no-underline font-semibold"><span className="sr-only">Replace with: </span>{e.replace}</ins></li>)}</ul>
-                              <button onClick={() => { setReadName(''); setForm({ ...blank, slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.revised!.body, sources: s.revised!.sources }); setMsg('Loaded the revised draft into the form. Read it, change anything you disagree with, then send it as your new version.'); if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' }) }} className={`${btn} bg-gold text-navy`}>Load the revised draft into the form</button>
-                            </div>
+                            <details className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                              <summary className="cursor-pointer font-semibold text-navy">Suggested edits from the team ({(s.revised.edits || []).length || 'link and wording fixes'})</summary>
+                              <p className="mt-2">{s.revised.changes || 'Wording and link fixes'}. Check each one, including any line marked as a suggested source.</p>
+                              <ul className="space-y-1 text-[13px] mt-2">{(s.revised.edits || []).map((e, n) => <li key={n}><del><span className="sr-only">Remove: </span>{e.find}</del> <ins className="no-underline font-semibold"><span className="sr-only">Replace with: </span>{e.replace}</ins></li>)}</ul>
+                            </details>
                           )}
                           {s.messages.length > 0 && (
                             <div className="space-y-2">
@@ -352,7 +404,6 @@ export default function VolunteerSubmitPage() {
                               </ol>
                             </details>
                           )}
-                          {s.canEdit && <button onClick={() => edit(s)} className={`${btn} border border-navy text-navy`}>{s.review === 'changes-requested' ? 'Make the changes' : 'Edit before review'}</button>}
                         </div>
                       )}
                     </li>
