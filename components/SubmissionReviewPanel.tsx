@@ -313,7 +313,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           <h4 className="font-semibold text-navy text-[14px]">Conversation with the writer{row.writerMessaged ? ' · the writer wrote last' : ''}</h4>
           {!live && !sug && !row.analysisPending && <button onClick={analyzeNow} disabled={busy} className="text-[12px] underline text-navy">Get a recommendation on the latest</button>}
         </div>
-        <ol className="space-y-1.5 max-h-[420px] overflow-auto" aria-label="Messages and updates">
+        <ol tabIndex={0} className="space-y-1.5 max-h-[420px] overflow-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-navy" aria-label="Messages and updates">
           {(row.timeline || []).map((t, i) => {
             const chat = ['message', 'answer', 'version', 'question', 'resolved', 'note'].includes(t.kind)
             const mine = t.by === 'writer'

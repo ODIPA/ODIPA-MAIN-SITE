@@ -53,8 +53,9 @@ function clean(out, ent, trigger) {
   const newItems = (Array.isArray(out.newItems) ? out.newItems : []).slice(0, 5)
     .map(i => ({ type: i && i.type === 'change' ? 'change' : 'question', text: clip(noDash(i && i.text), 300) })).filter(i => i.text)
   let action = ACTIONS.includes(out.action) ? out.action : 'follow-up'
-  // Never recommend approving while a request is still open.
-  if (action === 'approve' && (newItems.length || items.some(i => i.status !== 'addressed'))) action = 'follow-up'
+  // Never recommend approving while a request is still open, including one the model left out.
+  const settled = new Set(items.filter(i => i.status === 'addressed').map(i => i.id))
+  if (action === 'approve' && (newItems.length || [...open].some(id => !settled.has(id)))) action = 'follow-up'
   return {
     id: S.newId(), at: new Date().toISOString(), trigger, status: 'pending', action,
     summary: clip(noDash(out.summary), 500), items, newItems,
@@ -85,7 +86,7 @@ function fromReview(ent, patch, trigger) {
   const questions = S.parseList(patch.authorQuestions), changes = S.parseList(patch.authorChanges)
   return {
     id: S.newId(), at: new Date().toISOString(), trigger, status: 'pending',
-    action: patch.recommendation === 'approve' && !questions.length && !changes.length ? 'approve' : 'follow-up',
+    action: patch.recommendation === 'approve' && !questions.length && !changes.length && !S.qaList(ent).some(q => q.askedAt && !q.resolvedAt) ? 'approve' : 'follow-up',
     summary: String(patch.reviewNotes || '').split('\n').find(l => l.startsWith('Recommendation')) || 'The review is done.',
     items: [], newItems: [...questions.map(text => ({ type: 'question', text })), ...changes.map(text => ({ type: 'change', text }))],
     reply: String(patch.suggestedBody || '').trim().slice(0, 1200),

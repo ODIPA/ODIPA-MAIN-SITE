@@ -34,10 +34,15 @@ const { analyze } = require('../_shared/suggestion')
  * hourly job tries again. The writer is never shown the suggestion.
  */
 async function afterResponse(context, slug, trigger, headline, detail) {
-  const fresh = await store.get(slug)
-  if (!fresh) return
-  const sug = await analyze(fresh, trigger, 18000)
-  await store.patch(slug, sug ? { suggestion: JSON.stringify(sug), analysisPending: '' } : { analysisPending: new Date().toISOString() })
+  // The writer's response is already saved, so a failure here must not turn their send into an error.
+  let sug = null
+  try {
+    const fresh = await store.get(slug)
+    if (fresh) sug = await analyze(fresh, trigger, 18000)
+    await store.patch(slug, sug ? { suggestion: JSON.stringify(sug), analysisPending: '' } : { analysisPending: new Date().toISOString() })
+  } catch (e) {
+    context.log.warn(`Recommendation step failed for ${slug}: ${e.message}`)
+  }
   const next = sug ? `Suggested next step: ${sug.action === 'approve' ? 'approve it' : sug.action === 'move-on' ? 'read what they sent and move on' : 'follow up with the writer'}.\n${sug.summary}\n\n` : 'A recommendation is not ready yet. It will be added to the card.\n\n'
   await notifyTeam(context, slug, headline, `${detail}\n\n${next}Open https://www.odipa.org/admin/submissions/`)
 }
