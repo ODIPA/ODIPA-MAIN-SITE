@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react'
 
 export type AuthorEmail = { id: string; status: string; subject: string; body: string; createdAt: string; sentAt: string; discardedAt: string }
+export type QA = { id: string; text: string; source: string; askedAt: string; answer: string; answeredAt: string; resolvedAt: string }
 export type Submission = {
   slug: string; title: string; summary?: string; author?: string; body?: string; sources?: string
   questions?: string[]; revisedEdits?: { find: string; replace: string; reason: string }[]; hasRevised?: boolean; revisedChanges?: string; revisedSharedAt?: string; exportedAt?: string; handedOffAt?: string; handedOffSlug?: string
@@ -19,6 +20,7 @@ export type Submission = {
   reviewNotes?: string; recommendation?: string; suggestedSubject?: string; suggestedBody?: string
   reviewer?: string; reviewerDecision?: string; reviewerNote?: string; reviewerAt?: string
   emails?: AuthorEmail[]
+  qa?: QA[]; timeline?: { at: string; by: string; kind: string; text: string }[]; answersWaiting?: number; unanswered?: number
 }
 
 export const REVIEW_LABELS: Record<string, string> = {
@@ -34,7 +36,7 @@ export async function downloadReleasePatch(post: (body: object) => Promise<{ fil
 
 const MAIL_LABELS: Record<string, string> = {
   submitted: 'the receipt', 'in-review': 'the in-review notice', 'changes-requested': 'changes', approved: 'approval',
-  feedback: 'review feedback', clarification: 'questions', 'revised-draft': 'the revised draft', published: 'the "it is live" notice',
+  feedback: 'review feedback', clarification: 'questions', reminder: 'a reminder', 'revised-draft': 'the revised draft', published: 'the "it is live" notice',
 }
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 
@@ -86,8 +88,26 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   const draftClarification = () => run(async () => {
     await post({ action: 'draft-email' })
     await reload()
-    setMsg('A questions email is drafted in step 1, built from the review\'s questions. Edit it, then press Send to author. Nothing is sent yet.')
+    setMsg('A questions email is drafted in step 1, listing every question not yet sent. Edit it, then press Send to author. The questions appear on the writer\'s page when you send it.')
   })
+
+  const [newQuestion, setNewQuestion] = useState('')
+  const [followUp, setFollowUp] = useState('')
+  const addQuestion = (andDraft: boolean) => run(async () => {
+    await post({ action: 'add-question', text: andDraft ? followUp : newQuestion })
+    if (andDraft) await post({ action: 'draft-email' })
+    if (andDraft) setFollowUp(''); else setNewQuestion('')
+    await reload()
+    setMsg(andDraft ? 'The follow-up is added and an email is drafted in step 1. Press Send to author when you are ready.' : 'Question added. It goes to the writer with the next questions email.')
+  })
+  const questionAction = (action: 'remove-question' | 'resolve-question', id: string) => run(async () => {
+    await post({ action, id })
+    await reload()
+    setMsg(action === 'resolve-question' ? 'Marked resolved.' : 'Removed.')
+  })
+  const qa = row.qa || []
+  const reviewQuestions = (row.questions || []).filter(t => !qa.some(q => q.text === t))
+  const answered = qa.filter(q => q.answer && !q.resolvedAt)
 
   const draftPublished = () => run(async () => {
     await post({ action: 'draft-email', template: 'published' })
@@ -141,7 +161,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   const version = Number(row.version || 1)
   const reviewed = !!row.reviewNotes && Number(row.reviewedVersion) === version
   // An email that asks the writer for answers or changes, sent since the review of this version.
-  const asksWriter = (m: AuthorEmail) => ['clarification', 'changes-requested'].includes(m.status) || (m.status === 'feedback' && row.recommendation !== 'approve')
+  const asksWriter = (m: AuthorEmail) => ['clarification', 'changes-requested', 'reminder'].includes(m.status) || (m.status === 'feedback' && row.recommendation !== 'approve')
   const asked = sent.some(m => asksWriter(m) && m.sentAt >= (row.reviewedAt || ''))
   const hasQuestions = (row.questions || []).length > 0
   // The step that needs attention now. 6 means every step is finished.
@@ -217,11 +237,34 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           : <p className={`${note} mt-2`}>{row.reviewNotes ? 'The volunteer sent a new version. It is reviewed again within the hour, or use Run the automatic review now.' : 'Not reviewed yet. It runs every hour, or use Run the automatic review now.'}</p>}
       </details>
 
+      {(row.timeline || []).length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-[13px] text-navy">Conversation and history ({(row.timeline || []).length})</summary>
+          <ol className="mt-2 space-y-1 text-[13px]">
+            {(row.timeline || []).map((t, i) => <li key={i} className="whitespace-pre-wrap"><span className="font-mono text-[11px] text-slate-500">{fmt(t.at)}</span> · <span className="font-semibold">{t.by === 'writer' ? 'Writer' : t.by === 'reviewer' ? 'Second reviewer' : t.by === 'system' ? 'System' : 'ODIPA'}</span>: {t.text}</li>)}
+          </ol>
+        </details>
+      )}
+
       <ol className="space-y-2" aria-label="Review steps, in order">
         {step(1, 'Ask the writer for answers and changes', <>
-          {hasQuestions
-            ? <div className={note}><p className="font-semibold text-navy mb-1">Questions from the review</p><ol className="list-decimal ml-5 space-y-0.5">{(row.questions || []).map((q, n) => <li key={n}>{q}</li>)}</ol></div>
-            : <p className={note}>The review has no questions for the writer.</p>}
+          {(qa.length > 0 || hasQuestions) ? (
+            <div className={note}>
+              <p className="font-semibold text-navy mb-1">Questions for the writer</p>
+              <ol className="list-decimal ml-5 space-y-1">
+                {qa.map(q => <li key={q.id}>{q.text} <span className="text-[11px] text-slate-500">{q.resolvedAt ? '(resolved)' : q.answer ? '(answered)' : q.askedAt ? `(asked ${fmt(q.askedAt)})` : '(not sent yet)'}</span>{!q.askedAt && <button onClick={() => questionAction('remove-question', q.id)} disabled={busy} aria-label={`Remove the question: ${q.text}`} className="ml-2 text-[11px] underline text-red-700">Remove</button>}</li>)}
+                {reviewQuestions.map((t, n) => <li key={`r${n}`}>{t} <span className="text-[11px] text-slate-500">(from the review, not sent yet)</span></li>)}
+              </ol>
+            </div>
+          ) : <p className={note}>The review has no questions for the writer.</p>}
+          {!live && (
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex-1 min-w-[16rem]"><span className="sr-only">Add a question</span>
+                <input value={newQuestion} onChange={e => setNewQuestion(e.target.value)} maxLength={500} placeholder="Add a question of your own" className={field} />
+              </label>
+              <button onClick={() => addQuestion(false)} disabled={busy || !newQuestion.trim()} className={secondary}>Add</button>
+            </div>
+          )}
           <p className={note}>Send one email that asks for everything you need, then move the piece to the writer. Edit the draft first.</p>
           {!live && <div className="flex flex-wrap gap-3">
             {['submitted', 'in-review', 'approved'].includes(review) && <button onClick={() => move('changes-requested')} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>Ask for changes, writer's turn</button>}
@@ -230,12 +273,37 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           </div>}
         </>)}
 
-        {step(2, 'The writer revises', <p className={note}>
-          {review === 'changes-requested' ? 'Waiting for the writer to send a new version from the submit page. Nothing to do until they do.'
-            : review === 'submitted' && version > 1 ? 'The new version is in and waits for the automatic review.'
-            : version > 1 ? `The writer sent version ${version}.`
-            : 'The writer has not been asked for a new version.'}
-        </p>)}
+        {step(2, 'The writer answers or revises', <>
+          <p className={note}>
+            {review === 'changes-requested' ? 'Waiting for the writer. They answer the questions on their submit page, or send a new version there. Nothing to do until they do.'
+              : review === 'submitted' && version > 1 ? 'The new version is in and waits for the automatic review.'
+              : version > 1 ? `The writer sent version ${version}.`
+              : 'The writer has not been asked for anything yet.'}
+          </p>
+          {qa.some(q => q.askedAt) && (
+            <div className={note}>
+              <p className="font-semibold text-navy mb-1">Answers {answered.length > 0 ? `(${answered.length} to read)` : ''}</p>
+              <ul className="space-y-2">
+                {qa.filter(q => q.askedAt).map(q => (
+                  <li key={q.id} className="border border-slate-200 rounded-lg p-2">
+                    <p className="font-semibold">{q.text}</p>
+                    {q.answer ? <p className="whitespace-pre-wrap mt-1">{q.answer} <span className="text-[11px] text-slate-500">{fmt(q.answeredAt)}</span></p> : <p className="text-slate-500 mt-1">No answer yet. Asked {fmt(q.askedAt)}.</p>}
+                    {!q.resolvedAt && !live && <button onClick={() => questionAction('resolve-question', q.id)} disabled={busy} aria-label={`Mark resolved: ${q.text}`} className="mt-1 text-[12px] underline text-navy">Mark resolved</button>}
+                    {q.resolvedAt && <p className="text-[11px] text-emerald-700 mt-1">Resolved {fmt(q.resolvedAt)}</p>}
+                  </li>
+                ))}
+              </ul>
+              {!live && (
+                <div className="flex flex-wrap items-end gap-2 mt-2">
+                  <label className="flex-1 min-w-[16rem]"><span className="sr-only">Follow-up question</span>
+                    <input value={followUp} onChange={e => setFollowUp(e.target.value)} maxLength={500} placeholder="Ask a follow-up" className={field} />
+                  </label>
+                  <button onClick={() => addQuestion(true)} disabled={busy || !followUp.trim()} className={secondary}>Ask follow-up</button>
+                </div>
+              )}
+            </div>
+          )}
+        </>)}
 
         {step(3, 'Check the final edits with the writer', <>
           <p className={note}>{row.hasRevised ? `A revised draft is ready: ${row.revisedChanges || 'small fixes'}. ${row.revisedSharedAt ? `Shared with the writer ${fmt(row.revisedSharedAt)}.` : 'The writer does not see it until you share it. Skip this step if the edits are not needed.'}` : 'There is no revised draft, so you can skip this step. The automatic review makes one only when it fixes something.'}</p>

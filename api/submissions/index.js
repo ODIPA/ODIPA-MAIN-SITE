@@ -10,6 +10,7 @@
  *                                           article text for the form. Nothing is stored.
  *   POST { action: 'submit', title, summary, author, body, sources, topic, kind }
  *   POST { action: 'resubmit', slug, ...same fields }   only while Submitted or Changes requested
+ *   POST { action: 'answer', slug, answers: [{ id, text }] }   answers to questions the team asked
  *   POST { action: 'second-review', slug, decision: 'approve' | 'changes', note }
  *
  * kind is article, research-brief, privacy-digest, special-investigation,
@@ -22,6 +23,7 @@ const { docxToArticle } = require('../_shared/docxText')
 const A = require('../_shared/articles')
 const S = require('../_shared/submissions')
 const store = require('../_shared/submissionStore')
+const { notifyTeam } = require('../_shared/submissionNotify')
 
 function reply(context, status, body) {
   respond(context, status, body)
@@ -82,10 +84,38 @@ module.exports = async function handler(context, req) {
       if (!ent || ent.submittedBy !== me) return reply(context, 404, { error: 'Article not found' })
       if (!S.toVolunteer(ent).canEdit) return reply(context, 409, { error: 'This article is with the editors now, so it cannot be changed here. Reply to their email if something needs fixing.' })
       const version = Number(ent.version || 1) + 1
-      const fields = Object.assign({}, v.value, { version, reviewAttempts: 0, reviewerDecision: '', reviewerNote: '', revisedBody: '', revisedSources: '', revisedChanges: '', revisedEdits: '[]', revisedSharedAt: '' },
+      // The writer's note on what changed goes in the conversation, so the team sees it beside the questions.
+      const thread = S.threadList(ent)
+      thread.push({ id: S.newId(), at: now, by: 'author', kind: 'version', audience: 'all', text: `Sent version ${version}${S.trim(b.note, 600) ? `: ${S.trim(b.note, 600)}` : ''}` })
+      const fields = Object.assign({}, v.value, { version, reviewAttempts: 0, reviewerDecision: '', reviewerNote: '', revisedBody: '', revisedSources: '', revisedChanges: '', revisedEdits: '[]', revisedSharedAt: '', thread: S.packThread(thread) },
         S.statusPatch(Object.assign({}, ent, v.value), 'submitted', { by: me }))
       await store.save(ent.rowKey, fields)
       return reply(context, 200, { ok: true, slug: ent.rowKey, review: 'submitted' })
+    }
+
+    if (action === 'answer') {
+      const ent = await store.get(String(b.slug || ''))
+      if (!ent || ent.submittedBy !== me) return reply(context, 404, { error: 'Writeup not found' })
+      if (ent.review === 'handed-off') return reply(context, 409, { error: 'This one is finished, so it cannot take more answers.' })
+      const qa = S.qaList(ent)
+      const thread = S.threadList(ent)
+      const now = new Date().toISOString()
+      const given = (Array.isArray(b.answers) ? b.answers : []).slice(0, 40)
+      const taken = []
+      let unchanged = false
+      for (const a of given) {
+        const q = qa.find(x => x.id === String(a && a.id))
+        const text = S.trim(a && a.text, S.MAX_ANSWER)
+        if (!q || !q.askedAt || q.resolvedAt || !text) continue
+        if (q.answer === text) { unchanged = true; continue }
+        q.answer = text; q.answeredAt = now
+        thread.push({ id: S.newId(), at: now, by: 'author', kind: 'answer', audience: 'all', ref: q.id, text: `${q.text}\n${text}` })
+        taken.push({ q: q.text, a: text })
+      }
+      if (!taken.length) return reply(context, 400, { error: unchanged ? 'Your answers are already saved. Change one if you want to send an update.' : 'Type an answer to at least one open question.' })
+      await store.patch(ent.rowKey, { qa: S.packQa(qa), thread: S.packThread(thread), reminderDraftedAt: '' })
+      await notifyTeam(context, ent.rowKey, `Writer answered: ${ent.title}`, [`${ent.author} answered ${taken.length} question${taken.length === 1 ? '' : 's'} on "${ent.title}".`, '', ...taken.map((t, n) => `${n + 1}. ${t.q}\n   ${t.a}`), '', 'Open https://www.odipa.org/admin/submissions/'].join('\n'))
+      return reply(context, 200, { ok: true, answered: taken.length })
     }
 
     if (action === 'second-review') {
@@ -96,7 +126,11 @@ module.exports = async function handler(context, req) {
       if (!decision) return reply(context, 400, { error: 'Choose approve or request changes.' })
       const note = String(b.note || '').slice(0, 3000)
       if (decision === 'changes' && !note.trim()) return reply(context, 400, { error: 'Say what should change.' })
-      await store.patch(ent.rowKey, { reviewerDecision: decision, reviewerNote: note, reviewerAt: new Date().toISOString() })
+      const when = new Date().toISOString()
+      const thread = S.threadList(ent)
+      thread.push({ id: S.newId(), at: when, by: 'reviewer', kind: 'note', audience: 'team', text: `Second reviewer ${decision === 'approved' ? 'approved it' : 'asked for changes'}${note.trim() ? `: ${note.trim().slice(0, 600)}` : ''}` })
+      await store.patch(ent.rowKey, { reviewerDecision: decision, reviewerNote: note, reviewerAt: when, thread: S.packThread(thread) })
+      await notifyTeam(context, ent.rowKey, `Second review: ${ent.title}`, `${decision === 'approved' ? 'The second reviewer approved' : 'The second reviewer asked for changes on'} "${ent.title}".${note.trim() ? `\n\n${note.trim()}` : ''}\n\nOpen https://www.odipa.org/admin/submissions/`)
       return reply(context, 200, { ok: true })
     }
 

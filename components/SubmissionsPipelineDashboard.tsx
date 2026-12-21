@@ -167,6 +167,8 @@ export default function SubmissionsPipelineDashboard() {
                               <div className="flex items-center gap-1.5 mb-1 flex-wrap">
                                 <span className="text-[10px] font-mono text-slate-500">{r.kindLabel || 'Article'}</span>
                                 {r.recommendation && <span className={`text-[10px] font-mono rounded px-1 border ${r.recommendation === 'approve' ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-amber-700 bg-amber-50 border-amber-200'}`}>{r.recommendation === 'approve' ? 'review: approve' : 'review: changes'}</span>}
+                                {(r.answersWaiting || 0) > 0 && <span className="text-[10px] font-mono rounded px-1 border text-emerald-700 bg-emerald-50 border-emerald-200">writer answered</span>}
+                                {(r.unanswered || 0) > 0 && <span className="text-[10px] font-mono rounded px-1 border text-amber-700 bg-amber-50 border-amber-200">waiting on writer</span>}
                                 {waitingMail > 0 && <span className="text-[10px] font-mono rounded px-1 border text-blue-700 bg-blue-50 border-blue-200">{waitingMail} email{waitingMail === 1 ? '' : 's'}</span>}
                                 <span className="text-[10px] text-slate-400 ml-auto">{ageDays(r.submittedAt)}d</span>
                               </div>

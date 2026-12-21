@@ -15,10 +15,12 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
+type Question = { id: string; text: string; askedAt: string; answer: string; answeredAt: string; resolved: boolean }
+type TimelineItem = { at: string; by: string; kind: string; text: string }
 type Message = { subject: string; body: string; sentAt: string; status: string }
 type Mine = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string; topic: string
-  kind: string; kindLabel: string; review: string; reviewLabel: string; submittedAt: string; updatedAt: string; handedOffAt: string; canEdit: boolean; revised: { body: string; sources: string; changes: string; edits: { find: string; replace: string; reason: string }[] } | null; messages: Message[]
+  kind: string; kindLabel: string; review: string; reviewLabel: string; submittedAt: string; updatedAt: string; handedOffAt: string; canEdit: boolean; questions: Question[]; nextStep: string; timeline: TimelineItem[]; revised: { body: string; sources: string; changes: string; edits: { find: string; replace: string; reason: string }[] } | null; messages: Message[]
 }
 type Assigned = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string; topic: string
@@ -28,7 +30,7 @@ type Assigned = {
 const STEPS = ['submitted', 'in-review', 'changes-requested', 'approved', 'handed-off']
 // What each status means for the writer, in plain words.
 const STEP_LABELS: Record<string, string> = { submitted: 'We have it', 'in-review': 'Being reviewed', 'changes-requested': 'Your turn', approved: 'Approved', 'handed-off': 'Being published' }
-const blank = { slug: '', kind: 'article', title: '', author: '', topic: 'Other', summary: '', body: '', sources: '' }
+const blank = { slug: '', kind: 'article', title: '', author: '', topic: 'Other', summary: '', body: '', sources: '', note: '' }
 const LOGIN = '/.auth/login/aad?post_login_redirect_uri=/admin/submit/'
 const LOGOUT = '/.auth/logout?post_logout_redirect_uri=/admin/submit/'
 const fmt = (iso: string) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
@@ -58,6 +60,7 @@ export default function VolunteerSubmitPage() {
   const [openSlug, setOpenSlug] = useState('')
   const [reviewOpen, setReviewOpen] = useState('')
   const [reviewNote, setReviewNote] = useState('')
+  const [answers, setAnswers] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState('')
   // The name of the last file read into the form. The file box is cleared after each pick, so it cannot show it.
   const [readName, setReadName] = useState('')
@@ -130,9 +133,17 @@ export default function VolunteerSubmitPage() {
     setMsg(action === 'resubmit' ? 'Your new version is in. It goes through review again.' : 'Thank you. Your writeup is in the review queue. You can follow its status below.')
   })
 
+  const sendAnswers = (s: Mine) => run(async () => {
+    const list = s.questions.filter(q => !q.resolved).map(q => ({ id: q.id, text: answers[q.id] ?? q.answer })).filter(a => a.text && a.text.trim())
+    const d = await call({ method: 'POST', body: { action: 'answer', slug: s.slug, answers: list } })
+    setAnswers({})
+    await load()
+    setMsg(`Thank you. Your ${d.answered === 1 ? 'answer is' : 'answers are'} with the team now. You do not need to resend your writeup.`)
+  })
+
   const edit = (s: Mine) => {
     setReadName('')
-    setForm({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.body, sources: s.sources })
+    setForm({ ...blank, slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.body, sources: s.sources })
     setMsg('Loaded your article into the form. Make the changes, then send the new version.')
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -229,6 +240,13 @@ export default function VolunteerSubmitPage() {
                 {nearLimit && <p id="s-body-count" className={`text-[11px] mt-1 ${form.body.length > bodyMax ? 'text-red-700 font-semibold' : 'text-slate-500'}`}>{form.body.length.toLocaleString('en-US')} of {bodyMax.toLocaleString('en-US')} characters{form.body.length > bodyMax ? '. Too long: please shorten it, or split it into parts.' : '.'}</p>}
                 <p className="text-[11px] text-slate-500 mt-1">Start a heading with ##. Leave a blank line between paragraphs. Start lines with 1. or - for lists. Links look like [text](https://...). Please do not use em dashes, and keep to privacy topics, not politics.</p>
               </div>
+              {form.slug && (
+                <div>
+                  <label htmlFor="s-note" className={label}>What did you change? (optional)</label>
+                  <textarea id="s-note" rows={2} maxLength={600} value={form.note} onChange={set('note')} className={field} />
+                  <p className="text-[11px] text-slate-500 mt-1">A short note helps the team see what is new.</p>
+                </div>
+              )}
               <div>
                 <label htmlFor="s-sources" className={label}>Sources, one per line, written as Name of the page | https://link (required, at least one)</label>
                 <textarea id="s-sources" aria-required="true" value={form.sources} onChange={set('sources')} rows={4} className={`${field} font-mono text-[13px]`} />
@@ -258,12 +276,43 @@ export default function VolunteerSubmitPage() {
                           <ol className="flex flex-wrap gap-2 font-mono text-[11px]" aria-label="Review steps">
                             {STEPS.map(st => <li key={st} aria-current={st === s.review ? 'step' : undefined} className={`px-2 py-0.5 rounded border ${st === s.review ? 'border-navy bg-navy text-white' : 'border-slate-200 text-slate-500'}`}>{STEP_LABELS[st]}</li>)}
                           </ol>
+                          {(() => {
+                            const open = s.questions.filter(q => !q.resolved)
+                            const text: Record<string, string> = {
+                              received: 'We have your writeup. The automatic checks run first, then an editor reads it. Nothing is needed from you yet.',
+                              reviewing: 'An editor is reading your writeup. Nothing is needed from you yet. We will write if we need anything.',
+                              resubmitted: 'We have your new version. The checks run again. Nothing is needed from you yet.',
+                              answer: 'We have questions for you. Please answer them below. You do not need to resend your writeup.',
+                              revise: 'We asked for changes. Please make them and send a new version. Use the button below.',
+                              'check-edits': 'We suggested some edits. Please check them below, then send your new version.',
+                              approved: 'Approved. We are getting it ready to publish, and we will email you when it is live. Nothing is needed from you.',
+                              done: 'Finished. Thank you for your work on it.',
+                            }
+                            return (
+                              <div className="bg-navy/5 border border-navy/20 rounded-lg p-3 space-y-3">
+                                <p aria-live="polite"><span className="font-semibold text-navy">What happens next: </span>{text[s.nextStep] || text.received}</p>
+                                {open.length > 0 && (
+                                  <div className="space-y-3">
+                                    <h3 className="font-semibold text-navy">Questions for you</h3>
+                                    {open.map((q, n) => (
+                                      <div key={q.id}>
+                                        <label htmlFor={`q-${q.id}`} className="block text-[13px] font-semibold text-navy">{n + 1}. {q.text}</label>
+                                        <textarea id={`q-${q.id}`} rows={3} maxLength={3000} value={answers[q.id] ?? q.answer} onChange={e => setAnswers(a => ({ ...a, [q.id]: e.target.value }))} className={field} />
+                                        {q.answeredAt && <p className="text-[11px] text-slate-500">You answered {fmt(q.answeredAt)}. You can change your answer until we mark it resolved.</p>}
+                                      </div>
+                                    ))}
+                                    <button onClick={() => sendAnswers(s)} disabled={busy || !open.some(q => (answers[q.id] ?? q.answer).trim())} className={`${btn} bg-gold text-navy`}>Send my answers</button>
+                                  </div>
+                                )}
+                              </div>
+                            )
+                          })()}
                           {s.revised && s.canEdit && (
                             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
                               <p className="font-semibold text-navy">Suggested edits for you to review</p>
                               <p>{s.revised.changes || 'Wording and link fixes'}. Please check each one, including any line marked as a suggested source.</p>
                               <ul className="space-y-1 text-[13px]">{(s.revised.edits || []).map((e, n) => <li key={n}><del><span className="sr-only">Remove: </span>{e.find}</del> <ins className="no-underline font-semibold"><span className="sr-only">Replace with: </span>{e.replace}</ins></li>)}</ul>
-                              <button onClick={() => { setReadName(''); setForm({ slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.revised!.body, sources: s.revised!.sources }); setMsg('Loaded the revised draft into the form. Read it, change anything you disagree with, then send it as your new version.'); if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' }) }} className={`${btn} bg-gold text-navy`}>Load the revised draft into the form</button>
+                              <button onClick={() => { setReadName(''); setForm({ ...blank, slug: s.slug, kind: s.kind, title: s.title, author: s.author, topic: s.topic, summary: s.summary, body: s.revised!.body, sources: s.revised!.sources }); setMsg('Loaded the revised draft into the form. Read it, change anything you disagree with, then send it as your new version.'); if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' }) }} className={`${btn} bg-gold text-navy`}>Load the revised draft into the form</button>
                             </div>
                           )}
                           {s.messages.length > 0 && (
@@ -276,6 +325,14 @@ export default function VolunteerSubmitPage() {
                                 </div>
                               ))}
                             </div>
+                          )}
+                          {s.timeline.length > 0 && (
+                            <details>
+                              <summary className="cursor-pointer text-navy font-semibold">Everything so far ({s.timeline.length})</summary>
+                              <ol className="mt-2 space-y-1 text-[13px]">
+                                {s.timeline.map((t, i) => <li key={i} className="whitespace-pre-wrap"><span className="font-mono text-[11px] text-slate-500">{fmt(t.at)}</span> · <span className="font-semibold">{t.by === 'writer' ? 'You' : 'ODIPA'}</span>: {t.text}</li>)}
+                              </ol>
+                            </details>
                           )}
                           {s.canEdit && <button onClick={() => edit(s)} className={`${btn} border border-navy text-navy`}>{s.review === 'changes-requested' ? 'Make the changes' : 'Edit before review'}</button>}
                         </div>

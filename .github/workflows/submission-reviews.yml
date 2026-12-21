@@ -72,6 +72,8 @@ jobs:
           if [ "$reviewed" -gt 0 ]; then
             if reminder=$(post '{"nudge": true}'); then echo "Reminder: $reminder"; else echo "::warning::The reminder request failed."; fi
           fi
+          # Reminders: a draft email, never sent, for writers with questions open for over 7 days.
+          if reminded=$(post '{"remind": true}'); then echo "Reminders: $reminded"; else echo "::warning::The reminder drafting request failed."; fi
           # Retention: writeups are deleted 30 days after they are handed off. Only handed off ones are touched.
           dry='${{ github.event.inputs.dry_run }}'
           if [ "$dry" = "true" ]; then body='{"purge": true}'; else body='{"purge": true, "dryRun": false}'; fi
