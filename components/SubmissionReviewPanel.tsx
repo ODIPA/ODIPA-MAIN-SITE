@@ -232,7 +232,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
             {children}
             {several && <p className="text-[12px] text-amber-800">More than one email is waiting here. Send one and discard the others, so the writer gets a single message that asks for one thing.</p>}
             {mails.map(emailBox)}
-            {past.length > 0 && <ul className="text-[12px] text-slate-600">{past.map(m => <li key={m.id}>Sent {fmt(m.sentAt)} · {m.subject}{!live && /^\s*\d+[.)]\s/m.test(m.body) && <button onClick={() => moveToPage(m)} disabled={busy} className="ml-2 underline text-navy">Put its list on the writer's page</button>}</li>)}</ul>}
+            {past.length > 0 && <ul className="text-[12px] text-slate-600">{past.map(m => <li key={m.id}>Sent {fmt(m.sentAt)} · {m.subject}{!live && ['feedback', 'clarification', 'changes-requested', 'reminder'].includes(m.status) && /^\s*\d+[.)]\s/m.test(m.body) && <button onClick={() => moveToPage(m)} disabled={busy} className="ml-2 underline text-navy">Put its list on the writer's page</button>}</li>)}</ul>}
           </div>
         </details>
       </li>
