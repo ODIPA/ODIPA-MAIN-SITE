@@ -252,7 +252,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
             <div className={note}>
               <p className="font-semibold text-navy mb-1">Questions for the writer</p>
               <ol className="list-decimal ml-5 space-y-1">
-                {qa.map(q => <li key={q.id}>{q.text} <span className="text-[11px] text-slate-500">{q.resolvedAt ? '(resolved)' : q.answer ? '(answered)' : q.askedAt ? `(asked ${fmt(q.askedAt)})` : '(not sent yet)'}</span>{!q.askedAt && <button onClick={() => questionAction('remove-question', q.id)} disabled={busy} className="ml-2 text-[11px] underline text-red-700">Remove</button>}</li>)}
+                {qa.map(q => <li key={q.id}>{q.text} <span className="text-[11px] text-slate-500">{q.resolvedAt ? '(resolved)' : q.answer ? '(answered)' : q.askedAt ? `(asked ${fmt(q.askedAt)})` : '(not sent yet)'}</span>{!q.askedAt && <button onClick={() => questionAction('remove-question', q.id)} disabled={busy} aria-label={`Remove the question: ${q.text}`} className="ml-2 text-[11px] underline text-red-700">Remove</button>}</li>)}
                 {reviewQuestions.map((t, n) => <li key={`r${n}`}>{t} <span className="text-[11px] text-slate-500">(from the review, not sent yet)</span></li>)}
               </ol>
             </div>
@@ -288,7 +288,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
                   <li key={q.id} className="border border-slate-200 rounded-lg p-2">
                     <p className="font-semibold">{q.text}</p>
                     {q.answer ? <p className="whitespace-pre-wrap mt-1">{q.answer} <span className="text-[11px] text-slate-500">{fmt(q.answeredAt)}</span></p> : <p className="text-slate-500 mt-1">No answer yet. Asked {fmt(q.askedAt)}.</p>}
-                    {!q.resolvedAt && !live && <button onClick={() => questionAction('resolve-question', q.id)} disabled={busy} className="mt-1 text-[12px] underline text-navy">Mark resolved</button>}
+                    {!q.resolvedAt && !live && <button onClick={() => questionAction('resolve-question', q.id)} disabled={busy} aria-label={`Mark resolved: ${q.text}`} className="mt-1 text-[12px] underline text-navy">Mark resolved</button>}
                     {q.resolvedAt && <p className="text-[11px] text-emerald-700 mt-1">Resolved {fmt(q.resolvedAt)}</p>}
                   </li>
                 ))}
