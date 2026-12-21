@@ -410,7 +410,10 @@ export default function VolunteerSubmitPage() {
                           )}
                           {s.messages.length > 0 && (
                             <div className="space-y-2">
-                              <h3 className="font-semibold text-navy">Messages from the editors</h3>
+                              <div className="flex flex-wrap items-center gap-3">
+                                <h3 className="font-semibold text-navy">Emails we sent you</h3>
+                                {s.review !== 'handed-off' && <button onClick={() => { const el = document.getElementById(`msg-${s.slug}`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus() } }} className={`${btn} border border-navy text-navy !py-1.5`}>Reply to the team</button>}
+                              </div>
                               {s.messages.slice().reverse().map((m, i) => (
                                 <div key={i} className="border border-slate-200 rounded-lg p-3">
                                   <p className="font-mono text-[11px] text-slate-500">{fmt(m.sentAt)} · {m.subject}</p>

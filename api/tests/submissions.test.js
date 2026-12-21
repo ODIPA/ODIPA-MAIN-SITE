@@ -685,5 +685,25 @@ const piece = {
   await call(admin, 'POST', { key: 'k', body: { action: 'discard-email', slug: op, id: dropMail.id } })
   assert(!S.threadList(row(op)).some(t => /throw away/.test(t.text)), 'a discarded notice drops its message')
 
+  // A request email sent before requests lived on the page still gets a way forward.
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Older Request', sources: 'A | https://a.org/x' }) })
+  const olderSlug = r.body.slug
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: olderSlug, status: 'in-review' } })
+  const oldMail = { id: 'legacy1', status: 'feedback', subject: 'Your submission', body: 'Hi Ben,\n\nWe need a few changes.\n\n1. Add a source for the 40 percent figure.\n2. Is the date correct?\n3. Replace the placeholder\nsummary.\n\nThanks.\n\nThe ODIPA Team', createdAt: '2026-12-20T10:00:00Z', sentAt: '2026-12-20T10:05:00Z', discardedAt: '' }
+  await store.patch(olderSlug, { emails: S.packEmails([...emailsOf(olderSlug), oldMail]), recommendation: 'request-changes', reviewedAt: '2026-12-20T09:00:00Z' })
+  r = await call(submissions, 'GET', { as: BEN })
+  const legacy = r.body.submissions.find(x => x.slug === olderSlug)
+  assert(legacy.canEdit && legacy.nextStep === 'revise', 'the writer can edit and is told to make the changes')
+  assert.deepStrictEqual(S.itemsFromEmail(oldMail.body).map(i => i.type), ['change', 'question', 'change'])
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'move-to-page', slug: olderSlug, id: 'legacy1' } })
+  assert.strictEqual(r.body.moved, 3)
+  const notice = emailsOf(olderSlug).find(m => m.status === 'clarification')
+  assert(notice && !notice.sentAt && notice.qids.length === 3)
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'move-to-page', slug: olderSlug, id: 'legacy1' } })
+  assert.strictEqual(r.status, 409, 'not added twice')
+  await call(admin, 'POST', { key: 'k', body: { action: 'send-email', slug: olderSlug, id: notice.id } })
+  r = await call(submissions, 'GET', { as: BEN })
+  assert.strictEqual(r.body.submissions.find(x => x.slug === olderSlug).questions.length, 3, 'now on the page')
+
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })

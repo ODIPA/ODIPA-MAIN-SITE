@@ -91,6 +91,11 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
     setMsg('A questions email is drafted in step 1, listing every question not yet sent. Edit it, then press Send to author. The questions appear on the writer\'s page when you send it.')
   })
 
+  const moveToPage = (m: AuthorEmail) => run(async () => {
+    const d = await post({ action: 'move-to-page', id: m.id })
+    await reload()
+    setMsg(`${d.moved} item${d.moved === 1 ? '' : 's'} added. A short email is drafted in step 1. When you press Send to author, they appear on the writer's page.`)
+  })
   const [msgText, setMsgText] = useState('')
   const sendMessage = () => run(async () => {
     await post({ action: 'message', text: msgText })
@@ -227,7 +232,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
             {children}
             {several && <p className="text-[12px] text-amber-800">More than one email is waiting here. Send one and discard the others, so the writer gets a single message that asks for one thing.</p>}
             {mails.map(emailBox)}
-            {past.length > 0 && <ul className="text-[12px] text-slate-600">{past.map(m => <li key={m.id}>Sent {fmt(m.sentAt)} · {m.subject}</li>)}</ul>}
+            {past.length > 0 && <ul className="text-[12px] text-slate-600">{past.map(m => <li key={m.id}>Sent {fmt(m.sentAt)} · {m.subject}{!live && /^\s*\d+[.)]\s/m.test(m.body) && <button onClick={() => moveToPage(m)} disabled={busy} className="ml-2 underline text-navy">Put its list on the writer's page</button>}</li>)}</ul>}
           </div>
         </details>
       </li>
