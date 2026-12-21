@@ -139,6 +139,13 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
     setMsg(isArticle ? `A draft article was created (${d.draftSlug}). Publish it from the Articles Dashboard.` : 'Marked as handed off.')
   })
 
+  const deleteSubmission = () => run(async () => {
+    if (!window.confirm(`Delete "${row.title}" from ${row.submittedBy} for good? The writer will no longer see it, and this cannot be undone.${row.handedOffSlug ? ' Its draft article in the Articles Dashboard stays.' : ''}`)) return
+    await post({ action: 'delete-submission', confirm: true })
+    await reload()
+    setMsg('Deleted.')
+  })
+
   const discard = (m: AuthorEmail) => run(async () => {
     await post({ action: 'discard-email', id: m.id })
     await reload()
@@ -351,6 +358,10 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           {live && <p className="text-[12px] text-slate-500">Add the link to the live page before you send it.</p>}
         </>)}
       </ol>
+      <div className="border-t border-slate-200 pt-3">
+        <button onClick={deleteSubmission} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>Delete this submission</button>
+        <p className="text-[11px] text-slate-500 mt-1">For duplicates and tests. It asks you to confirm and cannot be undone.</p>
+      </div>
     </div>
   )
 }

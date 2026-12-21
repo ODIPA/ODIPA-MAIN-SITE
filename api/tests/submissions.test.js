@@ -567,5 +567,33 @@ const piece = {
   r = await call(reviewer, 'POST', { key: 'k', body: { remind: true } })
   assert.strictEqual(r.body.drafted, 0, 'not again within a week')
 
+  // A second copy of the same title is flagged first, and the writer can still file it on purpose.
+  const dupPiece = Object.assign({}, piece, { action: 'submit', title: 'Duplicate  Check!', sources: 'A | https://a.org/x' })
+  r = await call(submissions, 'POST', { as: AMY, body: dupPiece })
+  const firstDup = r.body.slug
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, dupPiece, { title: 'duplicate check' }) })
+  assert.strictEqual(r.status, 409)
+  assert.strictEqual(r.body.duplicate.slug, firstDup)
+  assert.strictEqual(r.body.duplicate.canEdit, true)
+  assert(!tables.has(`submission|${firstDup}-2`), 'nothing was filed')
+  r = await call(submissions, 'POST', { as: BEN, body: dupPiece })
+  assert.strictEqual(r.status, 200, 'a different writer can use the same title')
+  r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, dupPiece, { allowDuplicate: true }) })
+  assert.strictEqual(r.status, 200, 'allowDuplicate files it anyway')
+  const secondDup = r.body.slug
+  assert.notStrictEqual(secondDup, firstDup)
+
+  // Delete is admin only, needs confirm, and removes the row.
+  r = await call(admin, 'POST', { as: AMY, body: { action: 'delete-submission', slug: secondDup, confirm: true } })
+  assert.strictEqual(r.status, 401)
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'delete-submission', slug: secondDup } })
+  assert.strictEqual(r.status, 400)
+  assert(row(secondDup))
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'delete-submission', slug: secondDup, confirm: true } })
+  assert.strictEqual(r.status, 200)
+  assert(!row(secondDup) && row(firstDup), 'only that one is gone')
+  r = await call(submissions, 'GET', { as: AMY })
+  assert(!r.body.submissions.some(x => x.slug === secondDup))
+
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })

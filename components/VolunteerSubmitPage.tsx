@@ -44,7 +44,7 @@ async function call(init?: { method?: string; body?: object }) {
     body: init?.body ? JSON.stringify(init.body) : undefined,
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) { const e = new Error(data.error || 'Something went wrong.') as Error & { status?: number }; e.status = res.status; throw e }
+  if (!res.ok) { const e = new Error(data.error || 'Something went wrong.') as Error & { status?: number; data?: Record<string, unknown> }; e.status = res.status; e.data = data; throw e }
   return data
 }
 
@@ -60,6 +60,7 @@ export default function VolunteerSubmitPage() {
   const [openSlug, setOpenSlug] = useState('')
   const [reviewOpen, setReviewOpen] = useState('')
   const [reviewNote, setReviewNote] = useState('')
+  const [dup, setDup] = useState<{ slug: string; title: string; reviewLabel: string; canEdit: boolean } | null>(null)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState('')
   // The name of the last file read into the form. The file box is cleared after each pick, so it cannot show it.
@@ -124,9 +125,16 @@ export default function VolunteerSubmitPage() {
     reader.readAsDataURL(file)
   }
 
-  const submit = () => run(async () => {
+  const submit = (allowDuplicate = false) => run(async () => {
     const action = form.slug ? 'resubmit' : 'submit'
-    await call({ method: 'POST', body: { action, ...form } })
+    setDup(null)
+    try {
+      await call({ method: 'POST', body: { action, ...form, ...(allowDuplicate ? { allowDuplicate: true } : {}) } })
+    } catch (e) {
+      const d = (e as Error & { data?: { duplicate?: { slug: string; title: string; reviewLabel: string; canEdit: boolean } } }).data
+      if (d && d.duplicate) { setDup(d.duplicate); setMsg(''); return }
+      throw e
+    }
     setForm({ ...blank, author: form.author })
     setReadName('')
     await load()
@@ -252,8 +260,18 @@ export default function VolunteerSubmitPage() {
                 <textarea id="s-sources" aria-required="true" value={form.sources} onChange={set('sources')} rows={4} className={`${field} font-mono text-[13px]`} />
                 <p className="text-[11px] text-slate-500 mt-1">Every number and fact needs a source. Prefer the original report, company or government page.</p>
               </div>
+              {dup && (
+                <div role="alert" className="bg-amber-50 border border-amber-300 rounded-lg p-3 space-y-2 text-[13px]">
+                  <p className="font-semibold text-navy">You already sent a writeup called &quot;{dup.title}&quot; ({dup.reviewLabel}).</p>
+                  <p>{dup.canEdit ? 'To change it, open it in your list below and send a new version. That keeps one copy, with its history and answers.' : 'It is with our team now. If something needs changing, reply to our email or answer our questions on that writeup below. Filing it again creates a second copy that someone has to clear up.'}</p>
+                  <div className="flex flex-wrap gap-3">
+                    <button onClick={() => { setOpenSlug(dup.slug); setDup(null); if (typeof window !== 'undefined') window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }) }} className={`${btn} bg-gold text-navy`}>Open the one I already sent</button>
+                    <button onClick={() => submit(true)} disabled={busy} className={`${btn} border border-slate-400 text-slate-700`}>This is a different writeup, submit it anyway</button>
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap gap-3">
-                <button onClick={submit} aria-describedby={!form.title.trim() || !form.body.trim() ? 'submit-hint' : undefined} disabled={busy || !form.title.trim() || !form.body.trim()} className={`${btn} bg-gold text-navy`}>{form.slug ? 'Send the new version' : 'Submit for review'}</button>
+                <button onClick={() => submit()} aria-describedby={!form.title.trim() || !form.body.trim() ? 'submit-hint' : undefined} disabled={busy || !form.title.trim() || !form.body.trim()} className={`${btn} bg-gold text-navy`}>{form.slug ? 'Send the new version' : 'Submit for review'}</button>
                 {form.slug && <button onClick={() => { setForm({ ...blank, author: form.author }); setMsg(''); setReadName('') }} className={`${btn} border border-navy text-navy`}>Cancel</button>}
                 {(!form.title.trim() || !form.body.trim()) && <p id="submit-hint" className="text-[12px] text-slate-500 self-center">The button turns on once you add a title and the text. Your name, a summary and at least one source are also needed.</p>}
               </div>
