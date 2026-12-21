@@ -106,13 +106,34 @@ function timelineFor(e, audience) {
 const openItems = e => qaList(e).filter(q => q.askedAt && !q.resolvedAt && !q.answer)
 /** The writer can edit while the piece is theirs, or while a change request is not yet resolved. */
 // A ticked change stays open until the team resolves it, so the new version can still be sent after the tick.
-const canEditNow = e => e.review === 'submitted' || e.review === 'changes-requested' || (e.review === 'in-review' && qaList(e).some(q => q.type === 'change' && q.askedAt && !q.resolvedAt))
+// It is also theirs once a request email has gone out that asks for changes, even one sent before the requests were kept on the page.
+// Only an email sent after the latest version counts, so a writer who has already sent the new version is not told to revise again.
+const lastSubmittedAt = e => parseList(e.history).filter(h => h.status === 'submitted' && h.at).map(h => String(h.at)).sort().pop() || ''
+const askedByEmail = e => {
+  if (e.recommendation !== 'request-changes') return false
+  const since = [String(e.reviewedAt || ''), lastSubmittedAt(e)].sort().pop()
+  return parseList(e.emails).some(m => m.sentAt && ['feedback', 'clarification', 'changes-requested'].includes(m.status) && m.sentAt >= since)
+}
+const canEditNow = e => e.review === 'submitted' || e.review === 'changes-requested' || (e.review === 'in-review' && (qaList(e).some(q => q.type === 'change' && q.askedAt && !q.resolvedAt) || askedByEmail(e)))
+
+/** The numbered list in an email, as separate items. A line ending in a question mark is a question, the rest are changes. */
+function itemsFromEmail(body) {
+  const items = []
+  for (const line of String(body || '').replace(/\r/g, '').split('\n')) {
+    const m = /^\s*\d+[.)]\s+(\S.*)$/.exec(line)
+    if (m) { items.push(m[1].trim()); continue }
+    if (items.length && line.trim() && !/^(thanks|thank you|the odipa team|what you need|what happens)/i.test(line.trim())) items[items.length - 1] += ` ${line.trim()}`
+    else if (!line.trim() && items.length) break
+  }
+  return items.slice(0, 12).map(t => ({ text: t.slice(0, 500), type: /\?\s*$/.test(t) ? 'question' : 'change' }))
+}
 
 /** What the writer should do next, for the panel on their page. */
 function nextStepFor(e) {
   const open = openItems(e)
   if (e.review === 'handed-off') return 'done'
   if (e.review === 'approved') return 'approved'
+  if (open.length === 0 && qaList(e).length === 0 && askedByEmail(e)) return 'revise'
   if (e.review === 'changes-requested') return open.length ? 'answer' : (e.revisedSharedAt && e.revisedBody ? 'check-edits' : 'revise')
   if (open.length) return 'answer'
   if (e.review === 'in-review') return 'reviewing'
@@ -341,6 +362,7 @@ function exportMarkdown(e) {
 }
 
 module.exports = {
+  itemsFromEmail, askedByEmail,
   openItems, canEditNow,
   withPageNotice,
   newId, REMIND_DAYS, MAX_ANSWER, qaList, packQa, threadList, packThread, trim, timelineFor, nextStepFor,

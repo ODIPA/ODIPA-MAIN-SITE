@@ -19,6 +19,9 @@
  *   { action: 'share-revised', slug }
  *       shows the revised draft to the author on their page and adds an unsent
  *       email that points them to it. No file is ever attached to an email.
+ *   { action: 'move-to-page', slug, id }
+ *       turns the numbered list in an email already sent into questions and changes on the writer's page,
+ *       with a notice email drafted for you to send.
  *   { action: 'message', slug, text }
  *       a free message to the writer. It shows on their page only when its notice email is sent.
  *   { action: 'delete-submission', slug, confirm: true }
@@ -160,6 +163,29 @@ module.exports = async function handler(context, req) {
       emails.push({ id: S.newId(), status: which, subject, body, createdAt: new Date().toISOString(), sentAt: '', discardedAt: '', qids })
       await store.patch(ent.rowKey, { emails: S.packEmails(emails), qa: S.packQa(qa) })
       return respond(context, 200, { ok: true })
+    }
+
+    if (action === 'move-to-page') {
+      // For a request email sent before requests were kept on the page: turn its numbered list into items.
+      if (ent.review === 'handed-off') return respond(context, 409, { error: 'This one is already handed off.' })
+      const mail = S.parseList(ent.emails).find(x => x.id === String(b.id || ''))
+      if (!mail || !mail.sentAt) return respond(context, 404, { error: 'Sent email not found' })
+      const found = S.itemsFromEmail(mail.body)
+      if (!found.length) return respond(context, 409, { error: 'No numbered list was found in that email.' })
+      const qa = S.qaList(ent)
+      const added = []
+      for (const it of found) {
+        if (qa.some(q => q.text === it.text)) continue
+        const id = S.newId()
+        qa.push({ id, type: it.type, text: it.text, source: 'email', askedAt: '', answer: '', answeredAt: '', resolvedAt: '' })
+        added.push({ id, ...it })
+      }
+      if (!added.length) return respond(context, 409, { error: 'Those are already on the page.' })
+      const tpl = S.emailTemplate('clarification', Object.assign({}, ent, { questions: added.filter(x => x.type === 'question').map(x => x.text), changes: added.filter(x => x.type === 'change').map(x => x.text) }))
+      const emails = S.parseList(ent.emails)
+      emails.push({ id: S.newId(), status: 'clarification', subject: tpl.subject, body: tpl.body, createdAt: new Date().toISOString(), sentAt: '', discardedAt: '', qids: added.map(x => x.id) })
+      await store.patch(ent.rowKey, { qa: S.packQa(qa), emails: S.packEmails(emails) })
+      return respond(context, 200, { ok: true, moved: added.length })
     }
 
     if (action === 'message') {
