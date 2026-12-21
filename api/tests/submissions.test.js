@@ -44,6 +44,12 @@ let modelReply = null, modelFail = false, modelBusy = false
 const modelCalls = [], batches = new Map(), dropped = []
 global.fetch = async (url, init) => {
   const u = String(url)
+  // A plain message, as used for reading a writer's response. Batches are handled below.
+  if (u === 'https://api.anthropic.com/v1/messages') {
+    modelCalls.push(JSON.parse(init.body))
+    if (modelFail) throw Object.assign(new Error('timeout'), { name: 'TimeoutError' })
+    return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: JSON.stringify(modelReply) }] }) }
+  }
   if (u.startsWith('https://api.anthropic.com/')) {
     const [, id, results] = /batches\/?([^/]*)\/?(results)?$/.exec(u)
     const ok = data => ({ ok: true, status: 200, json: async () => data, text: async () => JSON.stringify(data) })
@@ -199,7 +205,8 @@ const piece = {
   assert(/BROKEN: https:\/\/example.com\/missing/.test(e.reviewNotes), 'broken links are reported')
   assert.strictEqual(e.recommendation, 'request-changes', 'a broken link turns approve into request changes')
   assert.strictEqual(e.suggestedSubject, 'Your article is approved')
-  assert.strictEqual(emailsOf(slug).length, 2, 'an "in review" email is drafted')
+  assert.strictEqual(S.parseObject(e.suggestion).status, 'pending', 'the review leaves a recommendation on the card')
+  assert.strictEqual(emailsOf(slug).length, 1, 'only the receipt is drafted, the review adds no email')
   assert.strictEqual(sent.length, 0, 'the review emails nobody')
   r = await call(reviewer, 'POST', { key: 'k', body: { limit: 1 } })
   assert.strictEqual(r.body.reviewed, 0, 'a reviewed version is not reviewed again')
@@ -422,26 +429,30 @@ const piece = {
   assert.strictEqual(JSON.parse(edited.revisedEdits).length, 1, 'number and negation changes are refused')
   assert(/Suggested source, please check \| https:\/\/example.org\/official/.test(edited.revisedSources))
 
-  // A review drafts the writer's feedback, unsent, and emails the team the findings.
+  // A review leaves a recommendation on the card, posts nothing to the writer, and emails the team the findings.
   process.env.INQUIRY_NUDGE_EMAIL = 'team@odipa.org'
   r = await call(submissions, 'POST', { as: AMY, body: Object.assign({}, piece, { action: 'submit', title: 'Feedback Check', kind: 'research-brief',
     body: 'The order was issued in May.\n\n## What it means\n- Companies must delete data. [The order](https://example.org/order)', sources: 'The order | https://example.org/order' }) })
   const fb = r.body.slug
   modelReply = { recommendation: 'approve', summary: 'Fine.', political: { flag: false }, claims: [], sources: 'ok', legal: [], style: [], questions: [], edits: [],
-    classification: { verdict: 'research', researchSignals: 5, articleSignals: 0, reason: 'x', typeFits: true }, reply: { subject: 'Your brief', body: 'Hi Amy,\n\nApproved.\n\nThe ODIPA Team' } }
+    classification: { verdict: 'research', researchSignals: 5, articleSignals: 0, reason: 'x', typeFits: true }, reply: { subject: 'Your brief', body: 'Hi Amy,\n\nThis reads well and I am happy to approve it.' } }
   const before = sent.length
   // Earlier pieces may still be waiting, so ask until the queue is collected.
   for (let i = 0; i < 6; i++) await call(reviewer, 'POST', { key: 'k', body: { limit: 2 } })
-  const fbDraft = emailsOf(fb).find(m => m.status === 'feedback')
-  assert(fbDraft && !fbDraft.sentAt && fbDraft.subject === 'Your brief')
+  const fbSug = S.parseObject(row(fb).suggestion)
+  assert(fbSug && fbSug.status === 'pending' && fbSug.action === 'approve' && /happy to approve/.test(fbSug.reply))
+  assert(!emailsOf(fb).some(m => m.status === 'feedback'), 'no feedback email is drafted')
   assert(sent.slice(before).every(m => m.to === 'team@odipa.org') && sent.slice(before).some(m => /Feedback Check/.test(m.subject)), 'findings go to the team only')
-  r = await call(admin, 'POST', { key: 'k', body: { action: 'send-email', slug: fb, id: fbDraft.id } })
-  assert.strictEqual(r.status, 409, 'an approval draft cannot be sent before approval')
   r = await call(admin, 'POST', { key: 'k', body: { action: 'release-patch', slug: fb } })
   assert.strictEqual(r.status, 409, 'no patch before approval')
   const count = emailsOf(fb).length
-  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: fb, status: 'approved' } })
-  assert.strictEqual(emailsOf(fb).length, count, 'approving does not add a second email')
+  const writerMsgs = sent.length
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'apply-suggestion', slug: fb } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(row(fb).review, 'approved', 'accepting an approve recommendation approves it')
+  assert.strictEqual(emailsOf(fb).length, count, 'approving adds no email')
+  assert(S.threadList(row(fb)).some(t => t.kind === 'message' && t.by === 'admin' && /happy to approve/.test(t.text)), 'the reply is in the conversation')
+  assert(sent.slice(writerMsgs).some(m => m.to === 'amy.lee@odipa.org' && /admin\/submit/.test(m.plainText) && !/happy to approve/.test(m.plainText)), 'the writer gets a notice that points to the page, not the text')
 
   // The release patch applies cleanly to the real releases file.
   const fs = require('fs'), os = require('os'), cp = require('child_process')
@@ -602,27 +613,34 @@ const piece = {
   r = await call(submissions, 'GET', { as: AMY })
   assert(!r.body.submissions.some(x => x.slug === secondDup))
 
-  // One place: the review's questions and changes become items on the page, and the email only notifies.
+  // One place: the review's recommendation, the writer's answers and the editor's reply all live on the card and the page.
   process.env.INQUIRY_NUDGE_EMAIL = 'team@odipa.org'
   r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'One Place Flow', sources: 'A | https://a.org/x' }) })
   const op = r.body.slug
   modelReply = { recommendation: 'request-changes', summary: 'Needs work.', political: { flag: false }, claims: [], sources: 'ok', style: [],
     questions: ['Which law applies?'], changes: ['Add a source for the 40 percent figure.', 'Shorten the intro.'], edits: [],
-    classification: { verdict: 'article', researchSignals: 0, articleSignals: 4, reason: 'x' }, reply: { subject: 'Your writeup', body: 'Hi Ben,\n\nThanks for the clear steps.\n\nThe ODIPA Team' } }
-  for (let i = 0; i < 12 && !emailsOf(op).some(m => m.status === 'feedback'); i++) await call(reviewer, 'POST', { key: 'k', body: { limit: 2 } })
-  const fbOp = emailsOf(op).find(m => m.status === 'feedback')
-  assert(fbOp && fbOp.qids.length === 3, 'one item per question and change')
-  assert(/1 question and 2 changes waiting for you/.test(fbOp.body) && /admin\/submit/.test(fbOp.body) && /ODIPA Team\s*$/.test(fbOp.body), 'the email is a notice that points to the page')
-  assert(!/Add a source for the 40 percent/.test(fbOp.body), 'the list is on the page, not in the email')
+    classification: { verdict: 'article', researchSignals: 0, articleSignals: 4, reason: 'x' }, reply: { subject: 'Your writeup', body: 'Hi Ben,\n\nThanks for the clear steps. A few things before I can approve it.' } }
+  for (let i = 0; i < 12 && !row(op).suggestion; i++) await call(reviewer, 'POST', { key: 'k', body: { limit: 2 } })
+  const opSug = S.parseObject(row(op).suggestion)
+  assert(opSug.action === 'follow-up' && opSug.newItems.length === 3, 'one item per question and change')
+  assert(!/ODIPA Team/.test(opSug.reply) && !/\bAI\b|automatic/i.test(opSug.reply), 'the reply reads as the editor')
   r = await call(submissions, 'GET', { as: BEN })
-  assert.deepStrictEqual(r.body.submissions.find(x => x.slug === op).questions, [], 'nothing on the page until the email is sent')
-  await call(admin, 'POST', { key: 'k', body: { action: 'send-email', slug: op, id: fbOp.id } })
+  assert.deepStrictEqual(r.body.submissions.find(x => x.slug === op).questions, [], 'nothing on the page until the editor accepts')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'apply-suggestion', slug: op, reply: 'Hi Ben, edited by the editor.' } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(r.body.added, 3)
   assert.strictEqual(row(op).review, 'changes-requested', 'asking for a change hands the piece to the writer')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'apply-suggestion', slug: op } })
+  assert.strictEqual(r.status, 409, 'a recommendation is used once')
   r = await call(submissions, 'GET', { as: BEN })
   const mineOp = r.body.submissions.find(x => x.slug === op)
   assert.deepStrictEqual(mineOp.questions.map(q => q.type).sort(), ['change', 'change', 'question'])
+  assert(mineOp.timeline.some(t => t.kind === 'message' && t.by === 'editor' && /edited by the editor/.test(t.text)), 'the edited reply, not the draft, is posted')
   assert(mineOp.canEdit && mineOp.nextStep === 'answer')
   const ids = Object.fromEntries(mineOp.questions.map(q => [q.text, q.id]))
+  // The writer's answer is re-read and a new recommendation is left for the editor.
+  modelReply = { summary: 'They answered the law question and cut the intro.', items: [{ id: ids['Which law applies?'], status: 'addressed', note: 'ok' }, { id: ids['Shorten the intro.'], status: 'addressed', note: 'ok' }, { id: ids['Add a source for the 40 percent figure.'], status: 'not', note: 'still needed' }],
+    action: 'follow-up', reply: 'Hi Ben, thank you. I still need the source for the 40 percent figure.', newItems: [] }
   r = await call(submissions, 'POST', { as: BEN, body: { action: 'answer', slug: op, answers: [
     { id: ids['Which law applies?'], text: 'The state privacy act.' },
     { id: ids['Shorten the intro.'], done: true, text: 'Cut two paragraphs.' },
@@ -631,15 +649,66 @@ const piece = {
   const saved = S.qaList(row(op))
   assert.strictEqual(saved.find(q => q.type === 'change' && q.answer).answer, 'Cut two paragraphs.')
   assert(S.timelineFor(row(op), 'all').some(t => /Change made: Shorten the intro/.test(t.text)))
+  const answerSug = S.parseObject(row(op).suggestion)
+  assert(answerSug.status === 'pending' && answerSug.trigger === 'answer' && answerSug.items.filter(i => i.status === 'addressed').length === 2, 'the response is re-read')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'apply-suggestion', slug: op } })
+  const afterReply = S.qaList(row(op))
+  assert.strictEqual(afterReply.filter(q => q.resolvedAt).length, 2, 'the settled requests are closed')
+  assert(afterReply.some(q => !q.resolvedAt && /40 percent/.test(q.text)), 'the unsettled one stays open')
+  assert.strictEqual(row(op).review, 'changes-requested', 'a follow-up keeps it with the writer')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'dismiss-suggestion', slug: op } })
+  assert.strictEqual(r.status, 409, 'nothing left to dismiss')
   r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'resubmit', slug: op, title: 'One Place Flow', sources: 'A | https://a.org/x', note: 'Cut the intro' }) })
   assert.strictEqual(r.status, 200, 'the writer changes the text from the same place')
 
   // Answers saved earlier do not block a new version, and are not sent again.
   r = await call(submissions, 'GET', { as: BEN })
   const open2 = r.body.submissions.find(x => x.slug === op)
-  assert(open2 && open2.questions.some(q => q.answer), 'an earlier answer is saved')
-  r = await call(submissions, 'POST', { as: BEN, body: { action: 'answer', slug: op, answers: [{ id: open2.questions.find(q => q.answer).id, text: open2.questions.find(q => q.answer).answer }] } })
-  assert.strictEqual(r.status, 400, 'resending the same answer is refused, so the page must not send it')
+  assert(open2 && S.qaList(row(op)).some(q => q.answer), 'an earlier answer is saved')
+
+  // Free messages, both ways, with no email step. Posting is sending.
+  modelReply = { summary: 'Asks about a chart.', items: [], action: 'follow-up', reply: 'Hi Ben, yes, send it as an image link.', newItems: [] }
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: '   ' } })
+  assert.strictEqual(r.status, 400)
+  r = await call(submissions, 'POST', { as: AMY, body: { action: 'message', slug: op, text: 'Not mine' } })
+  assert.strictEqual(r.status, 404, 'only the writer can write on their writeup')
+  const beforeMsg = sent.length
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: 'Can I add a chart?' } })
+  assert.strictEqual(r.status, 200)
+  assert(sent.length === beforeMsg + 1 && sent[sent.length - 1].to === 'team@odipa.org' && /Message from the writer/.test(sent[sent.length - 1].subject) && /Suggested next step/.test(sent[sent.length - 1].plainText), 'the team is told, with the recommendation')
+  assert(S.parseObject(row(op).suggestion).trigger === 'message' && S.parseObject(row(op).suggestion).status === 'pending')
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: 'Again right away' } })
+  assert.strictEqual(r.status, 429, 'messages are spaced out')
+  r = await call(admin, 'GET', { key: 'k' })
+  assert.strictEqual(r.body.submissions.find(x => x.slug === op).writerMessaged, true)
+  assert(r.body.submissions.find(x => x.slug === op).suggestion, 'the card shows the recommendation')
+  const beforeReply = sent.length
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'message', slug: op, text: 'Yes, send it as an image link.' } })
+  assert.strictEqual(r.status, 200)
+  r = await call(submissions, 'GET', { as: BEN })
+  assert(r.body.submissions.find(x => x.slug === op).timeline.some(t => t.kind === 'message' && t.by === 'editor' && /image link/.test(t.text)), 'the writer sees it at once')
+  assert(sent.slice(beforeReply).some(m => m.to === 'ben.ode@odipa.org' && !/image link/.test(m.plainText) && /admin\/submit/.test(m.plainText)), 'the writer is emailed a notice with no content')
+  r = await call(admin, 'GET', { key: 'k' })
+  assert.strictEqual(r.body.submissions.find(x => x.slug === op).writerMessaged, false, 'answered')
+
+  // When the recommendation cannot be made, the card says so and the hourly job tries again.
+  const noKey = process.env.ANTHROPIC_API_KEY
+  delete process.env.ANTHROPIC_API_KEY
+  r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'No Recommendation', sources: 'A | https://a.org/x' }) })
+  const nr = r.body.slug
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: nr, status: 'in-review' } })
+  await store.patch(nr, { qa: S.packQa([{ id: 'n1', type: 'question', text: 'Why?', source: 'admin', askedAt: new Date().toISOString(), answer: '', answeredAt: '', resolvedAt: '' }]) })
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'answer', slug: nr, answers: [{ id: 'n1', text: 'Because.' }] } })
+  assert.strictEqual(r.status, 200)
+  assert(row(nr).analysisPending && !row(nr).suggestion, 'marked as waiting for a recommendation')
+  process.env.ANTHROPIC_API_KEY = noKey
+  modelReply = { summary: 'Answered.', items: [{ id: 'n1', status: 'addressed', note: '' }], action: 'move-on', reply: 'Hi Ben, thank you, I will read it now.', newItems: [] }
+  r = await call(reviewer, 'POST', { key: 'k', body: { remind: true } })
+  assert.strictEqual(r.body.analyzed, 1)
+  assert(S.parseObject(row(nr).suggestion).action === 'move-on' && !row(nr).analysisPending)
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: nr, status: 'changes-requested' } })
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'apply-suggestion', slug: nr } })
+  assert.strictEqual(row(nr).review, 'in-review', 'move-on takes it back to the editor')
 
   // A question-only email leaves the piece with the team, and the writer still cannot edit it.
   r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Questions Only', sources: 'A | https://a.org/x' }) })
@@ -653,37 +722,6 @@ const piece = {
   assert(/admin\/submit/.test(emailsOf(qo).find(m => m.id === qoMail.id).body), 'a hand-written email still points to the page')
   r = await call(submissions, 'GET', { as: BEN })
   assert.strictEqual(r.body.submissions.find(x => x.slug === qo).canEdit, false)
-
-  // Free messages, both ways. The team's reach the writer only when the notice email is sent.
-  r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: '   ' } })
-  assert.strictEqual(r.status, 400)
-  r = await call(submissions, 'POST', { as: AMY, body: { action: 'message', slug: op, text: 'Not mine' } })
-  assert.strictEqual(r.status, 404, 'only the writer can write on their writeup')
-  const beforeMsg = sent.length
-  r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: 'Can I add a chart?' } })
-  assert.strictEqual(r.status, 200)
-  assert(sent.length === beforeMsg + 1 && sent[sent.length - 1].to === 'team@odipa.org' && /Message from the writer/.test(sent[sent.length - 1].subject), 'the team is told')
-  r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: 'Again right away' } })
-  assert.strictEqual(r.status, 429, 'messages are spaced out')
-  r = await call(admin, 'GET', { key: 'k' })
-  assert.strictEqual(r.body.submissions.find(x => x.slug === op).writerMessaged, true)
-  r = await call(admin, 'POST', { key: 'k', body: { action: 'message', slug: op, text: 'Yes, send it as an image link.' } })
-  assert.strictEqual(r.status, 200)
-  const msgMail = emailsOf(op).find(m => m.status === 'message')
-  assert(msgMail && !msgMail.sentAt && !/image link/.test(msgMail.body), 'the notice does not carry the message')
-  r = await call(submissions, 'GET', { as: BEN })
-  assert(!r.body.submissions.find(x => x.slug === op).timeline.some(t => /image link/.test(t.text)), 'unsent: the writer cannot see it')
-  r = await call(admin, 'GET', { key: 'k' })
-  assert(r.body.submissions.find(x => x.slug === op).timeline.some(t => /image link/.test(t.text) && t.unsent), 'the team sees it flagged')
-  await call(admin, 'POST', { key: 'k', body: { action: 'send-email', slug: op, id: msgMail.id } })
-  r = await call(submissions, 'GET', { as: BEN })
-  assert(r.body.submissions.find(x => x.slug === op).timeline.some(t => t.kind === 'message' && t.by === 'admin' && /image link/.test(t.text)), 'sending the notice shows it')
-  r = await call(admin, 'GET', { key: 'k' })
-  assert.strictEqual(r.body.submissions.find(x => x.slug === op).writerMessaged, false, 'answered')
-  await call(admin, 'POST', { key: 'k', body: { action: 'message', slug: op, text: 'Draft to throw away' } })
-  const dropMail = emailsOf(op).filter(m => m.status === 'message').pop()
-  await call(admin, 'POST', { key: 'k', body: { action: 'discard-email', slug: op, id: dropMail.id } })
-  assert(!S.threadList(row(op)).some(t => /throw away/.test(t.text)), 'a discarded notice drops its message')
 
   // A request email sent before requests lived on the page still gets a way forward.
   r = await call(submissions, 'POST', { as: BEN, body: Object.assign({}, piece, { action: 'submit', title: 'Older Request', sources: 'A | https://a.org/x' }) })

@@ -318,9 +318,9 @@ export default function VolunteerSubmitPage() {
                             const qs = open.filter(q => q.type !== 'change')
                             const changes = open.filter(q => q.type === 'change')
                             const text: Record<string, string> = {
-                              received: 'We have your writeup. The automatic checks run first, then an editor reads it. Nothing is needed from you yet.',
+                              received: 'We have your writeup and an editor will read it. Nothing is needed from you yet.',
                               reviewing: 'An editor is reading your writeup. Nothing is needed from you yet. We will write if we need anything.',
-                              resubmitted: 'We have your new version. The checks run again. Nothing is needed from you yet.',
+                              resubmitted: 'We have your new version and will read it again. Nothing is needed from you yet.',
                               answer: 'We need a few things from you. Answer, make the changes and send it all from this page. You do not need to reply by email.',
                               revise: 'We asked for changes. Make them below and send your new version from this page.',
                               'check-edits': 'We suggested some edits. Check them below, change anything you disagree with, then send your new version.',
@@ -394,20 +394,30 @@ export default function VolunteerSubmitPage() {
                               <ul className="space-y-1 text-[13px] mt-2">{(s.revised.edits || []).map((e, n) => <li key={n}><del><span className="sr-only">Remove: </span>{e.find}</del> <ins className="no-underline font-semibold"><span className="sr-only">Replace with: </span>{e.replace}</ins></li>)}</ul>
                             </details>
                           )}
-                          {s.review !== 'handed-off' && (
-                            <div className="space-y-2">
-                              <h3 className="font-semibold text-navy">Messages</h3>
-                              {s.timeline.filter(t => t.kind === 'message').slice().reverse().map((t, i) => (
-                                <div key={i} className={`rounded-lg border p-2 ${t.by === 'writer' ? 'border-slate-200 bg-white' : 'border-navy/30 bg-navy/5'}`}>
-                                  <p className="font-mono text-[11px] text-slate-500">{fmt(t.at)} · {t.by === 'writer' ? 'You' : 'ODIPA team'}</p>
-                                  <p className="whitespace-pre-wrap mt-1">{t.text}</p>
-                                </div>
-                              ))}
-                              <label htmlFor={`msg-${s.slug}`} className="block text-[13px] font-semibold text-navy">Write to the team</label>
-                              <textarea id={`msg-${s.slug}`} rows={3} maxLength={3000} value={msgText} onChange={e => setMsgText(e.target.value)} className={field} placeholder="Ask us something, or tell us anything about this writeup" />
-                              <button onClick={() => sendMessage(s)} disabled={busy || !msgText.trim()} className={`${btn} border border-navy text-navy`}>Send message</button>
-                            </div>
-                          )}
+                          <section aria-label="Conversation" className="space-y-2">
+                            <h3 className="font-semibold text-navy">Conversation with the team</h3>
+                            {s.timeline.length === 0 && <p className="text-[13px] text-slate-500">Nothing yet. Anything you or the team write will show here.</p>}
+                            <ol className="space-y-1.5 max-h-[420px] overflow-auto" aria-label="Conversation">
+                              {s.timeline.map((t, i) => {
+                                const chat = ['message', 'answer', 'version', 'question', 'resolved'].includes(t.kind)
+                                return chat ? (
+                                  <li key={i} className={`rounded-lg border p-2 ${t.by === 'writer' ? 'border-slate-200 bg-white' : 'border-navy/30 bg-navy/5'}`}>
+                                    <p className="font-mono text-[11px] text-slate-500">{fmt(t.at)} · {t.by === 'writer' ? 'You' : 'ODIPA team'}{t.kind === 'question' ? ' · asked you' : t.kind === 'resolved' ? ' · settled' : ''}</p>
+                                    <p className="whitespace-pre-wrap mt-0.5">{t.text}</p>
+                                  </li>
+                                ) : (
+                                  <li key={i} className="text-[11px] text-slate-500 font-mono px-1">{fmt(t.at)} · {t.text}</li>
+                                )
+                              })}
+                            </ol>
+                            {s.review !== 'handed-off' && (
+                              <div className="space-y-2">
+                                <label htmlFor={`msg-${s.slug}`} className="block text-[13px] font-semibold text-navy">Write to the team</label>
+                                <textarea id={`msg-${s.slug}`} rows={3} maxLength={3000} value={msgText} onChange={e => setMsgText(e.target.value)} className={field} placeholder="Ask us something, or tell us anything about this writeup" />
+                                <button onClick={() => sendMessage(s)} disabled={busy || !msgText.trim()} className={`${btn} border border-navy text-navy`}>Send message</button>
+                              </div>
+                            )}
+                          </section>
                           {s.messages.length > 0 && (
                             <div className="space-y-2">
                               <div className="flex flex-wrap items-center gap-3">
@@ -421,14 +431,6 @@ export default function VolunteerSubmitPage() {
                                 </div>
                               ))}
                             </div>
-                          )}
-                          {s.timeline.length > 0 && (
-                            <details>
-                              <summary className="cursor-pointer text-navy font-semibold">Everything so far ({s.timeline.length})</summary>
-                              <ol className="mt-2 space-y-1 text-[13px]">
-                                {s.timeline.map((t, i) => <li key={i} className="whitespace-pre-wrap"><span className="font-mono text-[11px] text-slate-500">{fmt(t.at)}</span> · <span className="font-semibold">{t.by === 'writer' ? 'You' : 'ODIPA'}</span>: {t.text}</li>)}
-                              </ol>
-                            </details>
                           )}
                         </div>
                       )}
@@ -455,7 +457,7 @@ export default function VolunteerSubmitPage() {
                           <p className="text-slate-600">{a.summary}</p>
                           <pre className="whitespace-pre-wrap font-sans text-[14px] bg-slate-50 border border-slate-200 rounded-lg p-3 max-h-[480px] overflow-auto">{a.body}</pre>
                           <div><h3 className="font-semibold text-navy">Sources</h3><pre className="whitespace-pre-wrap font-mono text-[12px]">{a.sources}</pre></div>
-                          {a.reviewNotes && <div><h3 className="font-semibold text-navy">Automatic review</h3><pre className="whitespace-pre-wrap font-mono text-[12px] bg-slate-50 border border-slate-200 rounded-lg p-3">{a.reviewNotes}</pre></div>}
+                          {a.reviewNotes && <div><h3 className="font-semibold text-navy">Review notes</h3><pre className="whitespace-pre-wrap font-mono text-[12px] bg-slate-50 border border-slate-200 rounded-lg p-3">{a.reviewNotes}</pre></div>}
                           {a.canDecide ? (
                             <div className="space-y-2">
                               <label htmlFor={`note-${a.slug}`} className={label}>Your notes for the editor (needed to ask for changes)</label>

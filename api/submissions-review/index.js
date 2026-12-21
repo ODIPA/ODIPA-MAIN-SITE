@@ -30,6 +30,7 @@ const A = require('../_shared/articles')
 const S = require('../_shared/submissions')
 const store = require('../_shared/submissionStore')
 const { notifyTeam } = require('../_shared/submissionNotify')
+const { fromReview, analyze } = require('../_shared/suggestion')
 const { reviewSubmission, startFactCheck, collectFactCheck, dropFactCheck } = require('../_shared/submissionReview')
 
 const RETENTION_DAYS = 30
@@ -118,6 +119,12 @@ module.exports = async function handler(context, req) {
     // Reminders: when the writer has had open questions for 7 days, draft a reminder email.
     // It is drafted only, and waits for an admin to press Send. One per week at most.
     if (b.remind === true) {
+      // First, any recommendation that could not be made when the writer responded. At most two a run, because requests stop at 45 seconds.
+      let analyzed = 0
+      for (const e of (await S.listSubmissions()).filter(x => x.analysisPending && x.review !== 'handed-off' && Date.parse(x.analysisPending) > Date.now() - 3 * 86400000).slice(0, 2)) {
+        const sug = await analyze(e, 'message', 18000)
+        if (sug) { await store.patch(e.rowKey, { suggestion: JSON.stringify(sug), analysisPending: '' }); analyzed++ }
+      }
       const cutoff = Date.now() - S.REMIND_DAYS * 86400000
       let drafted = 0
       for (const e of await S.listSubmissions()) {
@@ -133,7 +140,7 @@ module.exports = async function handler(context, req) {
         drafted++
       }
       if (drafted) await notifyTeam(context, 'reminders', `ODIPA submissions: ${drafted} reminder${drafted === 1 ? '' : 's'} to send`, `${drafted} writer${drafted === 1 ? ' has' : 's have'} had open questions for more than ${S.REMIND_DAYS} days. A reminder is drafted on each card and waits for you to press Send.\n\nOpen https://www.odipa.org/admin/submissions/`)
-      return respond(context, 200, { ok: true, drafted })
+      return respond(context, 200, { ok: true, drafted, analyzed })
     }
 
     if (b.nudge === true) {
@@ -175,29 +182,11 @@ module.exports = async function handler(context, req) {
       // The volunteer may have sent a new version while the review ran.
       const now = await store.get(ent.rowKey)
       if (!now || Number(now.version || 1) !== Number(ent.version || 1) || now.review !== 'submitted') { failed.push(ent.rowKey); continue }
-      // The writer's feedback is drafted now and waits, unsent, for an admin. Drafts about an older version are dropped.
+      // The review's result becomes a suggestion on the card: what to ask the writer and a short reply.
+      // The editor accepts it, changes it or ignores it. Nothing is posted to the writer here.
       const move = S.statusPatch(now, 'in-review', { by: 'automatic review', noEmail: true })
-      const stamp = new Date().toISOString()
-      const emails = S.parseList(now.emails).map(m => (m.status === 'feedback' && !m.sentAt && !m.discardedAt ? Object.assign(m, { discardedAt: stamp }) : m))
-      const tpl = S.emailTemplate('in-review', now)
-      // What the review needs from the writer becomes questions and change requests on their page.
-      // Sending the feedback email is what puts them there, so the email only tells the writer to open the page.
-      // Keep unsent items that a waiting questions email still points to, so it never sends with nothing behind it.
-      const inDrafts = new Set(S.parseList(now.emails).filter(m => !m.sentAt && !m.discardedAt && m.status !== 'feedback').flatMap(m => m.qids || []))
-      const qa = S.qaList(now).filter(q => q.askedAt || q.source !== 'review' || inDrafts.has(q.id))
-      const items = [...S.parseList(patch.authorQuestions).map(t => ({ t, type: 'question' })), ...S.parseList(patch.authorChanges).map(t => ({ t, type: 'change' }))]
-      const qids = []
-      for (const it of items) {
-        if (qa.some(q => q.text === it.t && q.type === it.type)) continue
-        const id = S.newId()
-        qa.push({ id, type: it.type, text: it.t, source: 'review', askedAt: '', answer: '', answeredAt: '', resolvedAt: '' })
-        qids.push(id)
-      }
-      // Count what will be open on the page once this email is sent, not repeats of items already answered or resolved.
-      const waiting = qa.filter(q => qids.includes(q.id) || (q.askedAt && !q.answer && !q.resolvedAt))
-      const feedbackBody = S.withPageNotice(patch.suggestedBody || tpl.body, { questions: waiting.filter(q => q.type === 'question').length, changes: waiting.filter(q => q.type === 'change').length })
-      emails.push({ id: S.newId(), status: 'feedback', subject: patch.suggestedSubject || tpl.subject, body: feedbackBody, createdAt: stamp, sentAt: '', discardedAt: '', qids })
-      await store.patch(ent.rowKey, Object.assign(patch, move, { emails: S.packEmails(emails), qa: S.packQa(qa) }))
+      const sug = fromReview(now, patch, Number(now.version || 1) > 1 ? 'version' : 'review')
+      await store.patch(ent.rowKey, Object.assign(patch, move, { suggestion: JSON.stringify(sug) }))
       if (check.model) await dropFactCheck(ent.reviewBatchId)
       reviewed++
       await emailFindings(context, now, patch)

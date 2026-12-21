@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react'
 
 export type AuthorEmail = { id: string; status: string; subject: string; body: string; createdAt: string; sentAt: string; discardedAt: string }
+export type Suggestion = { id: string; at: string; trigger: string; status: string; action: 'approve' | 'move-on' | 'follow-up'; summary: string; items: { id: string; status: string; note: string }[]; newItems: { type: string; text: string }[]; reply: string }
 export type QA = { id: string; type?: string; text: string; source: string; askedAt: string; answer: string; answeredAt: string; resolvedAt: string }
 export type Submission = {
   slug: string; title: string; summary?: string; author?: string; body?: string; sources?: string
@@ -20,7 +21,7 @@ export type Submission = {
   reviewNotes?: string; recommendation?: string; suggestedSubject?: string; suggestedBody?: string
   reviewer?: string; reviewerDecision?: string; reviewerNote?: string; reviewerAt?: string
   emails?: AuthorEmail[]
-  qa?: QA[]; timeline?: { at: string; by: string; kind: string; text: string; unsent?: boolean }[]; writerMessaged?: boolean; answersWaiting?: number; unanswered?: number
+  suggestion?: Suggestion | null; analysisPending?: string; qa?: QA[]; timeline?: { at: string; by: string; kind: string; text: string; unsent?: boolean }[]; writerMessaged?: boolean; answersWaiting?: number; unanswered?: number
 }
 
 export const REVIEW_LABELS: Record<string, string> = {
@@ -97,11 +98,31 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
     setMsg(`${d.moved} item${d.moved === 1 ? '' : 's'} added. A short email is drafted in step 1. When you press Send to author, they appear on the writer's page.`)
   })
   const [msgText, setMsgText] = useState('')
+  // Posting is sending: it shows on the writer's page at once, and they get a short notice by email.
   const sendMessage = () => run(async () => {
     await post({ action: 'message', text: msgText })
     setMsgText('')
     await reload()
-    setMsg('The message is drafted with a notice email in step 1. It shows on the writer\'s page when you press Send to author.')
+    setMsg('Posted on the writer\'s page. They have been emailed a short notice.')
+  })
+  const sug = row.suggestion || null
+  const [sugReply, setSugReply] = useState(sug ? sug.reply : '')
+  useEffect(() => { setSugReply(sug ? sug.reply : '') }, [sug?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const NEXT: Record<string, string> = { approve: 'Approved', 'move-on': 'In review, back with you', 'follow-up': 'With the writer' }
+  const acceptSuggestion = () => run(async () => {
+    const d = await post({ action: 'apply-suggestion', reply: sugReply })
+    await reload()
+    setMsg(`Done. ${d.added ? `${d.added} new request${d.added === 1 ? '' : 's'} sent to the writer. ` : ''}The writer has been emailed a short notice${d.review ? ` and the piece is now ${REVIEW_LABELS[d.review] || d.review}` : ''}.`)
+  })
+  const dismissSuggestion = () => run(async () => {
+    await post({ action: 'dismiss-suggestion' })
+    await reload()
+    setMsg('Dismissed.')
+  })
+  const analyzeNow = () => run(async () => {
+    await post({ action: 'analyze' })
+    await reload()
+    setMsg('A new recommendation is on the card.')
   })
   const [newQuestion, setNewQuestion] = useState('')
   const [followUp, setFollowUp] = useState('')
@@ -256,32 +277,64 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           : <p className={`${note} mt-2`}>{row.reviewNotes ? 'The volunteer sent a new version. It is reviewed again within the hour, or use Run the automatic review now.' : 'Not reviewed yet. It runs every hour, or use Run the automatic review now.'}</p>}
       </details>
 
-      <div className="space-y-2">
-        <h4 className="font-semibold text-navy text-[14px]">Messages with the writer{row.writerMessaged ? ' · the writer wrote last' : ''}</h4>
-        {(row.timeline || []).filter(t => t.kind === 'message').slice().reverse().map((t, i) => (
-          <div key={i} className={`rounded-lg border p-2 text-[13px] ${t.by === 'writer' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
-            <p className="font-mono text-[11px] text-slate-500">{fmt(t.at)} · {t.by === 'writer' ? 'Writer' : 'ODIPA'}{t.unsent ? ' · not sent yet' : ''}</p>
-            <p className="whitespace-pre-wrap mt-1">{t.text}</p>
+      {sug && (
+        <section aria-label="Recommendation" className="rounded-lg border-2 border-navy bg-white p-3 space-y-3">
+          <h4 className="font-semibold text-navy text-[14px]">Recommendation{sug.trigger === 'answer' ? ' after the writer\'s answers' : sug.trigger === 'message' ? ' after the writer\'s message' : sug.trigger === 'version' ? ' after the new version' : ' after the first read'}</h4>
+          <p className={note}>{sug.summary}</p>
+          {sug.items.length > 0 && (
+            <ul className="text-[13px] space-y-1">
+              {sug.items.map(it => { const q = qa.find(x => x.id === it.id); return q ? <li key={it.id}><span className={`font-mono text-[11px] rounded px-1 border ${it.status === 'addressed' ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : it.status === 'partly' ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-red-700 bg-red-50 border-red-200'}`}>{it.status === 'addressed' ? 'settled' : it.status === 'partly' ? 'partly' : 'not yet'}</span> {q.text}{it.note ? <span className="text-slate-500"> ({it.note})</span> : null}</li> : null })}
+            </ul>
+          )}
+          {sug.newItems.length > 0 && (
+            <div className={note}>
+              <p className="font-semibold text-navy">It would also ask the writer for</p>
+              <ul className="list-disc ml-5">{sug.newItems.map((it, n) => <li key={n}>{it.type === 'change' ? 'Change: ' : ''}{it.text}</li>)}</ul>
+            </div>
+          )}
+          <div>
+            <label htmlFor={`sr-${row.slug}`} className="block text-[12px] font-semibold text-navy mb-1">Reply to the writer (edit it if you like)</label>
+            <textarea id={`sr-${row.slug}`} rows={5} value={sugReply} onChange={e => setSugReply(e.target.value)} className={field} />
           </div>
-        ))}
-        {!live && (
-          <>
-            <label htmlFor={`m-${row.slug}`} className="sr-only">Message to the writer</label>
-            <textarea id={`m-${row.slug}`} rows={3} maxLength={3000} value={msgText} onChange={e => setMsgText(e.target.value)} placeholder="Write a message to the writer" className={field} />
-            <button onClick={sendMessage} disabled={busy || !msgText.trim()} className={secondary}>Draft the message</button>
-            <span className="ml-3 text-[12px] text-slate-500">It reaches the writer's page when you send its notice email.</span>
-          </>
-        )}
-      </div>
-
-      {(row.timeline || []).length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-[13px] text-navy">Conversation and history ({(row.timeline || []).length})</summary>
-          <ol className="mt-2 space-y-1 text-[13px]">
-            {(row.timeline || []).map((t, i) => <li key={i} className="whitespace-pre-wrap"><span className="font-mono text-[11px] text-slate-500">{fmt(t.at)}</span> · <span className="font-semibold">{t.by === 'writer' ? 'Writer' : t.by === 'reviewer' ? 'Second reviewer' : t.by === 'system' ? 'System' : 'ODIPA'}</span>: {t.text}</li>)}
-          </ol>
-        </details>
+          <div className="flex flex-wrap gap-3 items-center">
+            <button onClick={acceptSuggestion} disabled={busy || live} className={`${btn} bg-gold text-navy`}>Accept: send this and move to {NEXT[sug.action]}</button>
+            <button onClick={dismissSuggestion} disabled={busy} className={`${btn} border border-slate-300 text-slate-600`}>Not now</button>
+            <span className="text-[12px] text-slate-500">The writer sees your reply on their page and gets a short email notice.</span>
+          </div>
+        </section>
       )}
+      {!sug && row.analysisPending && !live && (
+        <p className={`${note} bg-slate-50 border border-slate-200 rounded-lg p-2`}>A recommendation for the writer's latest response is not ready yet. It is tried again within the hour. <button onClick={analyzeNow} disabled={busy} className="underline text-navy">Try now</button></p>
+      )}
+
+      <section aria-label="Conversation" className="space-y-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <h4 className="font-semibold text-navy text-[14px]">Conversation with the writer{row.writerMessaged ? ' · the writer wrote last' : ''}</h4>
+          {!live && !sug && !row.analysisPending && <button onClick={analyzeNow} disabled={busy} className="text-[12px] underline text-navy">Get a recommendation on the latest</button>}
+        </div>
+        <ol className="space-y-1.5 max-h-[420px] overflow-auto" aria-label="Conversation">
+          {(row.timeline || []).map((t, i) => {
+            const chat = ['message', 'answer', 'version', 'question', 'resolved', 'note'].includes(t.kind)
+            const mine = t.by === 'writer'
+            return chat ? (
+              <li key={i} className={`rounded-lg border p-2 text-[13px] ${mine ? 'border-emerald-200 bg-emerald-50' : t.by === 'reviewer' ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-white'}`}>
+                <p className="font-mono text-[11px] text-slate-500">{fmt(t.at)} · {mine ? 'Writer' : t.by === 'reviewer' ? 'Second reviewer' : 'ODIPA'} · {t.kind === 'answer' ? 'answer' : t.kind === 'version' ? 'new version' : t.kind === 'question' ? 'request sent' : t.kind === 'resolved' ? 'settled' : t.kind === 'note' ? 'note' : 'message'}{t.unsent ? ' · not sent yet' : ''}</p>
+                <p className="whitespace-pre-wrap mt-0.5">{t.text}</p>
+              </li>
+            ) : (
+              <li key={i} className="text-[11px] text-slate-500 font-mono px-1">{fmt(t.at)} · {t.text}</li>
+            )
+          })}
+        </ol>
+        {!live && (
+          <div className="space-y-2">
+            <label htmlFor={`m-${row.slug}`} className="sr-only">Write to the writer</label>
+            <textarea id={`m-${row.slug}`} rows={3} maxLength={3000} value={msgText} onChange={e => setMsgText(e.target.value)} placeholder="Write to the writer. It appears on their page right away." className={field} />
+            <button onClick={sendMessage} disabled={busy || !msgText.trim()} className={secondary}>Send message</button>
+            <span className="ml-3 text-[12px] text-slate-500">They get a short email saying there is something new on their page.</span>
+          </div>
+        )}
+      </section>
 
       <ol className="space-y-2" aria-label="Review steps, in order">
         {step(1, 'Ask the writer for answers and changes', <>

@@ -26,6 +26,21 @@ const A = require('../_shared/articles')
 const S = require('../_shared/submissions')
 const store = require('../_shared/submissionStore')
 const { notifyTeam } = require('../_shared/submissionNotify')
+const { analyze } = require('../_shared/suggestion')
+
+/**
+ * After a writer responds: re-read the response against what was asked, save the suggestion
+ * for the editor, and tell the team. If the check cannot run now, the card is marked and the
+ * hourly job tries again. The writer is never shown the suggestion.
+ */
+async function afterResponse(context, slug, trigger, headline, detail) {
+  const fresh = await store.get(slug)
+  if (!fresh) return
+  const sug = await analyze(fresh, trigger, 18000)
+  await store.patch(slug, sug ? { suggestion: JSON.stringify(sug), analysisPending: '' } : { analysisPending: new Date().toISOString() })
+  const next = sug ? `Suggested next step: ${sug.action === 'approve' ? 'approve it' : sug.action === 'move-on' ? 'read what they sent and move on' : 'follow up with the writer'}.\n${sug.summary}\n\n` : 'A recommendation is not ready yet. It will be added to the card.\n\n'
+  await notifyTeam(context, slug, headline, `${detail}\n\n${next}Open https://www.odipa.org/admin/submissions/`)
+}
 
 function reply(context, status, body) {
   respond(context, status, body)
@@ -126,7 +141,7 @@ module.exports = async function handler(context, req) {
       }
       if (!taken.length) return reply(context, 400, { error: unchanged ? 'Your answers are already saved. Change one if you want to send an update.' : 'Type an answer to at least one open question, or tick a change you made.' })
       await store.patch(ent.rowKey, { qa: S.packQa(qa), thread: S.packThread(thread), reminderDraftedAt: '' })
-      await notifyTeam(context, ent.rowKey, `Writer answered: ${ent.title}`, [`${ent.author} answered ${taken.length} question${taken.length === 1 ? '' : 's'} on "${ent.title}".`, '', ...taken.map((t, n) => `${n + 1}. ${t.q}\n   ${t.a}`), '', 'Open https://www.odipa.org/admin/submissions/'].join('\n'))
+      await afterResponse(context, ent.rowKey, 'answer', `Writer answered: ${ent.title}`, [`${ent.author} responded on "${ent.title}".`, '', ...taken.map((t, n) => `${n + 1}. ${t.q}\n   ${t.a}`)].join('\n'))
       return reply(context, 200, { ok: true, answered: taken.length })
     }
 
@@ -142,7 +157,7 @@ module.exports = async function handler(context, req) {
       if (lastMine && Date.now() - Date.parse(lastMine.at) < 30000) return reply(context, 429, { error: 'Please wait a moment before sending another message.' })
       thread.push({ id: S.newId(), at: new Date().toISOString(), by: 'author', kind: 'message', audience: 'all', text })
       await store.patch(ent.rowKey, { thread: S.packThread(thread) })
-      await notifyTeam(context, ent.rowKey, `Message from the writer: ${ent.title}`, `${ent.author} sent a message about "${ent.title}".\n\n${text}\n\nOpen https://www.odipa.org/admin/submissions/`)
+      await afterResponse(context, ent.rowKey, 'message', `Message from the writer: ${ent.title}`, `${ent.author} sent a message about "${ent.title}".\n\n${text}`)
       return reply(context, 200, { ok: true })
     }
 

@@ -39,6 +39,8 @@ const A = require('../_shared/articles')
 const S = require('../_shared/submissions')
 const store = require('../_shared/submissionStore')
 const { releasePatch } = require('../_shared/releasePatch')
+const { notifyWriter } = require('../_shared/submissionNotify')
+const { analyze } = require('../_shared/suggestion')
 
 const FROM = {
   'in-review': ['submitted', 'changes-requested', 'approved'],
@@ -189,17 +191,59 @@ module.exports = async function handler(context, req) {
     }
 
     if (action === 'message') {
+      // Posting is sending: it shows on the writer's page at once, and they get a short notice by email.
       if (ent.review === 'handed-off') return respond(context, 409, { error: 'This one is already handed off.' })
       const text = S.trim(b.text, S.MAX_ANSWER)
       if (!text) return respond(context, 400, { error: 'Type the message first.' })
-      const now = new Date().toISOString()
-      const id = S.newId()
       const thread = S.threadList(ent)
-      thread.push({ id, at: now, by: 'admin', kind: 'message', audience: 'all', text, unsent: true })
-      const tpl = S.emailTemplate('message', ent)
-      const emails = S.parseList(ent.emails)
-      emails.push({ id: S.newId(), status: 'message', subject: tpl.subject, body: tpl.body, createdAt: now, sentAt: '', discardedAt: '', msgIds: [id] })
-      await store.patch(ent.rowKey, { thread: S.packThread(thread), emails: S.packEmails(emails) })
+      thread.push({ id: S.newId(), at: new Date().toISOString(), by: 'admin', kind: 'message', audience: 'all', text })
+      await store.patch(ent.rowKey, { thread: S.packThread(thread) })
+      await notifyWriter(context, ent)
+      return respond(context, 200, { ok: true })
+    }
+
+    if (action === 'apply-suggestion' || action === 'dismiss-suggestion') {
+      const sug = S.parseObject(ent.suggestion)
+      if (!sug || sug.status !== 'pending') return respond(context, 409, { error: 'There is no recommendation waiting.' })
+      if (action === 'dismiss-suggestion') {
+        await store.patch(ent.rowKey, { suggestion: JSON.stringify(Object.assign(sug, { status: 'dismissed' })) })
+        return respond(context, 200, { ok: true })
+      }
+      if (ent.review === 'handed-off') return respond(context, 409, { error: 'This one is already handed off.' })
+      const now = new Date().toISOString()
+      const replyText = S.trim(b.reply !== undefined ? b.reply : sug.reply, S.MAX_ANSWER)
+      const qa = S.qaList(ent)
+      const thread = S.threadList(ent)
+      // Requests the response settles are closed, and anything new is put to the writer.
+      for (const it of sug.items || []) {
+        const q = qa.find(x => x.id === it.id)
+        if (q && it.status === 'addressed' && q.answer && !q.resolvedAt) q.resolvedAt = now
+      }
+      const added = []
+      for (const it of sug.newItems || []) {
+        if (qa.some(q => q.text === it.text && !q.resolvedAt)) continue
+        qa.push({ id: S.newId(), type: it.type === 'change' ? 'change' : 'question', text: it.text, source: 'suggestion', askedAt: now, answer: '', answeredAt: '', resolvedAt: '' })
+        added.push(it)
+      }
+      if (replyText) thread.push({ id: S.newId(), at: now, by: 'admin', kind: 'message', audience: 'all', text: replyText })
+      // Then the piece moves the way the recommendation says.
+      let patch = { qa: S.packQa(qa), thread: S.packThread(thread), suggestion: JSON.stringify(Object.assign(sug, { status: 'done', appliedAt: now })) }
+      const to = sug.action === 'approve' ? 'approved' : sug.action === 'move-on' ? 'in-review' : (added.some(x => x.type === 'change') ? 'changes-requested' : '')
+      if (to && to !== ent.review && FROM[to] && FROM[to].includes(ent.review)) {
+        if (to === 'approved' && ent.reviewer && ent.reviewerDecision !== 'approved') {
+          return respond(context, 409, { error: `The second reviewer (${ent.reviewer}) has not approved it yet. Wait for them, or remove them as reviewer.` })
+        }
+        patch = Object.assign(patch, S.statusPatch(ent, to, { by: 'admin', noEmail: true }))
+      }
+      await store.patch(ent.rowKey, patch)
+      if (replyText || added.length) await notifyWriter(context, ent)
+      return respond(context, 200, { ok: true, review: patch.review || ent.review, added: added.length })
+    }
+
+    if (action === 'analyze') {
+      const fresh = await analyze(ent, 'message', 20000)
+      if (!fresh) return respond(context, 503, { error: 'The recommendation could not be made just now. Try again in a moment.' })
+      await store.patch(ent.rowKey, { suggestion: JSON.stringify(fresh), analysisPending: '' })
       return respond(context, 200, { ok: true })
     }
 
