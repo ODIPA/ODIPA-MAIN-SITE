@@ -137,6 +137,9 @@ module.exports = async function handler(context, req) {
       const text = S.trim(b.text, S.MAX_ANSWER)
       if (!text) return reply(context, 400, { error: 'Type your message first.' })
       const thread = S.threadList(ent)
+      // One message every 30 seconds per writeup, so the team inbox cannot be flooded.
+      const lastMine = thread.filter(t => t.kind === 'message' && t.by === 'author').pop()
+      if (lastMine && Date.now() - Date.parse(lastMine.at) < 30000) return reply(context, 429, { error: 'Please wait a moment before sending another message.' })
       thread.push({ id: S.newId(), at: new Date().toISOString(), by: 'author', kind: 'message', audience: 'all', text })
       await store.patch(ent.rowKey, { thread: S.packThread(thread) })
       await notifyTeam(context, ent.rowKey, `Message from the writer: ${ent.title}`, `${ent.author} sent a message about "${ent.title}".\n\n${text}\n\nOpen https://www.odipa.org/admin/submissions/`)

@@ -656,6 +656,8 @@ const piece = {
   r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: 'Can I add a chart?' } })
   assert.strictEqual(r.status, 200)
   assert(sent.length === beforeMsg + 1 && sent[sent.length - 1].to === 'team@odipa.org' && /Message from the writer/.test(sent[sent.length - 1].subject), 'the team is told')
+  r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: 'Again right away' } })
+  assert.strictEqual(r.status, 429, 'messages are spaced out')
   r = await call(admin, 'GET', { key: 'k' })
   assert.strictEqual(r.body.submissions.find(x => x.slug === op).writerMessaged, true)
   r = await call(admin, 'POST', { key: 'k', body: { action: 'message', slug: op, text: 'Yes, send it as an image link.' } })
