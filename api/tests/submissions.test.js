@@ -666,6 +666,9 @@ const piece = {
   const open2 = r.body.submissions.find(x => x.slug === op)
   assert(open2 && S.qaList(row(op)).some(q => q.answer), 'an earlier answer is saved')
 
+  r = await call(submissions, 'GET', { as: BEN })
+  assert(!r.body.submissions.find(x => x.slug === op).timeline.some(t => /automatic/i.test(t.text)), 'the writer never sees a line about the automatic review')
+
   // Free messages, both ways, with no email step. Posting is sending.
   modelReply = { summary: 'Asks about a chart.', items: [], action: 'follow-up', reply: 'Hi Ben, yes, send it as an image link.', newItems: [] }
   r = await call(submissions, 'POST', { as: BEN, body: { action: 'message', slug: op, text: '   ' } })

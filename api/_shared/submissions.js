@@ -91,7 +91,7 @@ const trim = (v, n) => String(v == null ? '' : v).replace(/\u0000/g, '').trim().
 function timelineFor(e, audience) {
   const out = []
   for (const h of parseList(e.history)) {
-    out.push({ at: h.at, by: h.by === 'automatic review' ? 'system' : (h.by === e.submittedBy ? 'writer' : 'editor'), kind: 'status', text: h.by === 'automatic review' ? 'The automatic review finished' : `Moved to ${LABELS[h.status] || h.status}`, audience: 'all' })
+    out.push({ at: h.at, by: h.by === 'automatic review' ? 'system' : (h.by === e.submittedBy ? 'writer' : 'editor'), kind: 'status', text: h.by === 'automatic review' ? 'The automatic review finished' : `Moved to ${LABELS[h.status] || h.status}`, audience: h.by === 'automatic review' ? 'team' : 'all' })
   }
   for (const m of parseList(e.emails)) if (m.sentAt) out.push({ at: m.sentAt, by: 'editor', kind: 'email', text: m.subject, audience: 'all' })
   for (const q of qaList(e)) {
