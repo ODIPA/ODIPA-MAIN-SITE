@@ -19,6 +19,8 @@
  *   { action: 'share-revised', slug }
  *       shows the revised draft to the author on their page and adds an unsent
  *       email that points them to it. No file is ever attached to an email.
+ *   { action: 'delete-submission', slug, confirm: true }
+ *       removes a submission for good (duplicates, tests). A draft article made by hand-off stays.
  *   { action: 'export', slug }
  *       returns the writeup as a markdown file for the research intake task.
  *   { action: 'hand-off', slug }
@@ -143,6 +145,12 @@ module.exports = async function handler(context, req) {
       const emails = S.parseList(ent.emails)
       emails.push({ id: S.newId(), status: which, subject, body, createdAt: new Date().toISOString(), sentAt: '', discardedAt: '', qids })
       await store.patch(ent.rowKey, { emails: S.packEmails(emails), qa: S.packQa(qa) })
+      return respond(context, 200, { ok: true })
+    }
+
+    if (action === 'delete-submission') {
+      if (b.confirm !== true) return respond(context, 400, { error: 'Confirm the delete.' })
+      await store.del(ent.rowKey)
       return respond(context, 200, { ok: true })
     }
 

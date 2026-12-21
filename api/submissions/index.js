@@ -10,6 +10,7 @@
  *                                           article text for the form. Nothing is stored.
  *   POST { action: 'submit', title, summary, author, body, sources, topic, kind }
  *   POST { action: 'resubmit', slug, ...same fields }   only while Submitted or Changes requested
+ *   POST { action: 'submit', ... , allowDuplicate: true }   files it even though the writer already sent the same title
  *   POST { action: 'answer', slug, answers: [{ id, text }] }   answers to questions the team asked
  *   POST { action: 'second-review', slug, decision: 'approve' | 'changes', note }
  *
@@ -64,7 +65,16 @@ module.exports = async function handler(context, req) {
       const now = new Date().toISOString()
 
       if (action === 'submit') {
-        const open = (await S.listSubmissions()).filter(e => e.submittedBy === me && e.review !== 'handed-off' && e.review !== 'approved')
+        const mine = (await S.listSubmissions()).filter(e => e.submittedBy === me)
+        // The same title from the same writer is almost always a second copy, so ask before filing it.
+        // Letters and numbers in any script count, so titles in other alphabets are not all treated as the same.
+        const norm = t => String(t || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+        const key = norm(v.value.title)
+        const twin = key ? mine.find(e => norm(e.title) === key) : undefined
+        if (twin && b.allowDuplicate !== true) {
+          return reply(context, 409, { error: `You already sent a writeup called "${twin.title}".`, duplicate: { slug: twin.rowKey, title: twin.title, review: twin.review, reviewLabel: S.LABELS[twin.review] || twin.review, canEdit: S.toVolunteer(twin).canEdit } })
+        }
+        const open = mine.filter(e => e.review !== 'handed-off' && e.review !== 'approved')
         if (open.length >= S.MAX_OPEN_PER_PERSON) return reply(context, 429, { error: `You have ${open.length} writeups waiting already. Please wait for some to be reviewed first.` })
         const base = A.slugify(v.value.title) || 'article'
         const stem = base.slice(0, 55).replace(/-+$/, '') || 'article'
