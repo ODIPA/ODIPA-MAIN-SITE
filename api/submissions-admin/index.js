@@ -19,6 +19,8 @@
  *   { action: 'share-revised', slug }
  *       shows the revised draft to the author on their page and adds an unsent
  *       email that points them to it. No file is ever attached to an email.
+ *   { action: 'message', slug, text }
+ *       a free message to the writer. It shows on their page only when its notice email is sent.
  *   { action: 'delete-submission', slug, confirm: true }
  *       removes a submission for good (duplicates, tests). A draft article made by hand-off stays.
  *   { action: 'export', slug }
@@ -96,6 +98,8 @@ module.exports = async function handler(context, req) {
       if (m.sentAt) return respond(context, 409, { error: 'Already sent' })
       if (action === 'discard-email') {
         m.discardedAt = new Date().toISOString()
+        // A message that was never sent is dropped with its notice.
+        if (Array.isArray(m.msgIds) && m.msgIds.length) await store.patch(ent.rowKey, { thread: S.packThread(S.threadList(ent).filter(t => !m.msgIds.includes(t.id))) })
       } else {
         if (m.status === 'feedback' && ent.recommendation === 'approve' && ent.review !== 'approved' && ent.review !== 'handed-off') {
           return respond(context, 409, { error: 'This draft tells the writer it is approved. Move it to Approved first, or discard the draft.' })
@@ -116,6 +120,10 @@ module.exports = async function handler(context, req) {
           plainText: `${body}\n\nReplies reach our team at ${team}.`,
         })
         Object.assign(m, { subject, body, sentAt: new Date().toISOString(), discardedAt: '' })
+        // Sending the notice is what puts a message on the writer's page.
+        if (Array.isArray(m.msgIds) && m.msgIds.length) {
+          await store.patch(ent.rowKey, { thread: S.packThread(S.threadList(ent).map(t => (m.msgIds.includes(t.id) ? Object.assign(t, { unsent: false, at: m.sentAt }) : t))) })
+        }
         // Sending the questions email is what puts the questions on the writer's page.
         if (Array.isArray(m.qids) && m.qids.length) {
           const qa = S.qaList(ent)
@@ -151,6 +159,21 @@ module.exports = async function handler(context, req) {
       const emails = S.parseList(ent.emails)
       emails.push({ id: S.newId(), status: which, subject, body, createdAt: new Date().toISOString(), sentAt: '', discardedAt: '', qids })
       await store.patch(ent.rowKey, { emails: S.packEmails(emails), qa: S.packQa(qa) })
+      return respond(context, 200, { ok: true })
+    }
+
+    if (action === 'message') {
+      if (ent.review === 'handed-off') return respond(context, 409, { error: 'This one is already handed off.' })
+      const text = S.trim(b.text, S.MAX_ANSWER)
+      if (!text) return respond(context, 400, { error: 'Type the message first.' })
+      const now = new Date().toISOString()
+      const id = S.newId()
+      const thread = S.threadList(ent)
+      thread.push({ id, at: now, by: 'admin', kind: 'message', audience: 'all', text, unsent: true })
+      const tpl = S.emailTemplate('message', ent)
+      const emails = S.parseList(ent.emails)
+      emails.push({ id: S.newId(), status: 'message', subject: tpl.subject, body: tpl.body, createdAt: now, sentAt: '', discardedAt: '', msgIds: [id] })
+      await store.patch(ent.rowKey, { thread: S.packThread(thread), emails: S.packEmails(emails) })
       return respond(context, 200, { ok: true })
     }
 

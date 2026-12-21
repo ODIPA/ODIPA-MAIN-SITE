@@ -97,8 +97,9 @@ function timelineFor(e, audience) {
   for (const q of qaList(e)) {
     if (q.askedAt) out.push({ at: q.askedAt, by: 'editor', kind: 'question', text: q.text, audience: 'all' })
   }
-  for (const t of threadList(e)) out.push({ at: t.at, by: t.by === 'author' ? 'writer' : t.by, kind: t.kind, text: t.text, audience: t.audience || 'all' })
-  return out.filter(x => x.at && (audience === 'team' || x.audience === 'all')).sort((a, b) => String(a.at).localeCompare(String(b.at)))
+  // An editor's message reaches the writer only when its notice email is sent, so it is flagged until then.
+  for (const t of threadList(e)) out.push({ at: t.at, by: t.by === 'author' ? 'writer' : t.by, kind: t.kind, text: t.text, audience: t.audience || 'all', unsent: !!t.unsent })
+  return out.filter(x => x.at && (audience === 'team' || (x.audience === 'all' && !x.unsent))).sort((a, b) => String(a.at).localeCompare(String(b.at)))
 }
 
 /** Questions and change requests the writer has been sent and has not yet dealt with. */
@@ -183,6 +184,11 @@ function emailTemplate(status, e) {
       return {
         subject: `${(e.changes || []).length ? 'Questions and changes' : 'Questions'} about ${t}`,
         body: `${hi}\n\nThank you for ${t}. Before we can move it forward, we need a few things from you.\n\n${listItems(e)}\n\nWhat you need to do: open ${SUBMIT_PAGE()}. Answer each question and make each change there, all in one place. You do not need to resend the writeup separately.\n\nWhat happens next: we are told when you answer, and we will write again if we need anything more.\n\n${end}`,
+      }
+    case 'message':
+      return {
+        subject: `A message about ${t}`,
+        body: `${hi}\n\nYou have a new message from the ODIPA team about ${t}.\n\nWhat you need to do: open ${SUBMIT_PAGE()} to read it and reply there.\n\n${end}`,
       }
     case 'reminder':
       return {
@@ -295,6 +301,8 @@ function adminFields(e) {
     reviewer: e.reviewer || '', reviewerDecision: e.reviewerDecision || '', reviewerNote: e.reviewerNote || '', reviewerAt: e.reviewerAt || '',
     emails: parseList(e.emails), history: parseList(e.history),
     qa: qaList(e), timeline: timelineFor(e, 'team'),
+    // The writer wrote last, and nobody on the team has answered since.
+    writerMessaged: (() => { const m = threadList(e).filter(t => t.kind === 'message'); const last = m[m.length - 1]; return !!last && last.by === 'author' && !parseList(e.emails).some(x => x.sentAt && x.sentAt > last.at) })(),
     answersWaiting: qaList(e).filter(q => q.answer && !q.resolvedAt).length,
     unanswered: qaList(e).filter(q => q.askedAt && !q.answer && !q.resolvedAt).length,
   }

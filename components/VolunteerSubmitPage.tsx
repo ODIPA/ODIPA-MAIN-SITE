@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 type Question = { id: string; type: string; text: string; askedAt: string; answer: string; answeredAt: string; resolved: boolean }
-type TimelineItem = { at: string; by: string; kind: string; text: string }
+type TimelineItem = { at: string; by: string; kind: string; text: string; unsent?: boolean }
 type Message = { subject: string; body: string; sentAt: string; status: string }
 type Mine = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string; topic: string
@@ -63,6 +63,7 @@ export default function VolunteerSubmitPage() {
   // The inline editor and the ticked changes, so a writer answers and edits in one place.
   const [ed, setEd] = useState<{ slug: string; kind: string; title: string; author: string; topic: string; summary: string; body: string; sources: string; note: string; original: string } | null>(null)
   const [ticks, setTicks] = useState<Record<string, { done: boolean; note: string }>>({})
+  const [msgText, setMsgText] = useState('')
   const [dup, setDup] = useState<{ slug: string; title: string; reviewLabel: string; canEdit: boolean } | null>(null)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState('')
@@ -142,6 +143,13 @@ export default function VolunteerSubmitPage() {
     setReadName('')
     await load()
     setMsg(action === 'resubmit' ? 'Your new version is in. It goes through review again.' : 'Thank you. Your writeup is in the review queue. You can follow its status below.')
+  })
+
+  const sendMessage = (s: Mine) => run(async () => {
+    await call({ method: 'POST', body: { action: 'message', slug: s.slug, text: msgText } })
+    setMsgText('')
+    await load()
+    setMsg('Your message is with the team. We will answer here.')
   })
 
   const startEdit = (s: Mine, useRevised = false) => {
@@ -384,6 +392,20 @@ export default function VolunteerSubmitPage() {
                               <p className="mt-2">{s.revised.changes || 'Wording and link fixes'}. Check each one, including any line marked as a suggested source.</p>
                               <ul className="space-y-1 text-[13px] mt-2">{(s.revised.edits || []).map((e, n) => <li key={n}><del><span className="sr-only">Remove: </span>{e.find}</del> <ins className="no-underline font-semibold"><span className="sr-only">Replace with: </span>{e.replace}</ins></li>)}</ul>
                             </details>
+                          )}
+                          {s.review !== 'handed-off' && (
+                            <div className="space-y-2">
+                              <h3 className="font-semibold text-navy">Messages</h3>
+                              {s.timeline.filter(t => t.kind === 'message').slice().reverse().map((t, i) => (
+                                <div key={i} className={`rounded-lg border p-2 ${t.by === 'writer' ? 'border-slate-200 bg-white' : 'border-navy/30 bg-navy/5'}`}>
+                                  <p className="font-mono text-[11px] text-slate-500">{fmt(t.at)} · {t.by === 'writer' ? 'You' : 'ODIPA team'}</p>
+                                  <p className="whitespace-pre-wrap mt-1">{t.text}</p>
+                                </div>
+                              ))}
+                              <label htmlFor={`msg-${s.slug}`} className="block text-[13px] font-semibold text-navy">Write to the team</label>
+                              <textarea id={`msg-${s.slug}`} rows={3} maxLength={3000} value={msgText} onChange={e => setMsgText(e.target.value)} className={field} placeholder="Ask us something, or tell us anything about this writeup" />
+                              <button onClick={() => sendMessage(s)} disabled={busy || !msgText.trim()} className={`${btn} border border-navy text-navy`}>Send message</button>
+                            </div>
                           )}
                           {s.messages.length > 0 && (
                             <div className="space-y-2">

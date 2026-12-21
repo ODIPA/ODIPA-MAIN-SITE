@@ -20,7 +20,7 @@ export type Submission = {
   reviewNotes?: string; recommendation?: string; suggestedSubject?: string; suggestedBody?: string
   reviewer?: string; reviewerDecision?: string; reviewerNote?: string; reviewerAt?: string
   emails?: AuthorEmail[]
-  qa?: QA[]; timeline?: { at: string; by: string; kind: string; text: string }[]; answersWaiting?: number; unanswered?: number
+  qa?: QA[]; timeline?: { at: string; by: string; kind: string; text: string; unsent?: boolean }[]; writerMessaged?: boolean; answersWaiting?: number; unanswered?: number
 }
 
 export const REVIEW_LABELS: Record<string, string> = {
@@ -36,7 +36,7 @@ export async function downloadReleasePatch(post: (body: object) => Promise<{ fil
 
 const MAIL_LABELS: Record<string, string> = {
   submitted: 'the receipt', 'in-review': 'the in-review notice', 'changes-requested': 'changes', approved: 'approval',
-  feedback: 'review feedback', clarification: 'questions', reminder: 'a reminder', 'revised-draft': 'the revised draft', published: 'the "it is live" notice',
+  feedback: 'review feedback', clarification: 'questions', message: 'a message', reminder: 'a reminder', 'revised-draft': 'the revised draft', published: 'the "it is live" notice',
 }
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 
@@ -91,6 +91,13 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
     setMsg('A questions email is drafted in step 1, listing every question not yet sent. Edit it, then press Send to author. The questions appear on the writer\'s page when you send it.')
   })
 
+  const [msgText, setMsgText] = useState('')
+  const sendMessage = () => run(async () => {
+    await post({ action: 'message', text: msgText })
+    setMsgText('')
+    await reload()
+    setMsg('The message is drafted with a notice email in step 1. It shows on the writer\'s page when you press Send to author.')
+  })
   const [newQuestion, setNewQuestion] = useState('')
   const [followUp, setFollowUp] = useState('')
   const addQuestion = (andDraft: boolean, type: 'question' | 'change' = 'question') => run(async () => {
@@ -243,6 +250,24 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
           ? <pre className="whitespace-pre-wrap font-mono text-[12px] bg-slate-50 border border-slate-200 rounded-lg p-3 mt-2 max-h-[420px] overflow-auto">{row.reviewNotes}</pre>
           : <p className={`${note} mt-2`}>{row.reviewNotes ? 'The volunteer sent a new version. It is reviewed again within the hour, or use Run the automatic review now.' : 'Not reviewed yet. It runs every hour, or use Run the automatic review now.'}</p>}
       </details>
+
+      <div className="space-y-2">
+        <h4 className="font-semibold text-navy text-[14px]">Messages with the writer{row.writerMessaged ? ' · the writer wrote last' : ''}</h4>
+        {(row.timeline || []).filter(t => t.kind === 'message').slice().reverse().map((t, i) => (
+          <div key={i} className={`rounded-lg border p-2 text-[13px] ${t.by === 'writer' ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
+            <p className="font-mono text-[11px] text-slate-500">{fmt(t.at)} · {t.by === 'writer' ? 'Writer' : 'ODIPA'}{t.unsent ? ' · not sent yet' : ''}</p>
+            <p className="whitespace-pre-wrap mt-1">{t.text}</p>
+          </div>
+        ))}
+        {!live && (
+          <>
+            <label htmlFor={`m-${row.slug}`} className="sr-only">Message to the writer</label>
+            <textarea id={`m-${row.slug}`} rows={3} maxLength={3000} value={msgText} onChange={e => setMsgText(e.target.value)} placeholder="Write a message to the writer" className={field} />
+            <button onClick={sendMessage} disabled={busy || !msgText.trim()} className={secondary}>Draft the message</button>
+            <span className="ml-3 text-[12px] text-slate-500">It reaches the writer's page when you send its notice email.</span>
+          </>
+        )}
+      </div>
 
       {(row.timeline || []).length > 0 && (
         <details>
