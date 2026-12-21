@@ -111,7 +111,7 @@ module.exports = async function handler(context, req) {
         thread.push({ id: S.newId(), at: now, by: 'author', kind: 'answer', audience: 'all', ref: q.id, text: `${q.text}\n${text}` })
         taken.push({ q: q.text, a: text })
       }
-      if (!taken.length) return reply(context, 400, { error: 'Type an answer to at least one open question.' })
+      if (!taken.length) return reply(context, 400, { error: given.some(a => S.trim(a && a.text, 1)) ? 'Your answers are already saved. Change one if you want to send an update.' : 'Type an answer to at least one open question.' })
       await store.patch(ent.rowKey, { qa: S.packQa(qa), thread: S.packThread(thread), reminderDraftedAt: '' })
       await notifyTeam(context, ent.rowKey, `Writer answered: ${ent.title}`, [`${ent.author} answered ${taken.length} question${taken.length === 1 ? '' : 's'} on "${ent.title}".`, '', ...taken.map((t, n) => `${n + 1}. ${t.q}\n   ${t.a}`), '', 'Open https://www.odipa.org/admin/submissions/'].join('\n'))
       return reply(context, 200, { ok: true, answered: taken.length })

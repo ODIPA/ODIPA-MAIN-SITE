@@ -545,6 +545,10 @@ const piece = {
   r = await call(submissions, 'GET', { as: AMY })
   assert(seen().timeline.some(t => t.by === 'writer' && /Sent version 2: Fixed the link/.test(t.text)))
 
+  assert(seen().timeline.filter(t => /Moved to Submitted/.test(t.text)).every(t => t.by === 'writer'), 'the writer\'s own submit is labelled as theirs')
+  r = await call(submissions, 'POST', { as: AMY, body: { action: 'answer', slug: qs, answers: [{ id: qmail.qids[0], text: 'The state attorney general site.' }] } })
+  assert.strictEqual(r.status, 400)
+
   // A second reviewer's note is in the team's timeline and never the writer's.
   await store.patch(qs, { thread: JSON.stringify([...S.threadList(row(qs)), { id: 'z', at: new Date().toISOString(), by: 'reviewer', kind: 'note', audience: 'team', text: 'Second reviewer approved it' }]) })
   assert(S.timelineFor(row(qs), 'team').some(t => /Second reviewer approved/.test(t.text)))
