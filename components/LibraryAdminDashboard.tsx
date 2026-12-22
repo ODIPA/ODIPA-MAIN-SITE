@@ -110,9 +110,12 @@ export default function LibraryAdminDashboard() {
       </div>
 
       <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+        <div>
+        <label htmlFor="libAdminKey" className={label}>Admin key</label>
         <div className="flex gap-2">
-          <input type="password" placeholder="Admin key" value={key} onChange={e => setKey(e.target.value)} className={field} />
+          <input id="libAdminKey" type="password" autoComplete="off" placeholder="Admin key" value={key} onChange={e => setKey(e.target.value)} className={field} />
           <button disabled={busy || !key} onClick={load} className={`${btn} bg-navy text-white`}>Load</button>
+        </div>
         </div>
 
         {msg && <p role="status" className="text-sm bg-white border border-slate-200 rounded-lg px-4 py-3 text-slate-700">{msg}</p>}

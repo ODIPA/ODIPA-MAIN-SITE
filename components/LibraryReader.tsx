@@ -121,10 +121,10 @@ export default function LibraryReader() {
 
   if (opened) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col bg-navy" onContextMenu={e => e.preventDefault()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="lib-viewer-title" className="fixed inset-0 z-50 flex flex-col bg-navy" onContextMenu={e => e.preventDefault()} onKeyDown={e => { if (e.key === 'Escape') closeViewer() }}>
         <div className="flex items-center gap-3 px-5 py-3 border-b border-white/10">
-          <button onClick={closeViewer} className="text-gold text-sm font-semibold">Back to the library</button>
-          <p className="text-white text-sm font-semibold truncate flex-1">{opened.title}</p>
+          <button autoFocus onClick={closeViewer} className="text-gold text-sm font-semibold">Back to the library</button>
+          <p id="lib-viewer-title" className="text-white text-sm font-semibold truncate flex-1">{opened.title}</p>
           {opened.allowDownload && <button onClick={download} className={`${btn} border border-gold/40 text-gold`}>Download</button>}
         </div>
         <div className="relative flex-1 bg-white">
