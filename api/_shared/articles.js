@@ -29,7 +29,6 @@ async function ensureTable(client) {
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-/** Only plain web links. No javascript:, data: or relative links. */
 /**
  * Drop what writers and editors often leave on the end of a pasted link, such
  * as "https://site.org/page;" at the end of a source line. Left on, the site is
@@ -48,6 +47,7 @@ function trimUrl(u) {
   }
 }
 
+/** Only plain web links. No javascript:, data: or relative links. */
 function safeUrl(u) {
   const url = trimUrl(u)
   return /^https:\/\/[^\s<>"']+$/i.test(url) ? url : ''

@@ -20,9 +20,8 @@
  * Static Web Apps cuts a request off after 45 seconds, too short for a fact
  * check with web search, so the check runs as an Anthropic Message Batch. The
  * first try can search and open pages, the second only searches, the third has
- * neither, and after three
- * failed tries the notes come from the code checks alone, so one piece can
- * never block the queue.
+ * neither, and after three failed tries the notes come from the code checks
+ * alone, so one piece can never block the queue.
  * Nothing here publishes anything or emails an author.
  */
 const { isAdminRequest } = require('../_shared/adminAuth')
