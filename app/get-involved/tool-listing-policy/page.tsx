@@ -66,7 +66,7 @@ export default function ToolListingPolicyPage() {
             This policy exists so that every badge on our site means the same thing to every
             visitor, and so that submitters know exactly what to expect.
           </p>
-          <p className="font-mono text-[11px] text-white/40 mt-6">Version 1.0 · August 2026</p>
+          <p className="font-mono text-[11px] text-white/40 mt-6">Version 1.1 · December 2026</p>
         </div>
       </div>
 
@@ -89,6 +89,49 @@ export default function ToolListingPolicyPage() {
               that continued listing could mislead or harm users. Listing is always at
               ODIPA's discretion, is never sold, and we do not accept payment or other
               consideration for any listing decision.
+            </p>
+          </div>
+        </section>
+
+        {/* Business tools */}
+        <section>
+          <h2 className="font-display text-2xl font-bold text-navy mb-4">Business tools</h2>
+          <div className="bg-white rounded-xl border border-slate-200 p-7 space-y-4 text-[14.5px] text-slate-600 leading-[1.8]">
+            <p>
+              The directory lists tools for individuals and tools that help organizations meet
+              their privacy duties. A tool built mainly for organizations carries a Business
+              tool tag on its listing, and the submitter says on the form who the tool is for.
+              The same open source, review and version rules apply to every tool, and the tag
+              does not lower the bar.
+            </p>
+            <p>
+              Every submitter also states how they or their organization earn money from the tool or
+              from related products, so reviewers can weigh it. A listing says plainly what is not
+              part of it, such as a separate hosted or paid product from the same maker, and it states
+              the tool's limits. That includes when the benefit to the people whose data is involved
+              depends on the organization choosing to follow the tool's result, and when the tool
+              relies on rules or lists that cannot be independently checked. A maker's income does not
+              decide the review on its own, and a tool can still be declined when the review finds
+              real problems.
+            </p>
+            <p>
+              ODIPA offers fee-based support to organizations that use tools in the directory.
+              That support is separate from review. The{' '}
+              <Link href="/programs/open-source-development" className="text-blue-brand underline">
+                business support page
+              </Link>{' '}
+              explains it, ODIPA does not endorse any tool through it, and the people who
+              reviewed a tool take no part in a paid support arrangement with that tool's maker.
+            </p>
+            <p>
+              A listing decision never depends on a support arrangement, and a support arrangement
+              never depends on a listing decision. ODIPA pays no referral fees to makers and takes
+              none from them. If ODIPA ever hires a tool's maker for paid work, the work is written
+              down, paid at a fair market rate approved by someone with no stake in it, and disclosed
+              on the listing or the business support page. A business that wants help from a tool's
+              maker can hire the maker directly, and ODIPA's introduction is neutral. ODIPA supports
+              third party tools only within what their open source licenses allow and does not speak
+              for their makers.
             </p>
           </div>
         </section>

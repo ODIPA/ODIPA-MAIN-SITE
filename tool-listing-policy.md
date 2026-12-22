@@ -1,12 +1,22 @@
 # ODIPA Tool Listing Policy
 
-**Community Privacy Tools Directory · Version 1.0 · August 2026**
+**Community Privacy Tools Directory · Version 1.1 · December 2026**
 
 This policy defines how tools enter, appear in, and move between the statuses of ODIPA's Community Privacy Tools directory. It exists so that every badge on our site means the same thing to every visitor, and so that submitters know exactly what to expect. Listing is always at ODIPA's discretion, is never sold, and is never a substitute for a submitter's own security practices.
 
 ## What every listing requires
 
 All tools in the directory, at any tier, must be open source under a recognized open source license, with the complete source code publicly available for inspection. The submitter must disclose any affiliation with the tool, agree to our community standards, and consent to the specific status the tool will be listed under. A tool can be removed from the directory at any time if it no longer meets the requirements of its tier, if the project is abandoned, or if ODIPA determines that continued listing could mislead or harm users. We do not accept payment or other consideration for any listing decision.
+
+## Business tools
+
+The directory lists tools for individuals and tools that help organizations meet their privacy duties. A tool built mainly for organizations carries a Business tool tag on its listing, and the submitter says on the form who the tool is for. The same open source, review and version rules apply to every tool, and the tag does not lower the bar.
+
+Every submitter also states how they or their organization earn money from the tool or from related products, so reviewers can weigh it. A listing says plainly what is not part of it, such as a separate hosted or paid product from the same maker, and it states the tool's limits. That includes when the benefit to the people whose data is involved depends on the organization choosing to follow the tool's result, and when the tool relies on rules or lists that cannot be independently checked. A maker's income does not decide the review on its own, and a tool can still be declined when the review finds real problems.
+
+ODIPA offers fee-based support to organizations that use tools in the directory. That support is separate from review. The business support page explains it, ODIPA does not endorse any tool through it, and the people who reviewed a tool take no part in a paid support arrangement with that tool's maker.
+
+A listing decision never depends on a support arrangement, and a support arrangement never depends on a listing decision. ODIPA pays no referral fees to makers and takes none from them. If ODIPA ever hires a tool's maker for paid work, the work is written down, paid at a fair market rate approved by someone with no stake in it, and disclosed on the listing or the business support page. A business that wants help from a tool's maker can hire the maker directly, and ODIPA's introduction is neutral. ODIPA supports third party tools only within what their open source licenses allow and does not speak for their makers.
 
 ## Tier 1. Approved
 

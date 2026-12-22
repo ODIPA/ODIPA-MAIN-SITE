@@ -27,6 +27,10 @@ t('approved tools from outside authors are marked community and pin a reviewed c
   for (const x of data.approved.filter(x => !/github\.com\/odipa\//i.test(x.github)))
     assert(x.maintainer === 'community' && /^[0-9a-f]{7,}$/.test(x.reviewedCommit || ''), x.id)
 })
+t('only the business value is allowed in the audience field', () => {
+  for (const x of [...data.approved, ...data.communityProjects])
+    assert(x.audience === undefined || x.audience === 'business', x.id + ' audience must be business when set')
+})
 t('every github link is a repository url', () => {
   for (const x of [...data.approved, ...data.communityProjects])
     assert(/^https:\/\/github\.com\/[^/]+\/[^/]+$/.test(x.github), x.github)

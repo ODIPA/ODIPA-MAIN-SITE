@@ -131,6 +131,8 @@ module.exports = async function handler(context, req) {
     // Listing arrangement from the Tool Listing Policy. Mirrors LISTING_TIERS in
     // components/ToolSubmissionForm.tsx, keep the two lists the same.
     const LISTING_TIERS = ['Approved listing', 'Community project', 'ODIPA adopted']
+    // Who the tool is for. Mirrors AUDIENCES in components/ToolSubmissionForm.tsx.
+    const AUDIENCES = ['People protecting their own data', 'Organizations meeting privacy duties', 'Both']
     const tier        = clean(body['Listing Tier'], 40)
 
     if (!toolName) return respond(context, 400, { error: 'Tool name is required' })
@@ -140,6 +142,12 @@ module.exports = async function handler(context, req) {
       return respond(context, 400, { error: 'Valid GitHub URL is required' })
     if (!LISTING_TIERS.includes(tier))
       return respond(context, 400, { error: 'Please choose how you would like the tool listed.' })
+    const audience = clean(body['Audience'], 80)
+    if (!AUDIENCES.includes(audience))
+      return respond(context, 400, { error: 'Please tell us who the tool is for.' })
+    const earns = clean(body['How the Maker Earns Money'], 1000) || ''
+    if (earns.length < 3)
+      return respond(context, 400, { error: 'Please say how you earn money from the tool or related products, or write None.' })
 
     // ── Spam guardrails ────────────────────────────────────────────────────
     // 1. The privacy problem must be answered in its own words. Submissions
@@ -182,6 +190,8 @@ module.exports = async function handler(context, req) {
           'Category':          category || '—',
           'Description':       description || '—',
           'Privacy Problem':   clean(body['Privacy Problem'], 2000) || '—',
+          'Audience':          audience,
+          'How the Maker Earns Money': earns,
           'GitHub URL':        github,
           'Docs URL':          clean(body['Docs URL'], 300) || '—',
           'Language':          lang || '—',
