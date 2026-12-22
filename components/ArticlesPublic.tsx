@@ -7,10 +7,13 @@
  */
 
 import { useEffect, useState } from 'react'
+import { Heart, MessageCircle } from 'lucide-react'
 import NewsletterSignup from '@/components/NewsletterSignup'
 import ArticleBody, { Block } from '@/components/ArticleBody'
+import ArticleLikeShare from '@/components/ArticleLikeShare'
+import ArticleComments from '@/components/ArticleComments'
 
-type Summary = { slug: string; title: string; summary: string; author: string; publishedAt: string }
+type Summary = { slug: string; title: string; summary: string; author: string; publishedAt: string; likes?: number; comments?: number }
 type Full = Summary & { blocks: Block[]; sources: { label: string; href: string }[] }
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
@@ -79,6 +82,8 @@ export default function ArticlesPublic() {
               </div>
             )}
           </article>
+          <ArticleLikeShare key={article.slug} slug={article.slug} title={article.title} />
+          <ArticleComments key={`c-${article.slug}`} slug={article.slug} />
           <div className="bg-white rounded-xl border border-slate-200 p-6">
             <NewsletterSignup variant="inline" source="Article" label="Get new articles" blurb="New ODIPA articles and the Privacy Monthly Digest, by email. Free, no spam." />
           </div>
@@ -105,6 +110,12 @@ export default function ArticlesPublic() {
             <p className="font-mono text-[11px] text-slate-500 mb-2">{a.publishedAt && fmt(a.publishedAt)}{a.author && ` · ${a.author}`}</p>
             <h2 className="font-display text-xl font-bold text-navy mb-2">{a.title}</h2>
             <p className="text-[15px] text-slate-600 leading-relaxed">{a.summary}</p>
+            {(a.likes !== undefined || a.comments !== undefined) && (
+              <p className="flex items-center gap-4 mt-4 font-mono text-[12px] text-slate-500">
+                {a.likes !== undefined && <span className="inline-flex items-center gap-1.5"><Heart size={14} aria-hidden="true" />{a.likes}<span className="sr-only"> {a.likes === 1 ? 'like' : 'likes'}</span></span>}
+                {a.comments !== undefined && <span className="inline-flex items-center gap-1.5"><MessageCircle size={14} aria-hidden="true" />{a.comments}<span className="sr-only"> {a.comments === 1 ? 'comment' : 'comments'}</span></span>}
+              </p>
+            )}
           </a>
         ))}
         {!slug && (

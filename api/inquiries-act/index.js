@@ -10,6 +10,10 @@
  * draft), emails the submitter with reply-to routed to the team address,
  * and marks the inquiry sent. Nothing sends without this explicit call.
  * Each reply is also copied to the team address (see EMAIL_COPY_TO below).
+ * { id, action: 'board-review', review } saves the review of a board
+ * application. A finished review with the decision Ready for a call moves the
+ * card to 'ready-call'. A board application can only be moved to 'meeting'
+ * once its review is finished, so no call is booked before it is reviewed.
  */
 const { isAdminRequest } = require('../_shared/adminAuth')
 const { respond, sendHtmlEmail } = require('../_shared/mailer')
@@ -17,6 +21,7 @@ const { getInquiry, listInquiries, updateInquiry } = require('../_shared/inquiri
 const { advanceFromApplied } = require('../_shared/volunteers')
 const { volunteerCompleteness, DRAFT_RULES } = require('../_shared/volunteerCompleteness')
 const { deleteResume } = require('../_shared/resumeStore')
+const { normalizeReview, parseReview, readyProblem } = require('../_shared/boardReview')
 
 function replyHtml(name, bodyText, teamAddress) {
   const paragraphs = bodyText.split('\n').filter(p => p.trim()).map(p =>
@@ -66,10 +71,29 @@ module.exports = async function (context, req) {
       return respond(context, 200, { ok: true, status: 'dismissed' })
     }
 
+    if (action === 'board-review') {
+      if (inq.topic !== 'board') return respond(context, 400, { error: 'Only board applications have a board review' })
+      const review = normalizeReview(req.body && req.body.review)
+      const problem = readyProblem(review)
+      const patch = { boardReview: JSON.stringify(review), boardReviewAt: Date.now() }
+      // A finished review moves the card to Ready for call. Changing a finished
+      // review so it is no longer ready sends the card back to Personal reply.
+      // A card already in Meeting scheduled, Replied or dismissed stays put.
+      if (!problem && ['acked', 'drafted', 'needs-attention'].includes(inq.status)) patch.status = 'ready-call'
+      if (problem && inq.status === 'ready-call') patch.status = 'needs-attention'
+      await updateInquiry(id, patch)
+      return respond(context, 200, { ok: true, status: patch.status || inq.status, problem, savedAt: patch.boardReviewAt })
+    }
+
     if (action === 'move') {
       const allowed = ['acked', 'needs-attention', 'sent', 'meeting']
       const target = String(req.body && req.body.status || '')
       if (!allowed.includes(target)) return respond(context, 400, { error: 'Invalid target status' })
+      // No call is booked for a board applicant before the review is finished.
+      if (target === 'meeting' && inq.topic === 'board') {
+        const problem = readyProblem(parseReview(inq.boardReview))
+        if (problem) return respond(context, 409, { error: `Finish the board review before booking a call. ${problem}` })
+      }
       // A manual move to 'sent' means handled outside the system. Record when,
       // so the dashboard can tell it apart from a reply the system emailed.
       const patch = { status: target }

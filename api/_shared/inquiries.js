@@ -9,6 +9,8 @@
  *   drafted          AI draft awaiting human approval in the admin inbox
  *   needs-attention  flagged as too important/unusual for an AI draft
  *   sent             approved reply sent
+ *   ready-call       board application reviewed and ready for a call
+ *   meeting          call booked
  *   dismissed        handled outside the system (personal reply, spam, etc.)
  */
 

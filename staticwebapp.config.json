@@ -7,6 +7,14 @@
       ]
     },
     {
+      "route": "/.auth/login/github",
+      "statusCode": 404
+    },
+    {
+      "route": "/.auth/login/twitter",
+      "statusCode": 404
+    },
+    {
       "route": "/logo-dark.png",
       "headers": {
         "Cache-Control": "public, max-age=3600, must-revalidate"
@@ -51,6 +59,17 @@
   },
   "mimeTypes": {
     ".json": "text/json"
+  },
+  "auth": {
+    "identityProviders": {
+      "azureActiveDirectory": {
+        "registration": {
+          "openIdIssuer": "https://login.microsoftonline.com/6eda6054-02a6-4314-85b7-ffde39b55efb/v2.0",
+          "clientIdSettingName": "AAD_CLIENT_ID",
+          "clientSecretSettingName": "AAD_CLIENT_SECRET"
+        }
+      }
+    }
   },
   "platform": {
     "apiRuntime": "node:20"

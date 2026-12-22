@@ -1,0 +1,81 @@
+# Hourly automatic first review of volunteer submissions.
+# SWA managed functions cannot host timer triggers, so this scheduled workflow
+# calls the admin review endpoint. Uses the existing repo secret
+# ODIPA_ADMIN_KEY (same value as NEWSLETTER_ADMIN_KEY).
+#
+# Each request handles one submission, because Azure Static Web Apps cuts a
+# request off after 45 seconds. The fact check runs in the background, so the
+# job starts the checks, then asks again each minute for up to 20 minutes.
+# Anything still running is collected on the next hourly run. Pieces that fail
+# are skipped for the rest of the run. When anything was reviewed, it asks for
+# one reminder email to the team. The review never publishes or emails authors.
+name: Volunteer submission reviews
+
+on:
+  schedule:
+    - cron: '20 * * * *'   # every hour at :20
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Retention clean-up: only count what would be deleted'
+        type: boolean
+        default: false
+      redo_unchecked:
+        description: 'Review again any piece saved without a fact check'
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Run review pass
+        env:
+          ODIPA_ADMIN_KEY: ${{ secrets.ODIPA_ADMIN_KEY }}
+        run: |
+          set -euo pipefail
+          URL="${REVIEW_URL:-https://www.odipa.org/api/submissions-review}"
+          post() {
+            curl -sS --fail-with-body --max-time 50 -X POST "$URL" \
+              -H "x-admin-key: $ODIPA_ADMIN_KEY" -H "Content-Type: application/json" -d "$1"
+          }
+          if [ "${{ github.event.inputs.redo_unchecked }}" = "true" ]; then
+            redone=$(post '{"redo": true, "dryRun": false}')
+            echo "Redo: $redone"
+          fi
+          bad='[]'; reviewed=0; broke=0; deadline=$((SECONDS + 1200))
+          while true; do
+            skip="$bad"; waiting=0
+            for run in $(seq 1 20); do
+              if ! resp=$(post "$(jq -nc --argjson skip "$skip" '{limit: 1, skip: $skip}')"); then
+                echo "::warning::Request $run failed, stopping the review pass."
+                broke=1; break
+              fi
+              if ! nums=$(jq -re '[(.reviewed|numbers), (.failed|arrays|length), (.pending // []|arrays|length), (.remaining|numbers)] | select(length == 4) | @tsv' <<<"$resp" 2>/dev/null); then
+                echo "::warning::Request $run returned an unexpected reply, stopping the review pass."
+                broke=1; break
+              fi
+              read -r r f p rem <<<"$nums"
+              echo "request $run: $r reviewed, $f failed, $p still checking, $rem remaining"
+              reviewed=$((reviewed + r)); waiting=$((waiting + p))
+              bad=$(jq -nc --argjson a "$bad" --argjson b "$(jq '.failed' <<<"$resp")" '$a + $b')
+              skip=$(jq -nc --argjson a "$skip" --argjson b "$(jq '.failed + (.pending // [])' <<<"$resp")" '$a + $b')
+              if [ "$rem" -le 0 ] || [ $((r + f + p)) -eq 0 ]; then break; fi
+            done
+            if [ "$broke" -ne 0 ] || [ "$waiting" -eq 0 ] || [ "$SECONDS" -ge "$deadline" ]; then break; fi
+            sleep 60
+          done
+          echo "Review pass finished: $reviewed reviewed."
+          if [ "$reviewed" -gt 0 ]; then
+            if reminder=$(post '{"nudge": true}'); then echo "Reminder: $reminder"; else echo "::warning::The reminder request failed."; fi
+          fi
+          # Reminders: a draft email, never sent, for writers with questions open for over 7 days.
+          if reminded=$(post '{"remind": true}'); then echo "Reminders: $reminded"; else echo "::warning::The reminder drafting request failed."; fi
+          # Retention: writeups are deleted 30 days after they are handed off. Only handed off ones are touched.
+          dry='${{ github.event.inputs.dry_run }}'
+          if [ "$dry" = "true" ]; then body='{"purge": true}'; else body='{"purge": true, "dryRun": false}'; fi
+          if purged=$(post "$body"); then echo "Retention: $purged"; else echo "::warning::The retention clean-up request failed."; fi
+          if [ "$broke" -ne 0 ]; then exit 1; fi

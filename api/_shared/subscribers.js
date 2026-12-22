@@ -213,18 +213,37 @@ async function releaseRound(issueId) {
   try { await client.upsertEntity({ partitionKey: 'issue', rowKey: String(issueId), roundStartedAt: '' }, 'Merge') } catch (e) { /* the lease expires by itself */ }
 }
 
-async function sentKeys(issueId) {
+/**
+ * The delivery ledger for one issue. A row is written before the email is sent, as
+ * 'sending', and changed to 'sent' once Azure has accepted it. A row that stays
+ * 'sending' means the outcome is not known, so it is never sent again automatically.
+ * Rows written before this had no state and count as sent.
+ */
+async function ledger(issueId) {
   const client = getTable()
   await ensureTable(client)
-  const out = new Set()
+  const sent = new Set(), unconfirmed = new Set()
   const iter = client.listEntities({ queryOptions: { filter: `PartitionKey eq '${ledgerPartition(issueId)}'` } })
-  for await (const ent of iter) out.add(ent.rowKey)
-  return out
+  for await (const ent of iter) (ent.state === 'sending' ? unconfirmed : sent).add(ent.rowKey)
+  return { sent, unconfirmed }
+}
+
+/** Reserve one delivery. Returns false when it is already reserved or sent. */
+async function claimSend(issueId, email) {
+  try {
+    await getTable().createEntity({ partitionKey: ledgerPartition(issueId), rowKey: emailKey(email), state: 'sending' })
+    return true
+  } catch (e) { if (e && e.statusCode === 409) return false; throw e }
+}
+
+/** Undo a reservation for an email that certainly did not go out. */
+async function releaseSend(issueId, email) {
+  await getTable().deleteEntity(ledgerPartition(issueId), emailKey(email))
 }
 
 async function markSent(issueId, email) {
   const client = getTable()
-  await client.upsertEntity({ partitionKey: ledgerPartition(issueId), rowKey: emailKey(email) }, 'Replace')
+  await client.upsertEntity({ partitionKey: ledgerPartition(issueId), rowKey: emailKey(email), state: 'sent' }, 'Replace')
 }
 
 async function listIssues() {
@@ -243,4 +262,4 @@ async function listIssues() {
   return out.sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt)))
 }
 
-module.exports = { upsertPending, setStatus, getSubscriber, recordMembership, listByStatus, verifyToken, confirmLink, unsubscribeLink, emailKey, contentHash, beginIssue, getIssue, acquireRound, releaseRound, updateIssue, sentKeys, markSent, listIssues }
+module.exports = { upsertPending, setStatus, getSubscriber, recordMembership, listByStatus, verifyToken, confirmLink, unsubscribeLink, emailKey, contentHash, beginIssue, getIssue, acquireRound, releaseRound, updateIssue, ledger, claimSend, releaseSend, markSent, listIssues }
