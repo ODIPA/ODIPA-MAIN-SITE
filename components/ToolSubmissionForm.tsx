@@ -323,7 +323,7 @@ export default function ToolSubmissionForm() {
             </Field>
 
             <Field label="Who is this tool for?" required error={errors.audience}>
-              <select value={form.audience} onChange={e => set('audience')(e.target.value)} className={inputCls}>
+              <select aria-label="Who is this tool for?" aria-invalid={!!errors.audience} value={form.audience} onChange={e => set('audience')(e.target.value)} className={inputCls}>
                 <option value="">Select one…</option>
                 {AUDIENCES.map(a => <option key={a}>{a}</option>)}
               </select>
@@ -331,7 +331,7 @@ export default function ToolSubmissionForm() {
             </Field>
 
             <Field label="How do you or your organization earn money from this tool or related products?" required error={errors.earns}>
-              <textarea rows={3} placeholder="For example paid support, a hosted version, or selling data or leads the tool deals with. Write None if there is no income."
+              <textarea rows={3} aria-label="How do you or your organization earn money from this tool or related products?" aria-invalid={!!errors.earns} placeholder="For example paid support, a hosted version, or selling data or leads the tool deals with. Write None if there is no income."
                 value={form.earns} onChange={e => set('earns')(e.target.value)} className={`${inputCls} resize-none`} />
               <p className="text-[11px] text-slate-400 mt-1 font-mono">Reviewers use this to understand the tool. It does not decide the review on its own.</p>
             </Field>
