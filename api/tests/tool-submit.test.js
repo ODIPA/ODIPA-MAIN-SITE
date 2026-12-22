@@ -32,10 +32,34 @@ const good = {
   'Description': 'A tool that does a privacy thing on your own machine without sending anything anywhere.',
   'Privacy Problem': 'People leak secrets to AI agents without a local check. This tool gates calls before they run.',
   'GitHub URL': 'https://github.com/example/tool', 'Language': 'Python', 'Platforms': 'CLI', 'License': 'MIT',
+  'Audience': 'People protecting their own data', 'How the Maker Earns Money': 'None',
   'Contributor Name': 'Jane Smith', 'Contributor Email': 'jane@example.com', 'Agreed to Standards': 'Yes',
 }
 
 ;(async () => {
+  console.log('\naudience and income')
+  await t('a submission with no audience is refused', async () => {
+    sent.length = 0
+    const { Audience, ...rest } = good
+    const r = await post({ ...rest, 'Listing Tier': 'Approved listing' })
+    assert.deepStrictEqual([r.status, /who the tool is for/.test(r.body.error)], [400, true])
+    assert.strictEqual(sent.length, 0)
+  })
+  await t('a submission that skips the income question is refused', async () => {
+    sent.length = 0
+    const r = await post({ ...good, 'How the Maker Earns Money': '', 'Listing Tier': 'Approved listing' })
+    assert.deepStrictEqual([r.status, /earn money/.test(r.body.error)], [400, true])
+    assert.strictEqual(sent.length, 0)
+  })
+  await t('both answers reach the team email', async () => {
+    sent.length = 0
+    const r = await post({ ...good, 'Audience': 'Organizations meeting privacy duties', 'How the Maker Earns Money': 'Paid support plan', 'Listing Tier': 'Approved listing' })
+    assert.strictEqual(r.status, 200)
+    const m = sent.find(x => /Tool Submission/.test(x.subject || '')) || sent[0]
+    const html = JSON.stringify(m)
+    assert(html.includes('Organizations meeting privacy duties') && html.includes('Paid support plan'))
+  })
+
   console.log('\nlisting tier')
   await t('a submission with no tier is refused with a clear message', async () => {
     sent.length = 0

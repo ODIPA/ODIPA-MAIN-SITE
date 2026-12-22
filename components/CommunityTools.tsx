@@ -40,6 +40,9 @@ type Tool = {
   // One plain sentence on what the review covered, shown under the badge when the
   // project is too large for a line-by-line read and the badge should not imply one.
   reviewScope?: string
+  // 'business' marks a tool built mainly for organizations. The card shows a Business
+  // tool tag, per the Tool Listing Policy.
+  audience?: 'business'
 }
 
 // The tool list lives in api/_shared/tools.json, the single source of truth shared with
@@ -94,6 +97,13 @@ function ToolCard({ tool, stars }: { tool: Tool; stars: number }) {
               <span className="font-mono text-[10px] text-gold bg-gold/10 border border-gold/30 px-2 py-0.5 rounded-full flex items-center gap-1">
                 ✦ Featured
               </span>
+            )}
+            {tool.audience === 'business' && (
+              <Link href="/programs/open-source-development"
+                title="Built mainly for organizations. See how ODIPA's business support works."
+                className="font-mono text-[10px] text-navy bg-slate-100 border border-slate-300 px-2 py-0.5 rounded-full no-underline">
+                Business tool
+              </Link>
             )}
             {tool.status === 'needs-help' && (
               <span className="font-mono text-[10px] text-amber-700 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full flex items-center gap-1">
@@ -262,6 +272,15 @@ export default function CommunityTools() {
             <Link href="/get-involved/tool-listing-policy" className="text-blue-brand underline">
               Tool Listing Policy
             </Link>.
+            {ALL_TOOLS.some(t => t.audience === 'business') && (
+              <>
+                {' '}Tools tagged Business tool are built mainly for organizations. ODIPA offers
+                fee-based support to organizations separately from review, through our{' '}
+                <Link href="/programs/open-source-development" className="text-blue-brand underline">
+                  business support page
+                </Link>.
+              </>
+            )}
           </p>
         </div>
         <Link href="#submit-tool"

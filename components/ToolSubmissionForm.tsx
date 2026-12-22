@@ -58,6 +58,8 @@ interface AppFormData {
   description: string
   category: string
   problem: string
+  audience: string
+  earns: string
   // Step 2 — Technical
   github: string
   docs: string
@@ -73,8 +75,11 @@ interface AppFormData {
   agree: boolean
 }
 
+// Mirrors AUDIENCES in api/tool-submit/index.js, keep the two lists the same.
+const AUDIENCES = ['People protecting their own data', 'Organizations meeting privacy duties', 'Both']
+
 const INIT: AppFormData = {
-  name: '', tagline: '', description: '', category: '', problem: '',
+  name: '', tagline: '', description: '', category: '', problem: '', audience: '', earns: '',
   github: '', docs: '', lang: '', platforms: [], license: '',
   authorName: '', authorEmail: '', authorHandle: '', org: '', tier: '', agree: false,
 }
@@ -138,6 +143,8 @@ export default function ToolSubmissionForm() {
       if (!form.description.trim() || form.description.length < 50) e.description = 'Please write at least 50 characters'
       if (!form.category)           e.category = 'Select a category'
       if (!form.problem.trim())     e.problem = 'Describe the privacy problem your tool solves'
+      if (!form.audience)           e.audience = 'Tell us who the tool is for'
+      if (form.earns.trim().length < 3) e.earns = 'Say how you earn money from the tool or related products, or write None'
     }
     if (s === 2) {
       if (!form.github.trim() || !form.github.startsWith('https://github.com/'))
@@ -178,6 +185,8 @@ export default function ToolSubmissionForm() {
           'Description':      form.description,
           'Category':         form.category,
           'Privacy Problem':  form.problem,
+          'Audience':         form.audience,
+          'How the Maker Earns Money': form.earns,
           'GitHub URL':       form.github,
           'Docs URL':         form.docs || '—',
           'Language':         form.lang,
@@ -311,6 +320,20 @@ export default function ToolSubmissionForm() {
             <Field label="Privacy Problem Solved" required error={errors.problem}>
               <textarea rows={3} placeholder="What specific privacy threat or gap does this tool address? Why does it matter?"
                 value={form.problem} onChange={e => set('problem')(e.target.value)} className={`${inputCls} resize-none`} />
+            </Field>
+
+            <Field label="Who is this tool for?" required error={errors.audience}>
+              <select aria-label="Who is this tool for?" aria-invalid={!!errors.audience} value={form.audience} onChange={e => set('audience')(e.target.value)} className={inputCls}>
+                <option value="">Select one…</option>
+                {AUDIENCES.map(a => <option key={a}>{a}</option>)}
+              </select>
+              <p className="text-[11px] text-slate-400 mt-1 font-mono">Tools built mainly for organizations are listed with a Business tool tag.</p>
+            </Field>
+
+            <Field label="How do you or your organization earn money from this tool or related products?" required error={errors.earns}>
+              <textarea rows={3} aria-label="How do you or your organization earn money from this tool or related products?" aria-invalid={!!errors.earns} placeholder="For example paid support, a hosted version, or selling data or leads the tool deals with. Write None if there is no income."
+                value={form.earns} onChange={e => set('earns')(e.target.value)} className={`${inputCls} resize-none`} />
+              <p className="text-[11px] text-slate-400 mt-1 font-mono">Reviewers use this to understand the tool. It does not decide the review on its own.</p>
             </Field>
 
             <div className="flex justify-end pt-2">
