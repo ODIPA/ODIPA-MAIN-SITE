@@ -52,6 +52,12 @@ const TOOLS = [
     tag: 'Weekly',
   },
   {
+    href: '/admin/library',
+    name: 'Library',
+    desc: 'Private documents such as the governance charter. Upload a PDF, share it with everyone who has an odipa.org account and with invited outside readers for a set number of days, and see who opened what. Files are encrypted before they are stored.',
+    tag: 'As needed',
+  },
+  {
     href: '/admin/submit',
     name: 'Submit a Writeup (volunteers)',
     desc: 'Volunteers sign in with their odipa.org Microsoft account to submit a writeup of any type, follow its review status, and send new versions. Second reviewers record their decision here. It gives no access to any other admin tool. Submissions are reviewed in the Submissions Pipeline.',
