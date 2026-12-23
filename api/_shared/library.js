@@ -429,7 +429,9 @@ async function logActivity(action, actor, extra = {}) {
       ip: String(extra.ip || '').slice(0, 64), at: new Date().toISOString(),
     })
   } catch (e) { /* best effort */ }
-  await prune()
+  // Not while answering a code request: only addresses with access log there, so
+  // the extra time could show who has access.
+  if (action !== 'code-sent') await prune()
 }
 
 async function listActivity() {
