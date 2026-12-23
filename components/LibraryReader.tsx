@@ -146,7 +146,7 @@ export default function LibraryReader() {
       </div>
 
       <div className="max-w-3xl mx-auto px-4 py-8">
-        {msg && <p role="status" className={`mb-5 text-sm rounded-lg px-4 py-3 ${msg.kind === 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{msg.text}</p>}
+        {msg && <p role={msg.kind === 'error' ? 'alert' : 'status'} className={`mb-5 text-sm rounded-lg px-4 py-3 ${msg.kind === 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{msg.text}</p>}
 
         {stage === 'loading' && <p className="text-slate-500 text-sm">Loading the library.</p>}
 
