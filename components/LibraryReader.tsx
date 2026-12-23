@@ -201,7 +201,7 @@ export default function LibraryReader() {
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-slate-500 mt-6">Every time a document is opened, ODIPA records who opened it and when.</p>
+            <p className="text-xs text-slate-500 mt-6">When you sign in or open a document, ODIPA records your email address, IP address and the time, and keeps that record for 90 days.</p>
           </div>
         )}
       </div>

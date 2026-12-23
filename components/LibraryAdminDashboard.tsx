@@ -188,7 +188,8 @@ export default function LibraryAdminDashboard() {
 
         {docs && activity.length > 0 && (
           <div className="bg-white rounded-xl border border-slate-200 p-5">
-            <h2 className="font-bold text-navy mb-3">Recent activity</h2>
+            <h2 className="font-bold text-navy mb-1">Recent activity</h2>
+            <p className="text-xs text-slate-500 mb-3">Kept for 90 days.</p>
             <ul className="space-y-1.5 text-sm text-slate-700">
               {activity.map((a, i) => (
                 <li key={i}><span className="text-slate-400">{when(a.at)}</span> {a.actor} {ACTIONS[a.action] || a.action}{a.fileTitle ? ` "${a.fileTitle}"` : ''}</li>

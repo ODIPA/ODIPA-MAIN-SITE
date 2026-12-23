@@ -24,6 +24,9 @@
  *   libraryCode      the latest sign-in code for an email address, as a keyed hash
  *   librarySession   a signed-in outside reader, keyed by a hash of the session token
  *   libraryActivity  who signed in and who opened what, newest first
+ *
+ * Activity is kept for 90 days. Older entries, ended sessions and old sign-in
+ * codes are removed the next time the library is used (see prune).
  */
 const crypto = require('crypto')
 const { TableClient } = require('@azure/data-tables')
@@ -40,6 +43,8 @@ const SESSION_TTL_MS = 2 * 60 * 60 * 1000
 const MAX_OUTSIDE_DAYS = 90
 const MAX_EMAILS = 25
 const ACTIVITY_SHOWN = 200
+const ACTIVITY_KEEP_DAYS = 90
+const PRUNE_EVERY_MS = 60 * 60 * 1000
 
 // ---- Settings and storage --------------------------------------------------
 
@@ -390,6 +395,29 @@ async function endSession(token) {
 
 // ---- Activity -----------------------------------------------------------------
 
+const activityCutoff = now => now - ACTIVITY_KEEP_DAYS * 24 * 60 * 60 * 1000
+let prunedAt = 0
+
+/**
+ * Remove records that are past their use: activity older than 90 days, sessions
+ * that have ended, and sign-in codes untouched for a day. Runs at most once an
+ * hour unless forced, and never throws.
+ */
+async function prune({ force = false, now = Date.now() } = {}) {
+  if (!force && now - prunedAt < PRUNE_EVERY_MS) return
+  prunedAt = now
+  const stale = [
+    [P.activity, r => Date.parse(r.at) < activityCutoff(now)],
+    [P.session, r => Number(r.expiresAt || 0) < now],
+    [P.code, r => now - Math.max(Number(r.sentAt || 0), Number(r.dayStart || 0)) > DAY_MS],
+  ]
+  for (const [partition, isStale] of stale) {
+    try {
+      for (const r of await listRows(partition)) if (isStale(r)) await deleteRow(partition, r.rowKey)
+    } catch (e) { /* best effort, the next run tries again */ }
+  }
+}
+
 /** Record one event. Never throws, so a logging problem never blocks a reader. */
 async function logActivity(action, actor, extra = {}) {
   try {
@@ -401,10 +429,13 @@ async function logActivity(action, actor, extra = {}) {
       ip: String(extra.ip || '').slice(0, 64), at: new Date().toISOString(),
     })
   } catch (e) { /* best effort */ }
+  await prune()
 }
 
 async function listActivity() {
+  const cutoff = activityCutoff(Date.now())
   return (await listRows(P.activity))
+    .filter(r => Date.parse(r.at) >= cutoff)
     .sort((a, b) => String(a.rowKey).localeCompare(String(b.rowKey)))
     .slice(0, ACTIVITY_SHOWN)
     .map(r => ({ action: r.action, actor: r.actor, fileId: r.fileId, fileTitle: r.fileTitle, ip: r.ip, at: r.at }))
@@ -426,7 +457,7 @@ function forAdmin(f, now = Date.now()) {
 }
 
 module.exports = {
-  P, MAX_BYTES, MAX_OUTSIDE_DAYS, CODE_TTL_MS, SESSION_TTL_MS,
+  P, ACTIVITY_KEEP_DAYS, prune, MAX_BYTES, MAX_OUTSIDE_DAYS, CODE_TTL_MS, SESSION_TTL_MS,
   isSetUp, masterKey, encryptFile, decryptFile,
   normEmail, parseEmails, cleanTitle, cleanName, validatePdf, outsideUntil,
   listFiles, getFile, saveFile, addFile, readFile, removeFile,

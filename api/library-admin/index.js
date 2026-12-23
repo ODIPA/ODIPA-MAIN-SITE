@@ -84,6 +84,7 @@ module.exports = async function handler(context, req) {
   try {
     if (req.method === 'GET') {
       if (!L.isSetUp()) return reply(context, 200, { setUp: false, files: [], activity: [] })
+      await L.prune({ force: true })
       const now = Date.now()
       return reply(context, 200, { setUp: true, files: (await L.listFiles()).map(f => L.forAdmin(f, now)), activity: await L.listActivity() })
     }

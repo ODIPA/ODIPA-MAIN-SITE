@@ -221,7 +221,8 @@ test('notify emails each outside reader only when pressed, and delete removes th
   r = await asAdmin({ action: 'notify', id: charterId })
   assert.strictEqual(r.status, 200)
   assert.deepStrictEqual(r.body.sent, ['edgar@example.com'])
-  assert.ok(emails[0].html.includes('https://www.odipa.org/library/'))
+  const link = /<a href="([^"]+)"/.exec(emails[0].html)
+  assert.strictEqual(link && link[1], 'https://www.odipa.org/library/')
   mailFail = true
   r = await asAdmin({ action: 'notify', id: charterId })
   assert.strictEqual(r.status, 502)
@@ -296,6 +297,23 @@ test('changing access without days keeps the current end date', async () => {
   assert.strictEqual(u.status, 200)
   assert.strictEqual(u.body.file.outsideUntil, until)
   await asAdmin({ action: 'delete', id: r.body.file.id })
+})
+
+test('activity older than 90 days, ended sessions and old codes are removed', async () => {
+  const day = 24 * 60 * 60 * 1000
+  const put = (partitionKey, rowKey, fields) => rows.set(`${partitionKey}\u0000${rowKey}`, Object.assign({ partitionKey, rowKey }, fields))
+  const has = (partitionKey, rowKey) => rows.has(`${partitionKey}\u0000${rowKey}`)
+  put('libraryActivity', 'old', { action: 'open', actor: 'old@example.com', at: new Date(Date.now() - 91 * day).toISOString() })
+  put('libraryActivity', 'new', { action: 'open', actor: 'new@example.com', at: new Date(Date.now() - 89 * day).toISOString() })
+  put('librarySession', 'ended', { email: 'old@example.com', expiresAt: Date.now() - 1000 })
+  put('librarySession', 'live', { email: 'new@example.com', expiresAt: Date.now() + 60000 })
+  put('libraryCode', 'stale', { sentAt: Date.now() - 2 * day, dayStart: Date.now() - 2 * day })
+  put('libraryCode', 'fresh', { sentAt: Date.now(), dayStart: Date.now() })
+  assert.ok((await L.listActivity()).every(a => a.actor !== 'old@example.com'), 'never shown once expired')
+  await asAdmin(undefined, 'GET')
+  assert.deepStrictEqual(
+    [has('libraryActivity', 'old'), has('libraryActivity', 'new'), has('librarySession', 'ended'), has('librarySession', 'live'), has('libraryCode', 'stale'), has('libraryCode', 'fresh')],
+    [false, true, false, true, false, true])
 })
 
 ;(async () => {
