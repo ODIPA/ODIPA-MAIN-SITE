@@ -29,9 +29,27 @@ async function ensureTable(client) {
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+/**
+ * Drop what writers and editors often leave on the end of a pasted link, such
+ * as "https://site.org/page;" at the end of a source line. Left on, the site is
+ * asked for a page that does not exist. A closing bracket stays when the link
+ * opens it, and a full stop stays because some addresses end in one.
+ */
+function trimUrl(u) {
+  let url = String(u || '').trim()
+  for (;;) {
+    const last = url.slice(-1)
+    const open = { ')': '(', ']': '[', '}': '{' }[last]
+    const extra = /[;,\u200B-\u200D\u2060\uFEFF]/.test(last) || last === '?' ||
+      (open && url.split(open).length < url.split(last).length)
+    if (!extra) return url
+    url = url.slice(0, -1).trim()
+  }
+}
+
 /** Only plain web links. No javascript:, data: or relative links. */
 function safeUrl(u) {
-  const url = String(u || '').trim()
+  const url = trimUrl(u)
   return /^https:\/\/[^\s<>"']+$/i.test(url) ? url : ''
 }
 

@@ -179,16 +179,16 @@ const piece = {
   // Automatic review: the first request starts the fact check, a later one collects it.
   r = await call(reviewer, 'POST', { key: 'k', body: { limit: 1 } })
   assert.deepStrictEqual([r.body.reviewed, r.body.pending, r.body.failed], [0, [slug], []])
-  assert(modelCalls[0].tools, 'the first try uses web search')
+  assert.deepStrictEqual(modelCalls[0].tools.map(t => t.name), ['web_search', 'web_fetch'], 'the first try can search and open pages')
   modelBusy = true
   r = await call(reviewer, 'POST', { key: 'k', body: { limit: 1 } })
   assert.deepStrictEqual([r.body.pending, modelCalls.length, row(slug).review], [[slug], 1, 'submitted'], 'a running check is left alone')
   modelBusy = false
-  // A failed check is started again without search.
+  // A failed check is started again without page opening.
   modelFail = true
   r = await call(reviewer, 'POST', { key: 'k', body: { limit: 1 } })
   assert.deepStrictEqual([r.body.pending, row(slug).reviewAttempts, modelCalls.length], [[slug], 1, 2])
-  assert(!modelCalls[1].tools, 'the second try goes without search')
+  assert.deepStrictEqual(modelCalls[1].tools.map(t => t.name), ['web_search'], 'the second try only searches')
   modelFail = false
   modelReply = {
     recommendation: 'approve', summary: 'Facts check out.', political: { flag: false, note: '' },
@@ -301,6 +301,25 @@ const piece = {
   const lc = await R.checkLink('https://127.0.0.1.nip.io/x', 1000)
   assert.strictEqual(lc.state, 'unconfirmed')
   assert(/not a public web address/.test(lc.detail))
+  // Punctuation left on the end of a source line is not part of the address.
+  for (const [typed, want] of [['https://a.org/x;', 'https://a.org/x'], ['https://a.org/x/,', 'https://a.org/x/'], ['https://a.org/x/?;', 'https://a.org/x/'], ['https://a.org/x)', 'https://a.org/x'], ['https://a.org/x\u200B', 'https://a.org/x'], ['https://a.org/A_(b)', 'https://a.org/A_(b)'], ['https://a.org/Inc.', 'https://a.org/Inc.'], ['https://a.org/x?q=1', 'https://a.org/x?q=1']]) assert.strictEqual(A.safeUrl(typed), want, typed)
+  assert.deepStrictEqual(R.linksIn({ body: 'See [x](https://a.org/x;).', sources: 'One | https://a.org/x;\nTwo | https://a.org/y/?;' }), ['https://a.org/x', 'https://a.org/y/'])
+
+  // Only a GET may call a page missing, and a doubtful 404 is left for a person.
+  const fake = global.fetch
+  global.fetch = async (u, init) => ({ status: init.method === 'HEAD' ? 404 : 200 })
+  assert.strictEqual((await R.checkLink('https://a.org/head-says-no', 1000)).state, 'ok')
+  global.fetch = async () => ({ status: 404 })
+  assert.strictEqual((await R.checkLink('https://a.org/gone', 1000)).state, 'broken')
+  const doubt = await R.checkLink('https://a.org/gone.', 1000)
+  assert(doubt.state === 'unconfirmed' && /by hand/.test(doubt.detail))
+  global.fetch = fake
+
+  // A claim that could not be opened says check by hand, and the piece is not called approved.
+  const unread = R.compose({ kind: 'article' }, { notes: [], political: [] }, { checked: [], skipped: 0 }, { recommendation: 'approve', claims: [{ claim: 'A', verdict: 'unchecked' }] })
+  assert(/\[check by hand\] A/.test(unread.notes) && /Recommendation: check by hand/.test(unread.notes))
+  assert.strictEqual(unread.recommendation, '')
+
   const dashOnlyTitle = R.reviseText({ title: `T ${String.fromCharCode(0x2014)} t`, summary: '', body: 'See [x](https://e.org/a?utm_source=z).', sources: '' })
   assert(dashOnlyTitle && !/em dash/.test(dashOnlyTitle.revisedChanges), 'dashes outside the body are not claimed as fixed')
 
