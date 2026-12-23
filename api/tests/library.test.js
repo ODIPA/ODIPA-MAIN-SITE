@@ -16,6 +16,7 @@ const { rows } = require('./fake-tables')
 const blobs = new Map()
 const emails = []
 let mailFail = false
+let mailDelay = 0
 const fakeBlobService = {
   getContainerClient: () => ({
     createIfNotExists: async () => {},
@@ -30,7 +31,7 @@ const oL = Module._load
 Module._load = function (req, parent, ...rest) {
   if (req === '@azure/storage-blob') return { BlobServiceClient: { fromConnectionString: () => fakeBlobService } }
   if (/_shared\/mailer$/.test(req)) return {
-    sendHtmlEmail: async m => { if (mailFail) throw new Error('mail down'); emails.push(m) },
+    sendHtmlEmail: async m => { if (mailDelay) await new Promise(r => setTimeout(r, mailDelay)); if (mailFail) throw new Error('mail down'); emails.push(m) },
     respond: (c, status, body) => { c.res = { status, body, headers: {} } },
   }
   return oL.call(this, req, parent, ...rest)
@@ -314,6 +315,22 @@ test('activity older than 90 days, ended sessions and old codes are removed', as
   assert.deepStrictEqual(
     [has('libraryActivity', 'old'), has('libraryActivity', 'new'), has('librarySession', 'ended'), has('librarySession', 'live'), has('libraryCode', 'stale'), has('libraryCode', 'fresh')],
     [false, true, false, true, false, true])
+})
+
+test('a slow send does not slow the answer', async () => {
+  resetRateLimits()
+  await asAdmin({ action: 'upload', title: 'Slow', name: 's.pdf', data: pdf.toString('base64'), emails: 'slow@example.com', days: 2 })
+  process.env.LIBRARY_CODE_MIN_MS = '60'
+  mailDelay = 600
+  emails.length = 0
+  try {
+    const t = Date.now()
+    const r = await call(reader, { body: { action: 'code', email: 'slow@example.com' } })
+    assert.strictEqual(r.status, 200)
+    assert.ok(Date.now() - t < 400, 'answered at the fixed time')
+    await new Promise(done => setTimeout(done, 700))
+    assert.strictEqual(emails.length, 1, 'the email still went out')
+  } finally { process.env.LIBRARY_CODE_MIN_MS = '0'; mailDelay = 0 }
 })
 
 ;(async () => {

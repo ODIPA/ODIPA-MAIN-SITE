@@ -23,8 +23,8 @@ const { volunteerFromRequest } = require('../_shared/volunteerAuth')
 const { checkRateLimit, getClientIp } = require('../_shared/rateLimiter')
 const L = require('../_shared/library')
 
-/** How long every code answer takes at least, in milliseconds. */
-const minCodeMs = () => { const n = Number(process.env.LIBRARY_CODE_MIN_MS); return Number.isFinite(n) && n >= 0 && process.env.LIBRARY_CODE_MIN_MS !== '' && process.env.LIBRARY_CODE_MIN_MS !== undefined ? n : 1500 }
+/** How long every code answer takes, in milliseconds. */
+const minCodeMs = () => { const n = Number(process.env.LIBRARY_CODE_MIN_MS); return Number.isFinite(n) && n >= 0 && process.env.LIBRARY_CODE_MIN_MS !== '' && process.env.LIBRARY_CODE_MIN_MS !== undefined ? n : 5000 }
 
 function reply(context, status, body) {
   respond(context, status, body)
@@ -98,15 +98,15 @@ module.exports = async function handler(context, req) {
     const action = String(b.action || '')
 
     if (action === 'code') {
-      // Every answer takes at least this long, so the time taken does not show whether
-      // the address has access and an email went out.
+      // Every answer goes out after the same wait, so the time taken does not show
+      // whether the address has access and an email went out.
       const started = Date.now()
       const settle = () => new Promise(r => setTimeout(r, Math.max(0, minCodeMs() - (Date.now() - started))))
       if (checkRateLimit(ip, 'library-code', { max: 5, windowMs: 10 * 60 * 1000 }).limited)
         return reply(context, 429, { error: 'Too many requests. Please wait a few minutes and try again.' })
       const email = L.normEmail(b.email)
       if (!email) return reply(context, 400, { error: 'Enter a valid email address.' })
-      try {
+      const work = (async () => {
         if (await L.hasOutsideAccess(email)) {
           const made = await L.newCode(email)
           if (made.code) {
@@ -114,10 +114,12 @@ module.exports = async function handler(context, req) {
             await L.logActivity('code-sent', email, { ip })
           }
         }
-      } catch (e) {
-        context.log.error('library code error:', e.message)
-      }
-      // The same answer, after the same wait, whether or not the address has access.
+      })().catch(e => context.log.error('library code error:', e.message))
+      // Do not wait past the fixed time for a slow send. The message has been handed
+      // to the mail service by then, and only its confirmation is still pending.
+      const wait = minCodeMs()
+      if (wait) await Promise.race([work, new Promise(r => setTimeout(r, wait))])
+      else await work
       await settle()
       return reply(context, 200, { ok: true })
     }
