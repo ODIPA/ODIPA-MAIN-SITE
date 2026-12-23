@@ -1,6 +1,6 @@
 /**
  * /api/portal-me, tells an admin page whether the signed-in person is an admin.
- * The name must not start with "admin": Azure Functions reserves that prefix
+ * The name must not start with "admin": Azure Functions reserves that prefix.
  * It only reports. Every admin endpoint makes its own check (adminAuth.js).
  */
 const { adminAccount } = require('../_shared/adminAuth')
