@@ -16,9 +16,10 @@
  * explicit Approve & send. Auth matches the newsletter dashboard.
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import ToolSubmissionsPanel from './ToolSubmissionsPanel'
 import BoardReviewPanel, { BoardReview } from './BoardReviewPanel'
+import { ADMIN_HEADERS, SIGNED_OUT } from '@/lib/adminSession'
 
 type Inquiry = {
   id: string
@@ -64,7 +65,6 @@ const COLUMN_ACCENT: Record<string, string> = {
 }
 
 export default function InquiriesAdminDashboard() {
-  const [key, setKey] = useState('')
   const [unlocked, setUnlocked] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -76,7 +76,7 @@ export default function InquiriesAdminDashboard() {
   const [dragId, setDragId] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState<string | null>(null)
 
-  const hdrs = () => ({ 'x-admin-key': key.trim() })
+  const hdrs = () => ({ ...ADMIN_HEADERS })
 
   // Volunteer roster statuses by email, so a volunteer card can show and change its status.
   const [roster, setRoster] = useState<Record<string, string>>({})
@@ -109,7 +109,7 @@ export default function InquiriesAdminDashboard() {
     setLoading(true); setError('')
     try {
       const res = await fetch('/api/inquiries?status=acked,drafted,needs-attention,sent,ready-call,meeting', { headers: hdrs() })
-      if (res.status === 401) { setError('Invalid admin key'); setLoading(false); return }
+      if (res.status === 401) { setError(SIGNED_OUT); setLoading(false); return }
       const data = await res.json()
       setItems(data.inquiries || [])
       setUnlocked(true)
@@ -117,6 +117,9 @@ export default function InquiriesAdminDashboard() {
     } catch { setError('Failed to load inquiries') }
     finally { setLoading(false) }
   }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load() }, [])
 
   // Drafts waiting inquiries in small batches. Azure cuts API requests off
   // after 45 seconds, and a full run of 20 model calls can take longer, so ask
@@ -239,7 +242,7 @@ export default function InquiriesAdminDashboard() {
     finally { setBusy(null) }
   }
 
-  // The resume file is private. It is fetched with the admin key and saved from
+  // The resume file is private. It is fetched with the admin sign-in and saved from
   // the browser, so no public link to it ever exists.
   const downloadResume = async (id: string) => {
     setBusy(`resume-${id}`); setNotice('')
@@ -295,14 +298,10 @@ export default function InquiriesAdminDashboard() {
         <div className="bg-white rounded-xl border border-slate-200 p-6 w-full max-w-sm">
           <h1 className="font-bold text-lg text-navy mb-1">Inquiry Pipeline</h1>
           <p className="text-slate-500 text-sm mb-4">Track every inquiry from received to meeting scheduled.</p>
-          <label htmlFor="adminKey" className="font-mono text-[10px] uppercase tracking-[2px] text-slate-400 block mb-1.5">Admin key</label>
-          <input id="adminKey" type="password" value={key} onChange={e => setKey(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && load()}
-            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mb-3" />
           {error && <p className="text-red-600 text-xs mb-3">{error}</p>}
-          <button onClick={load} disabled={loading || !key.trim()}
+          <button onClick={load} disabled={loading}
             className="w-full bg-navy text-white rounded-lg py-2 text-sm font-semibold disabled:opacity-50">
-            {loading ? 'Loading…' : 'Open pipeline'}
+            {loading ? 'Loading…' : 'Try again'}
           </button>
         </div>
       </div>
@@ -469,7 +468,7 @@ export default function InquiriesAdminDashboard() {
             </div>
 
             {open.topic === 'board' && (
-              <BoardReviewPanel key={open.id} inquiryId={open.id} review={open.boardReview || null} adminKey={key}
+              <BoardReviewPanel key={open.id} inquiryId={open.id} review={open.boardReview || null}
                 setNotice={setNotice}
                 onSaved={(review, status) => setItems(prev => prev.map(i => i.id === open.id ? { ...i, boardReview: review, status: status || i.status } : i))} />
             )}

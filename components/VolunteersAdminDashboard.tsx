@@ -4,11 +4,12 @@
  * ODIPA Volunteers Admin Dashboard
  * The volunteer roster. A person is added automatically when they apply, and
  * moves to "Intro call scheduled" when their card is moved to meeting on the
- * inquiry board. Everything else is changed here. The admin key is held in
- * component memory only and sent solely to ODIPA's own API.
+ * inquiry board. Everything else is changed here. Only a signed-in ODIPA
+ * admin can use it (see AdminGate).
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { ADMIN_HEADERS, SIGNED_OUT } from '@/lib/adminSession'
 
 type Volunteer = {
   id: string; email: string; name: string; roles: string; hours: string; status: string
@@ -23,7 +24,6 @@ const TONE: Record<string, string> = {
 }
 
 export default function VolunteersAdminDashboard() {
-  const [key, setKey] = useState('')
   const [rows, setRows] = useState<Volunteer[] | null>(null)
   const [statuses, setStatuses] = useState<Status[]>([])
   const [filter, setFilter] = useState('all')
@@ -34,11 +34,11 @@ export default function VolunteersAdminDashboard() {
   async function call(init?: { body: object }) {
     const res = await fetch('/api/volunteers', {
       method: init ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json', 'x-admin-key': key.trim() },
+      headers: { 'Content-Type': 'application/json', ...ADMIN_HEADERS },
       body: init ? JSON.stringify(init.body) : undefined,
     })
     const data = await res.json().catch(() => ({}))
-    if (res.status === 401) throw new Error('That key was not accepted.')
+    if (res.status === 401) throw new Error(SIGNED_OUT)
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
     return data
   }
@@ -52,6 +52,9 @@ export default function VolunteersAdminDashboard() {
     const d = await call()
     setRows(d.volunteers); setStatuses(d.statuses); setNotes({})
   })
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load() }, [])
 
   const change = (v: Volunteer, body: object, done: string) => run(async () => {
     await call({ body: { id: v.id, ...body } })
@@ -103,17 +106,11 @@ export default function VolunteersAdminDashboard() {
       </div>
 
       <div className="max-w-5xl mx-auto px-6 py-10 space-y-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-wrap items-end gap-3">
-          <div className="flex-1 min-w-[240px]">
-            <label htmlFor="adminKey" className="font-mono text-[10px] uppercase tracking-[2px] text-slate-500 block mb-1.5">Admin key</label>
-            <input id="adminKey" type="password" value={key} onChange={e => setKey(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') load() }} placeholder="Paste NEWSLETTER_ADMIN_KEY" autoComplete="off" className={field} />
-          </div>
-          <button onClick={load} disabled={busy || !key.trim()}
+        <div className="flex flex-wrap items-center gap-4">
+          <button onClick={load} disabled={busy}
             className="font-mono text-[12px] font-semibold bg-gold text-navy px-5 py-2.5 rounded-lg disabled:opacity-40 hover:opacity-90 transition-opacity">
             {rows ? 'Refresh' : 'Load volunteers'}
           </button>
-          <p className="w-full text-[11px] text-slate-500">The key stays in this browser tab&apos;s memory only and is sent solely to ODIPA&apos;s own API.</p>
         </div>
 
         <p role="status" aria-live="polite" className={msg ? 'fixed bottom-4 left-4 right-4 md:left-auto md:max-w-md z-50 text-[13px] bg-navy text-white border border-gold rounded-lg shadow-lg px-4 py-3' : 'sr-only'}>{msg}</p>

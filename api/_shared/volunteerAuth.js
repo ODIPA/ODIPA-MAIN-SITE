@@ -20,8 +20,8 @@
  *   - the account must be on the ODIPA domain (SUBMIT_ALLOWED_DOMAIN, default
  *     odipa.org)
  *
- * A volunteer sign-in never grants anything in the admin portal. The admin
- * tools still check the admin key, and nothing here reads or sets it.
+ * Being a volunteer grants nothing in the admin portal. The admin tools also
+ * require the address to be listed in ADMIN_EMAILS (see adminAuth.js).
  */
 
 /** The decoded principal object, or null. */

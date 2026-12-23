@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import NewsletterAdminDashboard from '@/components/NewsletterAdminDashboard'
+import AdminGate from '@/components/AdminGate'
 
 export const metadata: Metadata = {
   title: 'Newsletter Dashboard',
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function AdminNewsletterPage() {
-  return <NewsletterAdminDashboard />
+  return <AdminGate><NewsletterAdminDashboard /></AdminGate>
 }

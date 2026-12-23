@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import VolunteersAdminDashboard from '@/components/VolunteersAdminDashboard'
+import AdminGate from '@/components/AdminGate'
 
 export const metadata: Metadata = {
   title: 'Volunteers Dashboard',
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function AdminVolunteersPage() {
-  return <VolunteersAdminDashboard />
+  return <AdminGate><VolunteersAdminDashboard /></AdminGate>
 }

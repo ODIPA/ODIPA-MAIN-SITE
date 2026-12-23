@@ -4,11 +4,12 @@
  * ODIPA Subscribers and Members, look up a person and delete them.
  * Works on the same list as the newsletter. A person is a community member when their row is
  * flagged as one. Deleting removes the row for good and writes a log entry that holds no name
- * and no address. The admin key is held in component memory only and is sent solely to ODIPA's
- * own API.
+ * and no address. Only a signed-in ODIPA
+ * admin can use it (see AdminGate).
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { ADMIN_HEADERS, SIGNED_OUT } from '@/lib/adminSession'
 
 type Person = {
   email: string
@@ -48,7 +49,6 @@ function StatusChip({ status }: { status: string }) {
 }
 
 export default function SubscriberAdminDashboard() {
-  const [key, setKey] = useState('')
   const [unlocked, setUnlocked] = useState(false)
   const [q, setQ] = useState('')
   const [membersOnly, setMembersOnly] = useState(false)
@@ -60,7 +60,7 @@ export default function SubscriberAdminDashboard() {
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
-  const headers = () => ({ 'Content-Type': 'application/json', 'x-admin-key': key.trim() })
+  const headers = () => ({ 'Content-Type': 'application/json', ...ADMIN_HEADERS })
 
   async function api(path: string, init?: RequestInit) {
     const res = await fetch(path, { ...init, headers: { ...headers(), ...(init?.headers || {}) } })
@@ -73,7 +73,7 @@ export default function SubscriberAdminDashboard() {
     if (query.trim()) params.set('q', query.trim())
     if (onlyMembers) params.set('members', '1')
     const { res, data } = await api(`/api/subscriber-lookup?${params.toString()}`)
-    if (res.status === 401) { setMsg({ kind: 'error', text: 'That key was not accepted. Check NEWSLETTER_ADMIN_KEY in the Static Web App settings.' }); return false }
+    if (res.status === 401) { setMsg({ kind: 'error', text: SIGNED_OUT }); return false }
     if (!res.ok) { setMsg({ kind: 'error', text: data.error || 'The lookup failed. Confirm the subscriber-lookup function is deployed and try again.' }); return false }
     setFound(data)
     return true
@@ -90,6 +90,9 @@ export default function SubscriberAdminDashboard() {
     if (ok) { setUnlocked(true); await loadDeletions() }
     setBusy('')
   }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { unlock() }, [])
 
   async function search(e?: React.FormEvent) {
     e?.preventDefault()
@@ -137,17 +140,10 @@ export default function SubscriberAdminDashboard() {
 
       <div className="max-w-5xl mx-auto px-4 py-8 space-y-5">
         {!unlocked && (
-          <div className="bg-white rounded-xl border border-slate-200 p-5 max-w-md">
-            <Label htmlFor="adminKey">Admin key</Label>
-            <input id="adminKey" type="password" value={key} onChange={e => setKey(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && key.trim()) unlock() }}
-              placeholder="Paste NEWSLETTER_ADMIN_KEY" autoComplete="off" className={inputCls} />
-            <button type="button" onClick={unlock} disabled={!key.trim() || busy === 'unlock'}
-              className="mt-3 font-mono text-[12px] font-semibold bg-gold text-navy px-5 py-2.5 rounded-lg disabled:opacity-40">
-              {busy === 'unlock' ? 'Opening' : 'Open'}
-            </button>
-            <p className="text-[11px] text-slate-400 mt-2">The key stays in this browser tab's memory only and is sent solely to ODIPA's own API.</p>
-          </div>
+          <button type="button" onClick={unlock} disabled={busy === 'unlock'}
+            className="font-mono text-[12px] font-semibold bg-gold text-navy px-5 py-2.5 rounded-lg disabled:opacity-40">
+            {busy === 'unlock' ? 'Opening' : 'Try again'}
+          </button>
         )}
 
         {msg && (

@@ -2,14 +2,15 @@
 
 /**
  * ODIPA Newsletter Admin Dashboard
- * Stats plus the Monthly Digest composer. The admin key is held in component
- * memory only and sent solely to ODIPA's own API. AI drafts via server side
+ * Stats plus the Monthly Digest composer. Only a signed-in ODIPA
+ * admin can use it (see AdminGate). AI drafts via server side
  * web search, a human reviews every item, and only the send buttons mail
  * anything. Aggregate counts only, no per subscriber telemetry.
  */
 
 import { useState, useEffect } from 'react'
 import SocialPublish, { SocialRecord } from './SocialPublish'
+import { ADMIN_HEADERS } from '@/lib/adminSession'
 
 type Item = { title: string; summary: string; url: string }
 type Issue = { id?: string; subject: string; sent: number; failed: number; sentAt: string; remaining?: number; status?: 'sending' | 'incomplete' | 'complete' | string }
@@ -113,7 +114,6 @@ function SectionEditor({ heading, items, setItems, hint }: {
 }
 
 export default function NewsletterAdminDashboard() {
-  const [key, setKey] = useState('')
   const [stats, setStats] = useState<Stats | null>(null)
   const [state, setState] = useState<'idle' | 'loading' | 'error' | 'unauthorized'>('idle')
 
@@ -149,10 +149,9 @@ export default function NewsletterAdminDashboard() {
   const hasContent = sections.some(s => realItems(s.items).length > 0)
 
   async function load() {
-    if (!key.trim()) return
     setState('loading')
     try {
-      const res = await fetch('/api/newsletter-stats', { headers: { 'x-admin-key': key.trim() } })
+      const res = await fetch('/api/newsletter-stats', { headers: ADMIN_HEADERS })
       if (res.status === 401) { setState('unauthorized'); setStats(null); return }
       if (!res.ok) throw new Error(String(res.status))
       setStats(await res.json())
@@ -160,10 +159,13 @@ export default function NewsletterAdminDashboard() {
     } catch { setState('error'); setStats(null) }
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load() }, [])
+
   async function adminPost(path: string, payload: object) {
     const res = await fetch(path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-admin-key': key.trim() },
+      headers: { 'Content-Type': 'application/json', ...ADMIN_HEADERS },
       body: JSON.stringify(payload),
     })
     const data = await res.json().catch(() => ({}))
@@ -173,7 +175,7 @@ export default function NewsletterAdminDashboard() {
 
   async function adminCall(path: string, init?: { method?: string; body?: object }) {
     if (init?.method === 'POST') return adminPost(path, init.body || {})
-    const res = await fetch(path, { headers: { 'x-admin-key': key.trim() } })
+    const res = await fetch(path, { headers: ADMIN_HEADERS })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
     return data
@@ -323,25 +325,17 @@ export default function NewsletterAdminDashboard() {
 
       <div className="max-w-5xl mx-auto px-6 py-10 space-y-6">
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-wrap items-end gap-3">
-          <div className="flex-1 min-w-[240px]">
-            <label htmlFor="adminKey" className="font-mono text-[10px] uppercase tracking-[2px] text-slate-400 block mb-1.5">Admin key</label>
-            <input id="adminKey" type="password" value={key} onChange={e => setKey(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') load() }}
-              placeholder="Paste NEWSLETTER_ADMIN_KEY" autoComplete="off"
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-gold" />
-          </div>
-          <button onClick={load} disabled={state === 'loading' || !key.trim()}
+        <div className="flex flex-wrap items-center gap-4">
+          <button onClick={load} disabled={state === 'loading'}
             className="font-mono text-[12px] font-semibold bg-gold text-navy px-5 py-2.5 rounded-lg disabled:opacity-40 hover:opacity-90 transition-opacity">
             {state === 'loading' ? 'Loading…' : stats ? 'Refresh' : 'Load stats'}
           </button>
-          <p className="w-full text-[11px] text-slate-400 mt-1">The key stays in this browser tab's memory only and is sent solely to ODIPA's own API.</p>
           <a href="/admin/subscribers" className="w-full text-[12px] text-gold underline">Look up or delete a person</a>
         </div>
 
         {state === 'unauthorized' && (
           <p className="text-[13px] text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-            That key was not accepted. Check the NEWSLETTER_ADMIN_KEY value in the Static Web App settings.
+            You are signed out or not an admin. Reload the page and sign in again.
           </p>
         )}
         {state === 'error' && (
@@ -454,7 +448,7 @@ export default function NewsletterAdminDashboard() {
           </>
         )}
 
-        {key.trim() && (
+        {(
           <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
             <div className="font-mono text-[10px] uppercase tracking-[2px] text-slate-400">Compose Monthly Digest</div>
 

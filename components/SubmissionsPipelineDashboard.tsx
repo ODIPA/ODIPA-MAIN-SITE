@@ -6,13 +6,14 @@
  * Kanban board for writeups volunteers submit at /admin/submit: articles,
  * research briefs, privacy digests, special investigations, annual reports
  * and anything else. Columns are the review stages. Drag a card to move it,
- * or use the buttons in its detail panel. The admin key stays in this tab's
- * memory and goes only to ODIPA's own API. Nothing is published, and nothing
+ * or use the buttons in its detail panel. Only a signed-in ODIPA
+ * admin can use it (see AdminGate). Nothing is published, and nothing
  * is emailed until Send to author is pressed on a drafted email.
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import SubmissionReviewPanel, { Submission, REVIEW_LABELS, downloadReleasePatch } from '@/components/SubmissionReviewPanel'
+import { ADMIN_HEADERS, SIGNED_OUT } from '@/lib/adminSession'
 
 type Row = Submission & { kindLabel?: string; summary?: string; author?: string; body?: string; sources?: string }
 
@@ -31,7 +32,6 @@ const btn = 'font-mono text-[12px] font-semibold px-4 py-2.5 rounded-lg disabled
 const ageDays = (iso?: string) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)) : 0)
 
 export default function SubmissionsPipelineDashboard() {
-  const [key, setKey] = useState('')
   const [rows, setRows] = useState<Row[] | null>(null)
   const [openSlug, setOpenSlug] = useState('')
   const [dragSlug, setDragSlug] = useState<string | null>(null)
@@ -44,11 +44,11 @@ export default function SubmissionsPipelineDashboard() {
   async function call(path: string, init?: { method?: string; body?: object }) {
     const res = await fetch(path, {
       method: init?.method || 'GET',
-      headers: { 'Content-Type': 'application/json', 'x-admin-key': key.trim() },
+      headers: { 'Content-Type': 'application/json', ...ADMIN_HEADERS },
       body: init?.body ? JSON.stringify(init.body) : undefined,
     })
     const data = await res.json().catch(() => ({}))
-    if (res.status === 401) throw new Error('That key was not accepted.')
+    if (res.status === 401) throw new Error(SIGNED_OUT)
     if (!res.ok) throw new Error([data.error, ...(data.problems || [])].filter(Boolean).join(' '))
     return data
   }
@@ -63,6 +63,9 @@ export default function SubmissionsPipelineDashboard() {
     setRows(d.submissions); setKinds(d.kinds || [])
   }
   const load = () => run(refresh)
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load() }, [])
 
   const move = (slug: string, status: string) => run(async () => {
     await call('/api/submissions-admin', { method: 'POST', body: { action: 'set-status', slug, status } })
@@ -106,14 +109,8 @@ export default function SubmissionsPipelineDashboard() {
       </div>
 
       <div className="max-w-[1400px] mx-auto px-4 py-8 space-y-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-wrap items-end gap-3">
-          <div className="flex-1 min-w-[16rem]">
-            <label htmlFor="sp-key" className="font-mono text-[10px] uppercase tracking-[2px] text-slate-500 block mb-1.5">Admin key</label>
-            <input id="sp-key" type="password" value={key} onChange={e => setKey(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') load() }} placeholder="Paste NEWSLETTER_ADMIN_KEY" autoComplete="off" className={field} />
-          </div>
-          <button onClick={load} disabled={busy || !key.trim()} className={`${btn} bg-gold text-navy`}>{rows ? 'Refresh' : 'Load submissions'}</button>
-          <p className="w-full text-[11px] text-slate-500">The key stays in this browser tab's memory only and is sent solely to ODIPA's own API.</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <button onClick={load} disabled={busy} className={`${btn} bg-gold text-navy`}>{rows ? 'Refresh' : 'Load submissions'}</button>
         </div>
 
         <div className={msg ? 'fixed bottom-4 left-4 right-4 md:left-auto md:max-w-md z-50 text-[13px] bg-navy text-white border border-gold rounded-lg shadow-lg px-4 py-3 flex items-start gap-3' : 'sr-only'}>
