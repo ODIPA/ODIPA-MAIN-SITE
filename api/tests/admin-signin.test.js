@@ -4,7 +4,7 @@ process.env.NEWSLETTER_ADMIN_KEY = 'k'
 process.env.AAD_CLIENT_ID = 'test-client'
 process.env.ADMIN_EMAILS = 'boss@odipa.org, Second@odipa.org'
 const { isAdminRequest } = require('../_shared/adminAuth')
-const me = require('../admin-me')
+const me = require('../portal-me')
 
 const principal = (userDetails, identityProvider = 'aad') =>
   Buffer.from(JSON.stringify({ identityProvider, userDetails })).toString('base64')
@@ -38,7 +38,7 @@ async function test(name, fn) {
       try { assert(!isAdminRequest(signedIn('boss@odipa.org'))) } finally { process.env[k] = saved }
     }
   })
-  await test('admin-me reports who may use the admin pages', async () => {
+  await test('portal-me reports who may use the admin pages', async () => {
     const ask = async req => { const c = {}; await me(c, req); return c.res }
     assert.strictEqual((await ask({ headers: {} })).status, 401)
     assert.strictEqual((await ask(signedIn('volunteer@odipa.org'))).status, 403)

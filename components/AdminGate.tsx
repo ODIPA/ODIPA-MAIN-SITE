@@ -17,7 +17,7 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setPath(window.location.pathname)
-    fetch('/api/admin-me', { headers: ADMIN_HEADERS })
+    fetch('/api/portal-me', { headers: ADMIN_HEADERS })
       .then(async res => {
         const data = await res.json().catch(() => ({}))
         if (res.ok && data.email) setState({ view: 'ready', email: data.email })
