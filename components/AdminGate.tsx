@@ -41,22 +41,16 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
   }
   return (
     <div className="bg-cream min-h-screen flex items-center justify-center px-4 pt-24">
-      <div className="bg-white rounded-xl border border-slate-200 p-6 w-full max-w-sm space-y-3" role="status">
+      <div className="bg-white rounded-xl border border-slate-200 p-6 w-full max-w-sm space-y-3">
         <h1 className="font-bold text-lg text-navy">ODIPA Admin</h1>
-        {state.view === 'checking' && <p className="text-sm text-slate-600">Checking your sign-in.</p>}
-        {state.view === 'signin' && (
-          <>
-            <p className="text-sm text-slate-600">Sign in with your odipa.org account.</p>
-            <a className={button} href={`/.auth/login/aad?post_login_redirect_uri=${back}`}>Sign in with ODIPA</a>
-          </>
-        )}
-        {state.view === 'denied' && (
-          <>
-            <p className="text-sm text-slate-600">{state.error || 'This account cannot use the admin tools.'}</p>
-            <a className={button} href={`/.auth/logout?post_logout_redirect_uri=${back}`}>Sign out</a>
-          </>
-        )}
-        {state.view === 'error' && <p className="text-sm text-slate-600">Could not check your sign-in. Reload the page to try again.</p>}
+        <p className="text-sm text-slate-600" role="status">
+          {state.view === 'checking' && 'Checking your sign-in.'}
+          {state.view === 'signin' && 'Sign in with your odipa.org account.'}
+          {state.view === 'denied' && (state.error || 'This account cannot use the admin tools.')}
+          {state.view === 'error' && 'Could not check your sign-in. Reload the page to try again.'}
+        </p>
+        {state.view === 'signin' && <a className={button} href={`/.auth/login/aad?post_login_redirect_uri=${back}`}>Sign in with ODIPA</a>}
+        {state.view === 'denied' && <a className={button} href={`/.auth/logout?post_logout_redirect_uri=${back}`}>Sign out</a>}
       </div>
     </div>
   )
