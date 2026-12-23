@@ -35,6 +35,9 @@ export default function LibraryReader() {
   const [docs, setDocs] = useState<Doc[]>([])
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
+  const [requestId, setRequestId] = useState('')
+  // The request id for each address asked about in this tab.
+  const requestIds = useRef<Record<string, string>>({})
   const [opened, setOpened] = useState<Opened | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
@@ -77,13 +80,16 @@ export default function LibraryReader() {
   }
 
   const requestCode = (e: React.FormEvent) => { e.preventDefault(); run(async () => {
-    await post({ action: 'code', email })
+    const address = email.trim().toLowerCase()
+    const sent = await post({ action: 'code', email, requestId: requestIds.current[address] })
+    requestIds.current[address] = sent.requestId || ''
+    setRequestId(sent.requestId || '')
     setStage('code')
     setMsg({ kind: 'ok', text: 'If this address has access, a 6 digit code is on its way. It works for 10 minutes.' })
   }) }
 
   const verifyCode = (e: React.FormEvent) => { e.preventDefault(); run(async () => {
-    const d = await post({ action: 'verify', email, code })
+    const d = await post({ action: 'verify', email, code, requestId })
     sessionStorage.setItem(TOKEN_KEY, d.token)
     setCode('')
     await load()
