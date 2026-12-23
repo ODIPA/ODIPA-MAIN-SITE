@@ -337,7 +337,7 @@
       "authorHandle": "@limbslayer5",
       "lang": "JavaScript",
       "platform": [
-        "Command Line",
+        "CLI",
         "GitHub Action"
       ],
       "license": "MIT",
