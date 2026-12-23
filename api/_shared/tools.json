@@ -326,6 +326,40 @@
         "JavaScript"
       ],
       "reviewNotes": "Reviewed December 2026 at tag v1.0.3, commit b7921b3, committed by the maker on December 10, 2026. Approval attaches to this tag. The project is run by one independent maintainer and has no stars, forks or outside contributors yet. The README links to a hosted copy of the site and the site offers paid services, and neither is covered by this listing. The security policy file asks for private reports by email and the project includes a self checking source package. Exported files and summary pictures are made on the device but can hold private details once the user saves them."
+    },
+    {
+      "id": "eaa-wcag-action",
+      "name": "EAA WCAG & Consent Checker",
+      "tagline": "A command line and GitHub Action tool that reads a store's page source and lists accessibility, AI disclosure and consent setup problems, built mainly for the organizations that run online shops.",
+      "desc": "A JavaScript tool with no outside packages. You point it at a public web page or a local HTML file, and it runs 18 checks on the page source without running the page. Most checks cover common accessibility problems such as missing image text, unlabelled buttons and links, and missing page language. Two checks look for a consent default that denies tracking and for tracking scripts placed before a consent control, and two look for AI chatbot and AI generated content notices. It writes reports as text, Markdown, JSON, HTML, SARIF, JUnit or a pull request comment. Our source review found that the only network request is the fetch of the page you choose, and that local and private network addresses are blocked unless you allow them. The maker's own 41 tests pass. The checks read static page source only, so a clean result does not prove that a site is accessible or that it respects consent when it runs. Only a few checks cover consent and tracking, and the lists the checks rely on are not complete. The benefit to a shop's visitors depends on the shop owner acting on the results. Some report formats include a link to the maker's website unless the white label option is used. The tool has not had an independent security audit. This approval applies only to commit e43f14d, which the maker released as v1.3.1. EAA Fix Pack, the eaafixpack.com website and services, and the browser extensions were not reviewed and are not part of this listing.",
+      "category": "Consent and Accessibility Scanning",
+      "author": "Alexey Pavlov",
+      "authorHandle": "@limbslayer5",
+      "lang": "JavaScript",
+      "platform": [
+        "CLI",
+        "GitHub Action"
+      ],
+      "license": "MIT",
+      "github": "https://github.com/limbslayer5/eaa-wcag-action",
+      "docs": "https://github.com/limbslayer5/eaa-wcag-action/tree/e43f14d",
+      "stars": 0,
+      "featured": false,
+      "status": "approved",
+      "maintainer": "community",
+      "approvedDate": "2026-12",
+      "reviewedCommit": "e43f14d",
+      "reviewScope": "Review covered the source files at commit e43f14d, the maker's v1.3.1 release, which is a Node.js command line tool and GitHub Action with no outside packages. A search of the source found one outside connection, the fetch of the page the user chooses, with local and private addresses blocked by default, and no analytics, tracking or telemetry code. The maker's 41 tests passed in an isolated session with no credentials. A local scan of a test page was run with outside connections blocked and made none, and it reported the expected accessibility and consent findings. The default Markdown report ended with a link to the maker's website and the white label option removed it. The review was not a line by line read of every file, and the accuracy of every check was not tested. The project has no dependencies and no lockfile, so no dependency audit applied. The browser extensions, the maker's websites, privacy notice and paid services, the packages published on other sites and the Docker, Artifact Hub and Argo files were not reviewed. No independent security audit exists.",
+      "tags": [
+        "accessibility",
+        "consent",
+        "EAA",
+        "WCAG",
+        "GitHub Action",
+        "JavaScript"
+      ],
+      "reviewNotes": "Reviewed December 2026 at commit e43f14d, the release commit for v1.3.1 made by the maker on December 22, 2026. Approval attaches to this commit. After the review the maker's v1.3.1 tag moved to a later commit, 52f4076, which changes only the README, so the approval is pinned to the commit and not to the tag. A floating v1 tag also exists and is not covered. The project is run by one independent maintainer, started on December 12, 2026 and has no stars, forks or outside contributors yet. The repository has a security policy file that asks for private reports by email and through GitHub. The maker confirmed by email on December 22, 2026 that the listing may carry the Business tool tag, may note that some report formats link to the maker's website, and may state that EAA Fix Pack, the eaafixpack.com website and services and the browser extensions are not part of it. The maker also confirmed that only a few of the 18 checks cover consent and tracking and that they read static source only. The maker is an independent sole proprietor and the listing does not review the maker's sites or services.",
+      "audience": "business"
     }
   ],
   "communityProjects": [
