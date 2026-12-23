@@ -369,10 +369,26 @@ async function newCode(email, { ip = '', requestId } = {}) {
   return { code }
 }
 
-/** Add to (or take back from) the wrong code count on one counter row. */
-async function countFail(rowKey, by, now) {
-  const c = counters(await getRow(P.code, rowKey), now)
-  await table().upsertEntity({ partitionKey: P.code, rowKey, dayStart: c.dayStart, dayFails: Math.max(0, c.dayFails + by) }, 'Merge')
+/**
+ * Add to (or take back from) the wrong code count on one counter row, with a
+ * conditional write so that guesses arriving together are each counted. Returns
+ * false, counting nothing, when the count is already at max or the row stays busy.
+ */
+async function countFail(rowKey, by, now, max = Infinity) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await getRow(P.code, rowKey)
+    const c = counters(row, now)
+    if (by > 0 && c.dayFails >= max) return false
+    const next = { partitionKey: P.code, rowKey, dayStart: c.dayStart, dayFails: Math.max(0, c.dayFails + by) }
+    try {
+      if (row) await table().updateEntity(next, 'Merge', { etag: row.etag })
+      else await table().createEntity(next)
+      return true
+    } catch (e) {
+      if (!e || (e.statusCode !== 412 && e.statusCode !== 409 && e.statusCode !== 404)) throw e
+    }
+  }
+  return false
 }
 
 /**
@@ -388,16 +404,15 @@ async function checkCode(email, code, { ip = '', requestId } = {}) {
   const now = Date.now()
   if (!row || !row.codeHash || Number(row.expiresAt || 0) < now || Number(row.tries || 0) >= CODE_MAX_TRIES) return false
   const keys = counterKeys(email, ip)
-  if (counters(await getRow(P.code, keys.own), now).dayFails >= FAILS_PER_DAY) return false
-  if (counters(await getRow(P.code, keys.all), now).dayFails >= ADDRESS_FAILS_PER_DAY) return false
   try {
     await table().updateEntity({ partitionKey: P.code, rowKey, tries: Number(row.tries || 0) + 1 }, 'Merge', { etag: row.etag })
   } catch (e) {
     if (e && (e.statusCode === 412 || e.statusCode === 404)) return false // someone else used this try
     throw e
   }
-  await countFail(keys.own, 1, now)
-  await countFail(keys.all, 1, now)
+  // Count the failure before comparing, and refuse the try once a limit is reached.
+  if (!(await countFail(keys.own, 1, now, FAILS_PER_DAY))) return false
+  if (!(await countFail(keys.all, 1, now, ADDRESS_FAILS_PER_DAY))) return false
   const given = Buffer.from(keyedHash(`code:${email}:${String(code || '').trim()}`))
   const want = Buffer.from(String(row.codeHash || ''))
   const ok = given.length === want.length && crypto.timingSafeEqual(given, want)
@@ -503,6 +518,6 @@ module.exports = {
   isSetUp, masterKey, encryptFile, decryptFile,
   normEmail, parseEmails, cleanTitle, cleanName, validatePdf, outsideUntil,
   listFiles, getFile, saveFile, addFile, readFile, removeFile,
-  canRead, hasOutsideAccess, sourceOf, newRequestId, newCode, checkCode, newSession, sessionEmail, endSession,
+  canRead, hasOutsideAccess, sourceOf, requestIdOk, newRequestId, newCode, checkCode, newSession, sessionEmail, endSession,
   logActivity, listActivity, forReader, forAdmin,
 }

@@ -10,7 +10,7 @@
  * Someone can be both. Then they see what either sign-in allows.
  *
  *   GET                              the documents this reader may open
- *   POST { action: 'code', email }   send a 6 digit code, only if the address has access.
+ *   POST { action: 'code', email, requestId? }   send a 6 digit code, only if the address has access.
  *                                    The answer is the same either way, so the form never
  *                                    reveals who has access. It returns a request id.
  *   POST { action: 'verify', email, code, requestId }   a session token for 2 hours
@@ -106,7 +106,8 @@ module.exports = async function handler(context, req) {
         return reply(context, 429, { error: 'Too many requests. Please wait a few minutes and try again.' })
       const email = L.normEmail(b.email)
       if (!email) return reply(context, 400, { error: 'Enter a valid email address.' })
-      const requestId = L.newRequestId()
+      // The page sends its earlier id when asking again, so a code already sent stays usable.
+      const requestId = L.requestIdOk(b.requestId) ? b.requestId : L.newRequestId()
       const work = (async () => {
         if (await L.hasOutsideAccess(email)) {
           const made = await L.newCode(email, { ip, requestId })

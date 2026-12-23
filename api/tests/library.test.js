@@ -301,6 +301,38 @@ test('codes are limited per source, with a higher ceiling for the address', asyn
   assert.strictEqual(L.sourceOf('[2001:db8::1]:443'), '2001:db8::1')
 })
 
+test('asking again inside a minute keeps the code already sent working', async () => {
+  resetRateLimits()
+  clearCodes()
+  const email = 'again@example.com'
+  await asAdmin({ action: 'upload', title: 'Again', name: 'g.pdf', data: pdf.toString('base64'), emails: email, days: 2 })
+  const headers = { 'x-forwarded-for': '203.0.113.20' }
+  emails.length = 0
+  const first = await call(reader, { body: { action: 'code', email }, headers })
+  const code = /(\d{6})/.exec(emails[0].subject)[1]
+  const second = await call(reader, { body: { action: 'code', email, requestId: first.body.requestId }, headers })
+  assert.strictEqual(second.body.requestId, first.body.requestId)
+  assert.strictEqual(emails.length, 1)
+  assert.strictEqual(await verify(email, code, second.body.requestId, '203.0.113.20'), 200)
+})
+
+test('parallel guesses across many requests stay within the daily limit', async () => {
+  clearCodes()
+  const email = 'many@example.com'
+  const made = []
+  for (let i = 0; i < 4; i++) {
+    const requestId = L.newRequestId()
+    await L.newCode(email, { ip: '192.0.2.50', requestId })
+    made.push(requestId)
+    for (const [k, v] of rows) if (k.startsWith('libraryCode')) v.sentAt = 0
+  }
+  const guesses = []
+  for (const requestId of made) for (let i = 0; i < 5; i++) guesses.push(L.checkCode(email, 'nope', { ip: '192.0.2.50', requestId }))
+  await Promise.all(guesses)
+  const counted = [...rows.values()].filter(v => v.partitionKey === 'libraryCode').map(v => Number(v.dayFails || 0))
+  assert.ok(Math.max(...counted) <= 15, `counted ${Math.max(...counted)}`)
+})
+
 test('every code answer takes the same minimum time', async () => {
   process.env.LIBRARY_CODE_MIN_MS = '80'
   try {
