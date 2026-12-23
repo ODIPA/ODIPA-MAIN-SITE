@@ -8,8 +8,8 @@ export const metadata: Metadata = {
 
 /**
  * ODIPA Admin landing page. One place that lists every admin tool so none
- * of the URLs need remembering. Each tool still enforces its own admin-key
- * gate, this page is links only and holds no data.
+ * of the URLs need remembering. Each tool still checks the signed-in admin
+ * itself, this page is links only and holds no data.
  *
  * When a new admin tool ships, add a card here in the same commit.
  */
@@ -71,7 +71,7 @@ export default function AdminLandingPage() {
       <div className="bg-navy">
         <div className="max-w-4xl mx-auto px-4 pt-28 pb-8">
           <h1 className="font-bold text-xl text-white">ODIPA Admin</h1>
-          <p className="text-slate-300 text-sm">Every internal tool in one place. Each tool asks for the admin key itself.</p>
+          <p className="text-slate-300 text-sm">Every internal tool in one place. Sign in once with your odipa.org account.</p>
         </div>
       </div>
 

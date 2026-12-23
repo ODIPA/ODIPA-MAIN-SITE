@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import InquiriesAdminDashboard from '@/components/InquiriesAdminDashboard'
+import AdminGate from '@/components/AdminGate'
 
 export const metadata: Metadata = {
   title: 'Inquiry Inbox',
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function AdminInquiriesPage() {
-  return <InquiriesAdminDashboard />
+  return <AdminGate><InquiriesAdminDashboard /></AdminGate>
 }

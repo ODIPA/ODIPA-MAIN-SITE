@@ -2,17 +2,18 @@
 
 /**
  * ODIPA Articles Admin Dashboard
- * Draft, preview, publish and email ad hoc articles. The admin key is held in
- * component memory only and sent solely to ODIPA's own API. Nothing is public
+ * Draft, preview, publish and email ad hoc articles. Only a signed-in ODIPA
+ * admin can use it (see AdminGate). Nothing is public
  * until Publish, nothing is emailed until a send button is pressed, and nothing
  * is posted to social media until a post button is pressed.
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import ArticleBody, { Block } from '@/components/ArticleBody'
 import CommentModerationPanel from '@/components/CommentModerationPanel'
 import SocialPublish, { SocialRecord } from '@/components/SocialPublish'
 import { STARTER_ARTICLE, ID_CHECK_ARTICLE, PHISHING_ARTICLE } from '@/data/articles-starter'
+import { ADMIN_HEADERS, SIGNED_OUT } from '@/lib/adminSession'
 
 type Row = {
   slug: string; title: string; summary: string; author: string; body: string; sources: string
@@ -26,7 +27,6 @@ const blank = { slug: '', title: '', summary: '', author: '', body: '', sources:
 const fmt = (iso: string) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 
 export default function ArticlesAdminDashboard() {
-  const [key, setKey] = useState('')
   const [rows, setRows] = useState<Row[] | null>(null)
   const [form, setForm] = useState(blank)
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -43,11 +43,11 @@ export default function ArticlesAdminDashboard() {
   async function call(path: string, init?: { method?: string; body?: object }) {
     const res = await fetch(path, {
       method: init?.method || 'GET',
-      headers: { 'Content-Type': 'application/json', 'x-admin-key': key.trim() },
+      headers: { 'Content-Type': 'application/json', ...ADMIN_HEADERS },
       body: init?.body ? JSON.stringify(init.body) : undefined,
     })
     const data = await res.json().catch(() => ({}))
-    if (res.status === 401) throw new Error('That key was not accepted.')
+    if (res.status === 401) throw new Error(SIGNED_OUT)
     if (!res.ok) throw new Error([data.error, ...(data.problems || [])].filter(Boolean).join(' '))
     return data
   }
@@ -62,6 +62,9 @@ export default function ArticlesAdminDashboard() {
     setRows(d.articles)
     return d.articles as Row[]
   })
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load() }, [])
 
   const open = (r: Row) => {
     setPosts(r.postLinkedin && r.postShort ? { linkedin: r.postLinkedin, short: r.postShort, published: r.status === 'published' } : null)
@@ -165,14 +168,8 @@ export default function ArticlesAdminDashboard() {
       </div>
 
       <div className="max-w-5xl mx-auto px-6 py-10 space-y-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-wrap items-end gap-3">
-          <div className="flex-1 min-w-[240px]">
-            <label htmlFor="adminKey" className={label}>Admin key</label>
-            <input id="adminKey" type="password" value={key} onChange={e => setKey(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') load() }} placeholder="Paste NEWSLETTER_ADMIN_KEY" autoComplete="off" className={field} />
-          </div>
-          <button onClick={load} disabled={busy || !key.trim()} className={`${btn} bg-gold text-navy`}>{rows ? 'Refresh' : 'Load articles'}</button>
-          <p className="w-full text-[11px] text-slate-500">The key stays in this browser tab's memory only and is sent solely to ODIPA's own API.</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <button onClick={load} disabled={busy} className={`${btn} bg-gold text-navy`}>{rows ? 'Refresh' : 'Load articles'}</button>
         </div>
 
         {/* The message sits in a fixed bar so it is visible wherever the button that caused it is on the page. */}

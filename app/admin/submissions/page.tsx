@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import SubmissionsPipelineDashboard from '@/components/SubmissionsPipelineDashboard'
+import AdminGate from '@/components/AdminGate'
 
 export const metadata: Metadata = {
   title: 'Submissions Pipeline',
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function AdminSubmissionsPage() {
-  return <SubmissionsPipelineDashboard />
+  return <AdminGate><SubmissionsPipelineDashboard /></AdminGate>
 }

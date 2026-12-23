@@ -3,11 +3,12 @@
 /**
  * ODIPA Library admin. Upload a PDF, choose who can read it, change or end that
  * access, and see who signed in and what they opened. The file is encrypted on the
- * server before it is stored. The admin key is held in component memory only and
- * sent solely to ODIPA's own API.
+ * server before it is stored. Only a signed-in ODIPA
+ * admin can use it (see AdminGate).
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { ADMIN_HEADERS, SIGNED_OUT } from '@/lib/adminSession'
 
 type Doc = {
   id: string; title: string; filename: string; size: number; allowVolunteers: boolean; allowedEmails: string[]
@@ -26,7 +27,6 @@ const ACTIONS: Record<string, string> = {
 }
 
 export default function LibraryAdminDashboard() {
-  const [key, setKey] = useState('')
   const [docs, setDocs] = useState<Doc[] | null>(null)
   const [activity, setActivity] = useState<Activity[]>([])
   const [setUp, setSetUp] = useState(true)
@@ -44,11 +44,11 @@ export default function LibraryAdminDashboard() {
   async function call(body?: object) {
     const res = await fetch(API, {
       method: body ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json', 'x-admin-key': key.trim() },
+      headers: { 'Content-Type': 'application/json', ...ADMIN_HEADERS },
       body: body ? JSON.stringify(body) : undefined,
     })
     const data = await res.json().catch(() => ({}))
-    if (res.status === 401) throw new Error('That key was not accepted.')
+    if (res.status === 401) throw new Error(SIGNED_OUT)
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
     return data
   }
@@ -64,6 +64,9 @@ export default function LibraryAdminDashboard() {
   }
 
   const load = () => run(refresh)
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load() }, [])
 
   const upload = (e: React.FormEvent) => { e.preventDefault(); run(async () => {
     if (!file) throw new Error('Choose a PDF file.')
@@ -110,13 +113,7 @@ export default function LibraryAdminDashboard() {
       </div>
 
       <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
-        <div>
-        <label htmlFor="libAdminKey" className={label}>Admin key</label>
-        <div className="flex gap-2">
-          <input id="libAdminKey" type="password" autoComplete="off" placeholder="Admin key" value={key} onChange={e => setKey(e.target.value)} className={field} />
-          <button disabled={busy || !key} onClick={load} className={`${btn} bg-navy text-white`}>Load</button>
-        </div>
-        </div>
+        <button disabled={busy} onClick={load} className={`${btn} bg-navy text-white`}>Refresh</button>
 
         {msg && <p role="status" className="text-sm bg-white border border-slate-200 rounded-lg px-4 py-3 text-slate-700">{msg}</p>}
 

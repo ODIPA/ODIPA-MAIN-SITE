@@ -41,7 +41,7 @@ module.exports = async function handler(context, req) {
   try {
     const admin = isAdminRequest(req)
     // Any request carrying a key, or asking for everything, is never cached, so a cached public copy can't be served to the editor.
-    const privateRequest = Object.keys(req.headers || {}).some(h => h.toLowerCase() === 'x-admin-key') || !!(req.query && req.query.all)
+    const privateRequest = Object.keys(req.headers || {}).some(h => ['x-admin-key', 'x-admin-session'].includes(h.toLowerCase())) || !!(req.query && req.query.all)
     const publicCache = privateRequest ? 'no-store' : 'public, max-age=60'
 
     if (req.method === 'GET') {

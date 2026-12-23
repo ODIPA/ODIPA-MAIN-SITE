@@ -11,6 +11,7 @@
  */
 
 import { useState } from 'react'
+import { ADMIN_HEADERS } from '@/lib/adminSession'
 
 export type BoardReview = {
   checks: Record<string, string>
@@ -57,12 +58,11 @@ const ANSWER_TONE: Record<string, string> = {
 type Props = {
   inquiryId: string
   review: BoardReview | null
-  adminKey: string
   onSaved: (review: BoardReview, status: string) => void
   setNotice: (msg: string) => void
 }
 
-export default function BoardReviewPanel({ inquiryId, review, adminKey, onSaved, setNotice }: Props) {
+export default function BoardReviewPanel({ inquiryId, review, onSaved, setNotice }: Props) {
   const [checks, setChecks] = useState<Record<string, string>>(review?.checks || {})
   const [checkNotes, setCheckNotes] = useState<Record<string, string>>(review?.checkNotes || {})
   const [notes, setNotes] = useState(review?.notes || '')
@@ -77,7 +77,7 @@ export default function BoardReviewPanel({ inquiryId, review, adminKey, onSaved,
       const body = { id: inquiryId, action: 'board-review', review: { checks, checkNotes, notes, decision } }
       const res = await fetch('/api/inquiries-act', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey.trim() },
+        headers: { 'Content-Type': 'application/json', ...ADMIN_HEADERS },
         body: JSON.stringify(body),
       })
       const data = await res.json().catch(() => ({}))

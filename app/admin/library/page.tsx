@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import LibraryAdminDashboard from '@/components/LibraryAdminDashboard'
+import AdminGate from '@/components/AdminGate'
 
 export const metadata: Metadata = {
   title: 'Library',
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function AdminLibraryPage() {
-  return <LibraryAdminDashboard />
+  return <AdminGate><LibraryAdminDashboard /></AdminGate>
 }
