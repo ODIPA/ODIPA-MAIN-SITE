@@ -21,7 +21,8 @@
  *
  * Records, all in the shared table in their own partitions
  *   libraryFile      one row per document: title, file name, who can read it, until when
- *   libraryCode      the latest sign-in code for an email address, as a keyed hash
+ *   libraryCode      sign-in codes as keyed hashes, one per request, and the counters
+ *                    that limit how many can be asked for and guessed
  *   librarySession   a signed-in outside reader, keyed by a hash of the session token
  *   libraryActivity  who signed in and who opened what, newest first
  *
@@ -311,6 +312,10 @@ const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 const CODES_PER_HOUR = 5
 const FAILS_PER_DAY = 15
+// Ceilings for an address across every source, so changing source does not allow
+// unlimited emails or guesses. One source cannot reach them on its own.
+const ADDRESS_CODES_PER_HOUR = 20
+const ADDRESS_FAILS_PER_DAY = 60
 
 /** The counters that carry over from one code to the next for an address. */
 function counters(row, now) {
@@ -323,51 +328,86 @@ function counters(row, now) {
   }
 }
 
-/**
- * Make a new code for this address. Returns { code }, or { wait: true } inside the
- * one minute resend gap, after 5 codes in an hour, or after 15 wrong codes in a day.
- */
-async function newCode(email) {
-  const rowKey = keyedHash(`addr:${email}`)
-  const now = Date.now()
-  const old = await getRow(P.code, rowKey)
-  const c = counters(old, now)
-  if (old && now - Number(old.sentAt || 0) < CODE_RESEND_MS) return { wait: true }
-  if (c.hourCount >= CODES_PER_HOUR || c.dayFails >= FAILS_PER_DAY) return { wait: true }
-  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0')
-  await putRow(P.code, rowKey, Object.assign(c, {
-    codeHash: keyedHash(`code:${email}:${code}`), sentAt: now, expiresAt: now + CODE_TTL_MS, tries: 0, hourCount: c.hourCount + 1,
-  }))
-  return { code }
+/** The client address without its port, which can differ on every connection. */
+function sourceOf(ip) {
+  const s = String(ip || '').trim()
+  const bracketed = /^\[([^\]]+)\]/.exec(s)
+  if (bracketed) return bracketed[1]
+  return /^[0-9.]+:\d+$/.test(s) ? s.split(':')[0] : s
+}
+
+const requestIdOk = id => /^[a-f0-9]{32}$/.test(String(id || ''))
+const newRequestId = () => crypto.randomBytes(16).toString('hex')
+
+/** The two counter rows for a request: this source asking for this address, and the address overall. */
+function counterKeys(email, ip) {
+  return { own: keyedHash(`from:${email}:${sourceOf(ip)}`), all: keyedHash(`addr:${email}`) }
 }
 
 /**
- * Check a code. A code works once, five wrong tries end it, and fifteen wrong
- * tries in a day lock the address for the day. Each try is counted with a
- * conditional write before the code is compared, so requests sent at the same
- * time cannot share one try.
+ * Make a new code for this address, tied to the request id the asker was given.
+ * Limits are counted per address and source, so one person cannot use up another
+ * reader's codes or tries. Returns { code }, or { wait: true } inside the one
+ * minute resend gap, after 5 codes in an hour, or after 15 wrong codes in a day.
  */
-async function checkCode(email, code) {
-  const rowKey = keyedHash(`addr:${email}`)
+async function newCode(email, { ip = '', requestId } = {}) {
+  if (!requestIdOk(requestId)) throw new Error('A request id is needed.')
+  const keys = counterKeys(email, ip)
+  const now = Date.now()
+  const [own, all] = [await getRow(P.code, keys.own), await getRow(P.code, keys.all)]
+  const c = counters(own, now)
+  const a = counters(all, now)
+  if (own && now - Number(own.sentAt || 0) < CODE_RESEND_MS) return { wait: true }
+  if (c.hourCount >= CODES_PER_HOUR || c.dayFails >= FAILS_PER_DAY) return { wait: true }
+  if (a.hourCount >= ADDRESS_CODES_PER_HOUR || a.dayFails >= ADDRESS_FAILS_PER_DAY) return { wait: true }
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0')
+  await putRow(P.code, keys.own, Object.assign(c, { sentAt: now, hourCount: c.hourCount + 1 }))
+  await putRow(P.code, keys.all, Object.assign(a, { sentAt: now, hourCount: a.hourCount + 1 }))
+  await putRow(P.code, keyedHash(`request:${email}:${requestId}`), {
+    codeHash: keyedHash(`code:${email}:${code}`), sentAt: now, expiresAt: now + CODE_TTL_MS, tries: 0,
+  })
+  return { code }
+}
+
+/** Add to (or take back from) the wrong code count on one counter row. */
+async function countFail(rowKey, by, now) {
+  const c = counters(await getRow(P.code, rowKey), now)
+  await table().upsertEntity({ partitionKey: P.code, rowKey, dayStart: c.dayStart, dayFails: Math.max(0, c.dayFails + by) }, 'Merge')
+}
+
+/**
+ * Check a code. It only works with the request id it was made for, works once,
+ * and five wrong tries end it. Each try is counted with a conditional write
+ * before the code is compared, so requests sent at the same time cannot share
+ * one try. Without a matching request nothing is counted against anyone.
+ */
+async function checkCode(email, code, { ip = '', requestId } = {}) {
+  if (!requestIdOk(requestId)) return false
+  const rowKey = keyedHash(`request:${email}:${requestId}`)
   const row = await getRow(P.code, rowKey)
   const now = Date.now()
   if (!row || !row.codeHash || Number(row.expiresAt || 0) < now || Number(row.tries || 0) >= CODE_MAX_TRIES) return false
-  const c = counters(row, now)
-  if (c.dayFails >= FAILS_PER_DAY) return false
+  const keys = counterKeys(email, ip)
+  if (counters(await getRow(P.code, keys.own), now).dayFails >= FAILS_PER_DAY) return false
+  if (counters(await getRow(P.code, keys.all), now).dayFails >= ADDRESS_FAILS_PER_DAY) return false
   try {
-    await table().updateEntity({ partitionKey: P.code, rowKey, tries: Number(row.tries || 0) + 1, dayStart: c.dayStart, dayFails: c.dayFails + 1 }, 'Merge', { etag: row.etag })
+    await table().updateEntity({ partitionKey: P.code, rowKey, tries: Number(row.tries || 0) + 1 }, 'Merge', { etag: row.etag })
   } catch (e) {
-    if (e && (e.statusCode === 412 || e.statusCode === 404)) return false // someone else used this try, or the code was replaced
+    if (e && (e.statusCode === 412 || e.statusCode === 404)) return false // someone else used this try
     throw e
   }
+  await countFail(keys.own, 1, now)
+  await countFail(keys.all, 1, now)
   const given = Buffer.from(keyedHash(`code:${email}:${String(code || '').trim()}`))
   const want = Buffer.from(String(row.codeHash || ''))
   const ok = given.length === want.length && crypto.timingSafeEqual(given, want)
   if (ok) {
-    // Spend the code, and give back the failure counted above. Keep the row so the hourly cap still holds.
+    // Spend the code, and give back the failure counted above.
     try {
-      await table().updateEntity({ partitionKey: P.code, rowKey, codeHash: '', expiresAt: 0, dayFails: c.dayFails }, 'Merge')
+      await table().updateEntity({ partitionKey: P.code, rowKey, codeHash: '', expiresAt: 0 }, 'Merge')
     } catch (e) { if (!notFound(e)) throw e }
+    await countFail(keys.own, -1, now)
+    await countFail(keys.all, -1, now)
   }
   return ok
 }
@@ -463,6 +503,6 @@ module.exports = {
   isSetUp, masterKey, encryptFile, decryptFile,
   normEmail, parseEmails, cleanTitle, cleanName, validatePdf, outsideUntil,
   listFiles, getFile, saveFile, addFile, readFile, removeFile,
-  canRead, hasOutsideAccess, newCode, checkCode, newSession, sessionEmail, endSession,
+  canRead, hasOutsideAccess, sourceOf, newRequestId, newCode, checkCode, newSession, sessionEmail, endSession,
   logActivity, listActivity, forReader, forAdmin,
 }

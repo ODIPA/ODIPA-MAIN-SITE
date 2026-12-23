@@ -247,9 +247,10 @@ export default function PrivacyPolicy() {
               Plausible, is cookieless.
             </p>
             <p>
-              The one exception is the volunteer sign-in page. When a volunteer signs in, Microsoft
-              Azure sets a sign-in cookie that keeps them signed in. It is used only for sign-in, is
-              not used for tracking, and is not set for anyone else.
+              The one exception is signing in with an odipa.org account, on the volunteer sign-in
+              page or in the ODIPA Library. When you do, Microsoft Azure sets a sign-in cookie that
+              keeps you signed in. It is used only for sign-in, is not used for tracking, and is not
+              set for anyone else.
             </p>
             <p>
               We do not need to store anything in your browser for you to read this Site. If you

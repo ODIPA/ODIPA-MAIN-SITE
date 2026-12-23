@@ -12,8 +12,8 @@
  *   GET                              the documents this reader may open
  *   POST { action: 'code', email }   send a 6 digit code, only if the address has access.
  *                                    The answer is the same either way, so the form never
- *                                    reveals who has access.
- *   POST { action: 'verify', email, code }   a session token for 2 hours
+ *                                    reveals who has access. It returns a request id.
+ *   POST { action: 'verify', email, code, requestId }   a session token for 2 hours
  *   POST { action: 'open', id }      the document, decrypted, as base64, plus the reader's
  *                                    email for the watermark. Every open is logged.
  *   POST { action: 'signout' }       ends the code session
@@ -106,9 +106,10 @@ module.exports = async function handler(context, req) {
         return reply(context, 429, { error: 'Too many requests. Please wait a few minutes and try again.' })
       const email = L.normEmail(b.email)
       if (!email) return reply(context, 400, { error: 'Enter a valid email address.' })
+      const requestId = L.newRequestId()
       const work = (async () => {
         if (await L.hasOutsideAccess(email)) {
-          const made = await L.newCode(email)
+          const made = await L.newCode(email, { ip, requestId })
           if (made.code) {
             await sendCode(email, made.code)
             await L.logActivity('code-sent', email, { ip })
@@ -121,7 +122,7 @@ module.exports = async function handler(context, req) {
       if (wait) await Promise.race([work, new Promise(r => setTimeout(r, wait))])
       else await work
       await settle()
-      return reply(context, 200, { ok: true })
+      return reply(context, 200, { ok: true, requestId })
     }
 
     if (action === 'verify') {
@@ -130,7 +131,7 @@ module.exports = async function handler(context, req) {
       const email = L.normEmail(b.email)
       const code = String(b.code || '').replace(/\s+/g, '')
       if (!email || !/^\d{6}$/.test(code)) return reply(context, 400, { error: 'Enter the 6 digit code from your email.' })
-      const ok = await L.checkCode(email, code)
+      const ok = await L.checkCode(email, code, { ip, requestId: String(b.requestId || '') })
       // Access can end between the code and the sign-in, so check it again.
       if (!ok || !(await L.hasOutsideAccess(email))) {
         await L.logActivity('signin-failed', email, { ip })

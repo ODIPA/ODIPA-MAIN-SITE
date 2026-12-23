@@ -130,11 +130,11 @@ test('other sign-ins are not volunteers', async () => {
 
 async function signIn(email) {
   emails.length = 0
-  await call(reader, { body: { action: 'code', email } })
+  const sent = await call(reader, { body: { action: 'code', email } })
   const mail = emails.find(m => m.to === email)
   if (!mail) return ''
   const code = /(\d{6})/.exec(mail.subject)[1]
-  const r = await call(reader, { body: { action: 'verify', email, code } })
+  const r = await call(reader, { body: { action: 'verify', email, code, requestId: sent.body.requestId } })
   return r.body.token || ''
 }
 
@@ -159,32 +159,56 @@ test('an address without access gets the same answer and no email', async () => 
   emails.length = 0
   const r = await call(reader, { body: { action: 'code', email: 'stranger@example.com' } })
   assert.strictEqual(r.status, 200)
-  assert.deepStrictEqual(r.body, { ok: true })
+  assert.deepStrictEqual(Object.keys(r.body), ['ok', 'requestId'])
   assert.strictEqual(emails.length, 0)
 })
 
+const clearCodes = () => { for (const k of [...rows.keys()]) if (k.startsWith('libraryCode')) rows.delete(k) }
+async function askCode(email, ip) {
+  emails.length = 0
+  const r = await call(reader, { body: { action: 'code', email }, headers: ip ? { 'x-forwarded-for': ip } : {} })
+  return { requestId: r.body.requestId, code: emails.length ? /(\d{6})/.exec(emails[0].subject)[1] : '' }
+}
+const verify = async (email, code, requestId, ip) =>
+  (await call(reader, { body: { action: 'verify', email, code, requestId }, headers: ip ? { 'x-forwarded-for': ip } : {} })).status
+const not = code => (code === '000000' ? '111111' : '000000')
+
 test('a code works once, and five wrong tries end it', async () => {
   resetRateLimits()
-  emails.length = 0
-  for (const k of [...rows.keys()]) if (k.startsWith('libraryCode')) rows.delete(k)
-  await call(reader, { body: { action: 'code', email: 'edgar@example.com' } })
-  const code = /(\d{6})/.exec(emails[0].subject)[1]
-  const wrong = code === '000000' ? '111111' : '000000'
-  for (let i = 0; i < 5; i++) assert.strictEqual((await call(reader, { body: { action: 'verify', email: 'edgar@example.com', code: wrong } })).status, 400)
-  assert.strictEqual((await call(reader, { body: { action: 'verify', email: 'edgar@example.com', code } })).status, 400, 'locked after five tries')
-  for (const k of [...rows.keys()]) if (k.startsWith('libraryCode')) rows.delete(k)
-  emails.length = 0
-  await call(reader, { body: { action: 'code', email: 'edgar@example.com' } })
-  const fresh = /(\d{6})/.exec(emails[0].subject)[1]
-  assert.strictEqual((await call(reader, { body: { action: 'verify', email: 'edgar@example.com', code: fresh } })).status, 200)
-  assert.strictEqual((await call(reader, { body: { action: 'verify', email: 'edgar@example.com', code: fresh } })).status, 400, 'used once')
+  clearCodes()
+  const a = await askCode('edgar@example.com')
+  for (let i = 0; i < 5; i++) assert.strictEqual(await verify('edgar@example.com', not(a.code), a.requestId), 400)
+  assert.strictEqual(await verify('edgar@example.com', a.code, a.requestId), 400, 'ended after five tries')
+  clearCodes()
+  const b = await askCode('edgar@example.com')
+  assert.strictEqual(await verify('edgar@example.com', b.code, b.requestId), 200)
+  assert.strictEqual(await verify('edgar@example.com', b.code, b.requestId), 400, 'used once')
+})
+
+test('someone else guessing cannot lock the reader out', async () => {
+  resetRateLimits()
+  clearCodes()
+  const email = 'edgar@example.com'
+  const mine = await askCode(email, '203.0.113.5:40000')
+  // Guesses without the request id count against nobody.
+  for (let i = 0; i < 8; i++) await verify(email, not(mine.code), 'f'.repeat(32), '198.51.100.9')
+  // Guesses against the other person's own codes use up only their own limits.
+  for (let i = 0; i < 4; i++) {
+    resetRateLimits()
+    const theirs = await askCode(email, `198.51.100.9:${50000 + i}`)
+    for (let n = 0; n < 5; n++) await verify(email, not(theirs.code), theirs.requestId, `198.51.100.9:${50100 + n}`)
+    for (const [k, v] of rows) if (k.startsWith('libraryCode')) v.sentAt = 0 // skip the one minute gap
+  }
+  assert.strictEqual((await askCode(email, '198.51.100.9:60000')).code, '', 'the guesser is stopped')
+  resetRateLimits()
+  assert.strictEqual(await verify(email, mine.code, mine.requestId, '203.0.113.5:41111'), 200)
 })
 
 test('a second code inside a minute is not sent', async () => {
   for (const k of [...rows.keys()]) if (k.startsWith('libraryCode')) rows.delete(k)
   emails.length = 0
-  await call(reader, { body: { action: 'code', email: 'edgar@example.com' } })
-  await call(reader, { body: { action: 'code', email: 'edgar@example.com' } })
+  await call(reader, { body: { action: 'code', email: 'edgar@example.com' }, headers: { 'x-forwarded-for': '203.0.113.7' } })
+  await call(reader, { body: { action: 'code', email: 'edgar@example.com' }, headers: { 'x-forwarded-for': '203.0.113.7' } })
   assert.strictEqual(emails.length, 1)
 })
 
@@ -245,39 +269,36 @@ test('requests sent at the same time cannot share one try', async () => {
   resetRateLimits()
   for (const k of [...rows.keys()]) if (k.startsWith('libraryCode')) rows.delete(k)
   const r0 = await asAdmin({ action: 'upload', title: 'Parallel', name: 'p.pdf', data: pdf.toString('base64'), emails: 'race@example.com', days: 5 })
-  emails.length = 0
-  await call(reader, { body: { action: 'code', email: 'race@example.com' } })
-  const code = /(\d{6})/.exec(emails[0].subject)[1]
+  const { code, requestId } = await askCode('race@example.com')
   // Hold the first conditional write until all guesses have read the row.
   const { client } = require('./fake-tables')
   const realUpdate = client.updateEntity
   let release, gate = new Promise(r => { release = r })
   client.updateEntity = async (...a) => { await gate; return realUpdate(...a) }
   const guesses = []
-  for (let i = 0; i < 20; i++) guesses.push(L.checkCode('race@example.com', String((Number(code) + 1 + i) % 1000000).padStart(6, '0')))
+  for (let i = 0; i < 20; i++) guesses.push(L.checkCode('race@example.com', String((Number(code) + 1 + i) % 1000000).padStart(6, '0'), { requestId }))
   await new Promise(r => setTimeout(r, 20))
   release()
   const results = await Promise.all(guesses)
   client.updateEntity = realUpdate
   assert.ok(results.every(x => x === false))
-  const row = [...rows.entries()].find(([k]) => k.startsWith('libraryCode'))[1]
+  const row = [...rows.values()].find(v => v.partitionKey === 'libraryCode' && v.codeHash)
   assert.strictEqual(row.tries, 1, 'only one of the parallel guesses counted, the rest were refused')
-  assert.strictEqual(await L.checkCode('race@example.com', code), true)
+  assert.strictEqual(await L.checkCode('race@example.com', code, { requestId }), true)
   await asAdmin({ action: 'delete', id: r0.body.file.id })
 })
 
-test('an address gets at most 5 codes an hour, and 15 wrong codes lock it for the day', async () => {
-  for (const k of [...rows.keys()]) if (k.startsWith('libraryCode')) rows.delete(k)
+test('codes are limited per source, with a higher ceiling for the address', async () => {
+  clearCodes()
   const email = 'cap@example.com'
+  const skipGap = () => { for (const [k, v] of rows) if (k.startsWith('libraryCode')) v.sentAt = 0 }
+  const ask = async ip => { const m = await L.newCode(email, { ip, requestId: L.newRequestId() }); skipGap(); return !!m.code }
   let sent = 0
-  for (let i = 0; i < 7; i++) {
-    const m = await L.newCode(email)
-    if (m.code) sent++
-    for (const [k, v] of rows) if (k.startsWith('libraryCode')) v.sentAt = 0 // skip the one minute gap
-  }
-  assert.strictEqual(sent, 5)
-  for (const [k, v] of rows) if (k.startsWith('libraryCode')) { v.hourStart = 0; v.dayStart = Date.now(); v.dayFails = 15 }
-  assert.strictEqual((await L.newCode(email)).wait, true, 'locked for the day')
+  for (let i = 0; i < 7; i++) if (await ask('192.0.2.1:' + (1000 + i))) sent++
+  assert.strictEqual(sent, 5, 'the port does not make a new source')
+  for (let s = 2; s < 10; s++) for (let i = 0; i < 5; i++) if (await ask(`192.0.2.${s}`)) sent++
+  assert.strictEqual(sent, 20)
+  assert.strictEqual(L.sourceOf('[2001:db8::1]:443'), '2001:db8::1')
 })
 
 test('every code answer takes the same minimum time', async () => {
