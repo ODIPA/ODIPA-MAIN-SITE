@@ -361,8 +361,11 @@ async function newCode(email, { ip = '', requestId } = {}) {
   if (c.hourCount >= CODES_PER_HOUR || c.dayFails >= FAILS_PER_DAY) return { wait: true }
   if (a.hourCount >= ADDRESS_CODES_PER_HOUR || a.dayFails >= ADDRESS_FAILS_PER_DAY) return { wait: true }
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0')
-  await putRow(P.code, keys.own, Object.assign(c, { sentAt: now, hourCount: c.hourCount + 1 }))
-  await putRow(P.code, keys.all, Object.assign(a, { sentAt: now, hourCount: a.hourCount + 1 }))
+  // Merge only the send fields, so a wrong code counted at the same moment by
+  // countFail is not overwritten with the older count read above.
+  const client = table()
+  await client.upsertEntity({ partitionKey: P.code, rowKey: keys.own, sentAt: now, hourStart: c.hourStart, hourCount: c.hourCount + 1 }, 'Merge')
+  await client.upsertEntity({ partitionKey: P.code, rowKey: keys.all, sentAt: now, hourStart: a.hourStart, hourCount: a.hourCount + 1 }, 'Merge')
   await putRow(P.code, keyedHash(`request:${email}:${requestId}`), {
     codeHash: keyedHash(`code:${email}:${code}`), sentAt: now, expiresAt: now + CODE_TTL_MS, tries: 0,
   })
