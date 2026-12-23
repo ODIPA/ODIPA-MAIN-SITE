@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: [],
+        disallow: ['/library/'],
       },
     ],
     sitemap: 'https://www.odipa.org/sitemap.xml',
@@ -17,5 +17,5 @@ export default function robots(): MetadataRoute.Robots {
 }
 
 export async function GET() {
-  return new Response(`User-agent: *\nAllow: /\nSitemap: https://www.odipa.org/sitemap.xml`)
+  return new Response(`User-agent: *\nAllow: /\nDisallow: /library/\nSitemap: https://www.odipa.org/sitemap.xml`)
 }

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   },
 }
 
-const EFFECTIVE_DATE = 'December 15, 2026'
+const EFFECTIVE_DATE = 'December 22, 2026'
 const CONTACT_EMAIL = 'privacy@odipa.org'
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -49,6 +49,7 @@ export default function PrivacyPolicy() {
     { id: 'what-we-collect', label: 'What We Collect' },
     { id: 'analytics', label: 'Analytics (Plausible)' },
     { id: 'cookies', label: 'Cookies & Storage' },
+    { id: 'library', label: 'ODIPA Library' },
     { id: 'third-parties', label: 'Third-Party Services' },
     { id: 'your-rights', label: 'Your Rights' },
     { id: 'data-security', label: 'Data Security' },
@@ -273,6 +274,25 @@ export default function PrivacyPolicy() {
               if you choose its tab. Its form sets a security cookie called datadome, used to block
               bots, which lasts up to one year. Both services may set other cookies when you donate,
               under their own privacy policies.
+            </p>
+          </Section>
+
+          <Section id="library" title="ODIPA Library">
+            <p>
+              The Library holds private documents for ODIPA volunteers, directors and invited
+              readers. If we invite you, we keep your email address with the documents shared with
+              you. To sign in, we email you a one time code.
+            </p>
+            <p>
+              When you request a code, sign in or open a document, we record your email address, IP
+              address, the document and the time. We keep these activity records for 90 days, then
+              remove them the next time the Library is used. Documents show your email address as a
+              watermark on screen.
+            </p>
+            <p>
+              A sign-in with an emailed code lasts 2 hours and is stored in your browser tab, not in
+              a cookie. Volunteers who sign in with an odipa.org account get the Azure sign-in cookie
+              described under Cookies &amp; Local Storage.
             </p>
           </Section>
 
