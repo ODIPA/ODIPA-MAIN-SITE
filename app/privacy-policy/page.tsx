@@ -287,7 +287,7 @@ export default function PrivacyPolicy() {
               When you request a code, sign in or open a document, we record your email address, IP
               address, the document and the time. We keep these activity records for 90 days, then
               remove them the next time the Library is used. Documents show your email address as a
-              watermark.
+              watermark on screen.
             </p>
             <p>
               A sign-in with an emailed code lasts 2 hours and is stored in your browser tab, not in
