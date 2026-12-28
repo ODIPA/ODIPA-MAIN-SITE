@@ -13,7 +13,7 @@ global.fetch = async (url, opts) => { asked = JSON.parse(opts.body); return { ok
 async function call() {
   const context = { log: Object.assign(() => {}, { error: () => {}, warn: () => {} }) }
   await handler(context, { method: 'POST', headers: { 'x-admin-key': 'k' }, body: { section: 'social', month: 'December 2026', context: 'News' } })
-  return context.res
+  return { status: context.res.status, body: JSON.parse(context.res.body || '{}') }
 }
 
 ;(async () => {
