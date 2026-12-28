@@ -29,6 +29,16 @@ const SECTIONS = {
   },
 }
 
+// A reply with no usable JSON. Log why, so a cut off reply can be told apart from a
+// badly shaped one. The text is drafted from the public digest, never subscriber data.
+function noJson(context, section, data, text) {
+  context.log.error(`newsletter-generate: ${section} bad format, stop_reason: ${data.stop_reason}, start: ${text.slice(0, 200)}`)
+  const why = data.stop_reason === 'max_tokens'
+    ? 'Generation ran out of room. Try again.'
+    : `Generation returned an unexpected format (stop reason: ${data.stop_reason || 'unknown'}). Try again.`
+  return respond(context, 502, { error: why })
+}
+
 // The tools the model may recommend, read from the shared directory data so a tool
 // approved today is eligible tonight. Approved tools only, never community projects,
 // since ODIPA does not recommend tools it has not reviewed. The model gets name,
@@ -74,7 +84,7 @@ module.exports = async function handler(context, req) {
         headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify({
           model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5',
-          max_tokens: 800,
+          max_tokens: 2500,
           system,
           messages: [{ role: 'user', content: `Issue content for ${month}.\n${newsContext || 'General privacy digest.'}` }],
         }),
@@ -84,7 +94,7 @@ module.exports = async function handler(context, req) {
       const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n')
       const cleaned = text.replace(/```json|```/g, '').replace(/<\/?cite[^>]*>/g, '')
       const s = cleaned.indexOf('{'); const e = cleaned.lastIndexOf('}')
-      if (s < 0 || e <= s) return respond(context, 502, { error: 'Generation returned an unexpected format. Try again.' })
+      if (s < 0 || e <= s) return noJson(context, 'social', data, cleaned)
       let posts
       try { posts = JSON.parse(cleaned.slice(s, e + 1)) } catch (err2) {
         return respond(context, 502, { error: 'Generated JSON could not be parsed. Try again.' })
@@ -112,7 +122,7 @@ module.exports = async function handler(context, req) {
         headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify({
           model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5',
-          max_tokens: 900,
+          max_tokens: 2500,
           system,
           messages: [{ role: 'user', content: `This month's news items.\n${newsContext || 'General privacy awareness, no specific items.'}\nPick the most relevant tools.` }],
         }),
@@ -122,7 +132,7 @@ module.exports = async function handler(context, req) {
       const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n')
       const cleaned = text.replace(/```json|```/g, '').replace(/<\/?cite[^>]*>/g, '')
       const s = cleaned.indexOf('['); const e = cleaned.lastIndexOf(']')
-      if (s < 0 || e <= s) return respond(context, 502, { error: 'Generation returned an unexpected format. Try again.' })
+      if (s < 0 || e <= s) return noJson(context, 'toolpicks', data, cleaned)
       let items
       try { items = JSON.parse(cleaned.slice(s, e + 1)) } catch (err2) {
         return respond(context, 502, { error: 'Generated JSON could not be parsed. Try again.' })
