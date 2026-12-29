@@ -46,7 +46,8 @@ function outstanding(row: Submission) {
   const qa = row.qa || []
   const settled = new Set((sug?.items || []).filter(i => i.status === 'addressed').map(i => i.id))
   const open = qa.filter(q => !q.resolvedAt && !settled.has(q.id) && (sug ? q.askedAt : !q.askedAt)).map(q => q.text)
-  const fresh = sug ? sug.newItems.map(i => i.text) : [...(row.changes || []), ...(row.questions || [])]
+  // Points from the first review that are already on the writer's page (asked or settled) are not repeated.
+  const fresh = sug ? sug.newItems.map(i => i.text) : [...(row.changes || []), ...(row.questions || [])].filter(t => !qa.some(q => q.text === t))
   return Array.from(new Set([...open, ...fresh]))
 }
 
@@ -60,7 +61,8 @@ export default function SubmissionNextAction({ row, busy, reminder, onHandToWrit
   const approving = sug ? sug.action !== 'follow-up' : row.recommendation === 'approve' && !items.length
 
   const approval = sug?.action === 'approve' && sug.reply ? opener(sug.reply, name) : `Hi ${name}, your piece is approved. Thank you for your work on it.`
-  const changes = `${opener(sug?.reply || '', name)}${items.length ? `\n\nPlease look at these:\n${items.map((t, i) => `${i + 1}. ${t}`).join('\n')}` : ''}\n\nThank you`
+  // An approving reply must not open a request for changes.
+  const changes = `${opener(sug?.action === 'follow-up' ? sug.reply : '', name)}${items.length ? `\n\nPlease look at these:\n${items.map((t, i) => `${i + 1}. ${t}`).join('\n')}` : ''}\n\nThank you`
 
   const [override, setOverride] = useState<'approve' | 'ask' | null>(null)
   const mode = override || (approving ? 'approve' : 'ask')
