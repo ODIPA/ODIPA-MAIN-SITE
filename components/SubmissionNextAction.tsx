@@ -52,7 +52,6 @@ function alreadyWritten(row: Submission) {
  * plus anything new. Nothing the writer has answered is listed.
  */
 function outstanding(row: Submission) {
-  if (alreadyWritten(row)) return []
   const sug = row.suggestion
   const qa = row.qa || []
   const done = new Set([
@@ -74,9 +73,11 @@ export default function SubmissionNextAction({ row, busy, reminder, onHandToWrit
   const review = row.review || ''
   const version = Number(row.version || 1)
   const sug = row.suggestion || null
-  const items = outstanding(row)
   const written = alreadyWritten(row)
-  const approving = sug ? sug.action !== 'follow-up' : row.recommendation === 'approve' && !items.length
+  // Points already sent still decide whether this is an approval; they are just not listed again.
+  const open = outstanding(row)
+  const items = written ? [] : open
+  const approving = sug ? sug.action !== 'follow-up' : row.recommendation === 'approve' && !open.length
 
   const approval = sug?.action === 'approve' && sug.reply ? opener(sug.reply, name) : `Hi ${name}, your piece is approved. Thank you for your work on it.`
   // An approving reply must not open a request for changes.
