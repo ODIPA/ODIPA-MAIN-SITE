@@ -48,6 +48,168 @@ export interface ResearchRelease {
 export const releases: ResearchRelease[] = [
   // Add new releases at the top.
   {
+    "slug": "bank-application-data-sharing",
+    "title": "You Never Hit Submit, but the Bank Shared Your Information Anyway",
+    "type": "Research Brief",
+    "date": "2026-12-11",
+    "author": "Johnyta Jyll Wanamaker",
+    "summary": "Researchers found that eight U.S. banks and credit unions sent information from unfinished account applications to Reddit or X. For applicants who never opened an account, the timing of those disclosures raises a question about when federal financial privacy protections take effect.",
+    "sections": [
+      {
+        "heading": "What Left the Application Before You Hit Submit?",
+        "paragraphs": [
+          "Suppose you start an online application for a savings account. You enter your name, email address, and Social Security number. When the bank asks how much you want to deposit, you decide to compare interest rates elsewhere and close the tab.",
+          "You might wonder whether the bank saved your application. Would it occur to you to ask whether Reddit had already received your Social Security number?",
+          "Sam Jadali and Subham Chatterjee, researchers at the cybersecurity company Melurna, examined the information their browsers transmitted as they filled out account applications at eight U.S. banks and credit unions. They submitted none of the applications.",
+          "At seven institutions, their browsers sent data to Reddit. At the eighth, the data went to X. The fields varied by institution and included email addresses, phone numbers, Social Security numbers, and government identification numbers. For each field, the browser sent a hash, a string of characters that a mathematical function generates from the original entry.",
+          "In one instance, the researchers entered the account and routing numbers for the account they planned to use to fund the opening deposit. Their browser sent hashes of both numbers to an advertiser. They had not even submitted the request to open the new account."
+        ],
+        "links": [
+          {
+            "label": "Melurna, Online forms can collect your data even if you never hit submit",
+            "href": "https://www.melurna.com/research/psa-online-forms-can-collect-your-data-even-if-you-never-hit-submit/"
+          },
+          {
+            "label": "Digital Trends, You haven't even submitted your bank application, but Reddit and X could already have your personal data",
+            "href": "https://www.digitaltrends.com/computing/you-havent-even-submitted-your-bank-application-but-reddit-and-x-could-already-have-your-personal-data/"
+          }
+        ]
+      },
+      {
+        "heading": "What Did Northwest Bank and CIT Bank Share?",
+        "paragraphs": [
+          "On December 3, 2026, TechCrunch identified two of the institutions. According to Jadali, Northwest Bank’s application sent Reddit information that included applicants’ Social Security and driver’s license numbers, as well as the account and routing numbers associated with the bank accounts applicants intended to use to fund their new accounts. Northwest attributed the disclosures to an eight-week marketing campaign to attract new customers. The bank said it paused the campaign after the researchers contacted it and declined to say how many people were affected.",
+          "The researchers also discovered that CIT Bank transmitted applicants’ personal information to both X and Acoustic, a web analytics company. TechCrunch independently tested CIT Bank’s application. A reporter entered a fictitious Social Security number, calculated its hash, and compared it with the value the browser sent to X. The two matched."
+        ],
+        "links": [
+          {
+            "label": "TechCrunch, U.S. banks share Social Security numbers with Reddit and X",
+            "href": "https://techcrunch.com/2026/12/03/us-banks-are-sharing-social-security-numbers-with-advertising-giants-reddit-and-x/"
+          },
+          {
+            "label": "Melurna, Online forms can collect your data even if you never hit submit",
+            "href": "https://www.melurna.com/research/psa-online-forms-can-collect-your-data-even-if-you-never-hit-submit/"
+          }
+        ]
+      },
+      {
+        "heading": "Could an Advertiser Identify the Applicant?",
+        "paragraphs": [
+          "Reddit told TechCrunch that it hashes personal information so it does not store that information in a readable form. That explanation addresses how Reddit stores the information. It leaves open whether Reddit can associate the information with a particular user.",
+          "Consider an applicant who uses the same email address for Reddit and for a bank application. If both services process the address the same way and apply the same hashing method, the resulting values can match. Reddit could then associate the application with an existing account without having to recover the original email address.",
+          "What would Reddit learn if it already had the applicant’s email address? It could learn that the person associated with that address had started an application at a particular bank.",
+          "As the Federal Trade Commission has explained, even the underlying number may be identifiable. A Social Security number has only nine digits. That limited range makes it possible to compare the hash of each possible number with the value received when a predictable hashing method is used.",
+          "Melurna established what the browsers sent. Whether Reddit or X actually linked any of those transmissions to a user account remains unknown."
+        ],
+        "links": [
+          {
+            "label": "FTC, No, hashing still doesn’t make your data anonymous",
+            "href": "https://www.ftc.gov/policy/advocacy-research/tech-at-ftc/2024/07/no-hashing-still-doesnt-make-your-data-anonymous"
+          },
+          {
+            "label": "Melurna, Online forms can collect your data even if you never hit submit",
+            "href": "https://www.melurna.com/research/psa-online-forms-can-collect-your-data-even-if-you-never-hit-submit/"
+          },
+          {
+            "label": "TechCrunch, U.S. banks share Social Security numbers with Reddit and X",
+            "href": "https://techcrunch.com/2026/12/03/us-banks-are-sharing-social-security-numbers-with-advertising-giants-reddit-and-x/"
+          }
+        ]
+      },
+      {
+        "heading": "Does It Matter That the Applicant Never Opened an Account?",
+        "paragraphs": [
+          "Federal financial privacy law distinguishes between a consumer and a customer. Under Regulation P, which implements the privacy provisions of the Gramm-Leach-Bliley Act, a customer is a consumer who establishes a continuing relationship with a financial institution. A person can qualify as a consumer without ever becoming a customer.",
+          "For example, a person who applies for credit for personal use qualifies as a consumer even if the bank denies the application. The regulation also recognizes that a bank provides a financial service when it evaluates information collected in connection with a request or application for a financial product.",
+          "The distinction matters here. A bank that denies a credit application has received the application. A person who closes a savings account application midway through may reasonably believe the bank never received anything to evaluate.",
+          "To determine whether Regulation P protects that applicant, we would want to know what the bank had done by the time the browser sent the information to the advertiser. Had the bank already begun evaluating the request to open an account? Or had the tracking code transmitted the information before the bank began that process? The network traffic alone cannot answer those questions."
+        ],
+        "links": [
+          {
+            "label": "eCFR, Regulation P, 12 C.F.R. § 1016.3, Definitions",
+            "href": "https://www.ecfr.gov/current/title-12/chapter-X/part-1016/section-1016.3"
+          },
+          {
+            "label": "eCFR, Regulation P, 12 C.F.R. § 1016.10, Limits on disclosures to nonaffiliated third parties",
+            "href": "https://www.ecfr.gov/current/title-12/chapter-X/part-1016/subpart-B/section-1016.10"
+          }
+        ]
+      },
+      {
+        "heading": "When Did the Applicant Have a Chance to Opt Out?",
+        "paragraphs": [
+          "Assume the applicant qualifies as a consumer and the information falls within Regulation P’s definition of nonpublic personal information. Unless an exception applies, the bank generally must provide the required privacy and opt-out notices, give the consumer a reasonable opportunity to opt out before disclosure to a nonaffiliated third party, and honor that choice.",
+          "Suppose the bank presents its first opt-out notice on the last page of the application. If the browser sent the applicant’s information to an advertiser on the first page, even an applicant who read the entire notice and immediately opted out could not have prevented that disclosure.",
+          "The service provider exception complicates the analysis. Section 1016.13 of Regulation P permits a bank to share information for certain services, including marketing on its behalf, without offering an opt-out if the bank provides the required initial notice and enters into a contract restricting how the recipient may use and disclose the information.",
+          "Northwest’s explanation that it ran a marketing campaign raises a further question. What did the agreement authorize Reddit to do with the information it received? Without reviewing the agreement and the notices applicants received, we cannot conclude that the exception applied or that the bank violated Regulation P."
+        ],
+        "links": [
+          {
+            "label": "eCFR, Regulation P, 12 C.F.R. § 1016.10, Limits on disclosures to nonaffiliated third parties",
+            "href": "https://www.ecfr.gov/current/title-12/chapter-X/part-1016/subpart-B/section-1016.10"
+          },
+          {
+            "label": "eCFR, Regulation P, 12 C.F.R. § 1016.13, Service providers and joint marketing",
+            "href": "https://www.ecfr.gov/current/title-12/chapter-X/part-1016/subpart-C/section-1016.13"
+          },
+          {
+            "label": "TechCrunch, U.S. banks share Social Security numbers with Reddit and X",
+            "href": "https://techcrunch.com/2026/12/03/us-banks-are-sharing-social-security-numbers-with-advertising-giants-reddit-and-x/"
+          }
+        ]
+      },
+      {
+        "heading": "Why Would an Advertiser Need a Social Security Number?",
+        "paragraphs": [
+          "A bank has an obvious interest in knowing how many people opened accounts in response to an advertisement. Why would measuring the success of that campaign require the Social Security number of someone who never finished applying?",
+          "A bank reviewing the campaign could start by comparing the information it authorized the advertiser to receive with what the application actually sent. That review should include applications abandoned at each step. Testing only completed applications would miss the very people who closed the page before they ever saw a final notice.",
+          "An applicant can decide against opening an account. In the applications Melurna tested, closing the tab could do nothing to recall the information already sent.",
+          "This article is for general information only and is not legal advice. Corrections are welcome at research@odipa.org."
+        ],
+        "links": [
+          {
+            "label": "Melurna, Online forms can collect your data even if you never hit submit",
+            "href": "https://www.melurna.com/research/psa-online-forms-can-collect-your-data-even-if-you-never-hit-submit/"
+          },
+          {
+            "label": "TechCrunch, U.S. banks share Social Security numbers with Reddit and X",
+            "href": "https://techcrunch.com/2026/12/03/us-banks-are-sharing-social-security-numbers-with-advertising-giants-reddit-and-x/"
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Melurna, Online forms can collect your data even if you never hit submit",
+        "href": "https://www.melurna.com/research/psa-online-forms-can-collect-your-data-even-if-you-never-hit-submit/"
+      },
+      {
+        "label": "TechCrunch, U.S. banks share Social Security numbers with Reddit and X",
+        "href": "https://techcrunch.com/2026/12/03/us-banks-are-sharing-social-security-numbers-with-advertising-giants-reddit-and-x/"
+      },
+      {
+        "label": "Digital Trends, You haven't even submitted your bank application, but Reddit and X could already have your personal data",
+        "href": "https://www.digitaltrends.com/computing/you-havent-even-submitted-your-bank-application-but-reddit-and-x-could-already-have-your-personal-data/"
+      },
+      {
+        "label": "FTC, No, hashing still doesn’t make your data anonymous",
+        "href": "https://www.ftc.gov/policy/advocacy-research/tech-at-ftc/2024/07/no-hashing-still-doesnt-make-your-data-anonymous"
+      },
+      {
+        "label": "eCFR, Regulation P, 12 C.F.R. § 1016.3, Definitions",
+        "href": "https://www.ecfr.gov/current/title-12/chapter-X/part-1016/section-1016.3"
+      },
+      {
+        "label": "eCFR, Regulation P, 12 C.F.R. § 1016.10, Limits on disclosures to nonaffiliated third parties",
+        "href": "https://www.ecfr.gov/current/title-12/chapter-X/part-1016/subpart-B/section-1016.10"
+      },
+      {
+        "label": "eCFR, Regulation P, 12 C.F.R. § 1016.13, Service providers and joint marketing",
+        "href": "https://www.ecfr.gov/current/title-12/chapter-X/part-1016/subpart-C/section-1016.13"
+      }
+    ]
+  },
+  {
     "slug": "ai-coding-assistants-privacy-comparison",
     "title": "Who Sees Your Code? A Privacy Comparison of AI Coding Assistants",
     "type": "Research Brief",
