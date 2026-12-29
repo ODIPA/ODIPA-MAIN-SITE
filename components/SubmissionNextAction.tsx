@@ -40,15 +40,31 @@ function opener(reply: string, name: string) {
   return kept || `Hi ${name}, thank you for your work on this.`
 }
 
-/** Everything still to ask the writer: what the latest recommendation says, or else what the first review found. */
+/** True when the editor has written to the writer since these points were made, so they are not sent again. */
+function alreadyWritten(row: Submission) {
+  const since = row.suggestion?.at || row.reviewedAt || ''
+  return (row.timeline || []).some(t => t.kind === 'message' && t.by === 'editor' && t.at > since)
+}
+
+/**
+ * What is still to ask the writer. A review of a submission or a new version is a fresh read of the text,
+ * so only its own points count. After an answer or a message, it is what is still open and unanswered,
+ * plus anything new. Nothing the writer has answered is listed.
+ */
 function outstanding(row: Submission) {
   const sug = row.suggestion
   const qa = row.qa || []
-  const settled = new Set((sug?.items || []).filter(i => i.status === 'addressed').map(i => i.id))
-  const open = qa.filter(q => !q.resolvedAt && !settled.has(q.id) && (sug ? q.askedAt : !q.askedAt)).map(q => q.text)
-  // Points from the first review that are already on the writer's page (asked or settled) are not repeated.
-  const fresh = sug ? sug.newItems.map(i => i.text) : [...(row.changes || []), ...(row.questions || [])].filter(t => !qa.some(q => q.text === t))
-  return Array.from(new Set([...open, ...fresh]))
+  const done = new Set([
+    ...qa.filter(q => q.answer || q.resolvedAt).map(q => q.text),
+    ...(sug?.items || []).filter(i => i.status === 'addressed').map(i => qa.find(q => q.id === i.id)?.text),
+  ])
+  const open = (asked: boolean) => qa.filter(q => !!q.askedAt === asked).map(q => q.text)
+  const points = !sug
+    ? [...open(false), ...[...(row.changes || []), ...(row.questions || [])].filter(t => !qa.some(q => q.text === t))]
+    : sug.trigger === 'review' || sug.trigger === 'version'
+      ? sug.newItems.map(i => i.text)
+      : [...open(true), ...sug.newItems.map(i => i.text)]
+  return Array.from(new Set(points.filter(t => !done.has(t))))
 }
 
 export default function SubmissionNextAction({ row, busy, reminder, onHandToWriter, onReply, onApproveAndTell, onHandOff, onDownloadPatch }: Props) {
@@ -57,12 +73,15 @@ export default function SubmissionNextAction({ row, busy, reminder, onHandToWrit
   const review = row.review || ''
   const version = Number(row.version || 1)
   const sug = row.suggestion || null
-  const items = outstanding(row)
-  const approving = sug ? sug.action !== 'follow-up' : row.recommendation === 'approve' && !items.length
+  const written = alreadyWritten(row)
+  // Points already sent still decide whether this is an approval; they are just not listed again.
+  const open = outstanding(row)
+  const items = written ? [] : open
+  const approving = sug ? sug.action !== 'follow-up' : row.recommendation === 'approve' && !open.length
 
   const approval = sug?.action === 'approve' && sug.reply ? opener(sug.reply, name) : `Hi ${name}, your piece is approved. Thank you for your work on it.`
   // An approving reply must not open a request for changes.
-  const changes = `${opener(sug?.action === 'follow-up' ? sug.reply : '', name)}${items.length ? `\n\nPlease look at these:\n${items.map((t, i) => `${i + 1}. ${t}`).join('\n')}` : ''}\n\nThank you`
+  const changes = `${opener(sug?.action === 'follow-up' && !written ? sug.reply : '', name)}${items.length ? `\n\nPlease look at these:\n${items.map((t, i) => `${i + 1}. ${t}`).join('\n')}` : ''}\n\nThank you`
 
   const [override, setOverride] = useState<'approve' | 'ask' | null>(null)
   const mode = override || (approving ? 'approve' : 'ask')
@@ -72,7 +91,7 @@ export default function SubmissionNextAction({ row, busy, reminder, onHandToWrit
   const swap = (to: 'approve' | 'ask') => { setOverride(to); setTyped(null) }
 
   // A bare thank you asks the writer for nothing, so it is not sent until there is something to say.
-  const nothingToAsk = typed === null && !items.length && !(sug?.action === 'follow-up' && sug.reply)
+  const nothingToAsk = typed === null && !items.length && !(sug?.action === 'follow-up' && sug.reply && !written)
 
   const talk = (row.timeline || []).filter(t => ['message', 'answer', 'version'].includes(t.kind))
   const replied = talk.length > 0 && talk[talk.length - 1].by === 'writer'
@@ -93,7 +112,7 @@ export default function SubmissionNextAction({ row, busy, reminder, onHandToWrit
       </label>
       <div id={hintId}>
         {text.length > MAX && <p className="text-[13px] text-red-700">This is {text.length - MAX} characters too long. Cut it before sending.</p>}
-        {mode === 'ask' && nothingToAsk && <p className={note}>Write what needs to change, then send.</p>}
+        {mode === 'ask' && nothingToAsk && <p className={note}>{written ? 'You have already written to them since this review. Type only what is new.' : 'Write what needs to change, then send.'}</p>}
       </div>
       <div className="flex flex-wrap gap-3 items-center">
         {mode === 'approve'
