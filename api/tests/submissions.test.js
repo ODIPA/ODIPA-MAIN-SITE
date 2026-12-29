@@ -694,6 +694,23 @@ const piece = {
   r = await call(admin, 'GET', { key: 'k' })
   assert.strictEqual(r.body.submissions.find(x => x.slug === op).writerMessaged, false, 'answered')
 
+  // One press hands a piece to the writer: the message is posted, it is their turn, one short notice goes out.
+  const stBefore = (await call(admin, 'GET', { key: 'k' })).body.submissions.find(x => x.slug === op).review
+  if (stBefore === 'changes-requested') await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: op, status: 'in-review' } })
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-to-writer', slug: op, text: '   ' } })
+  assert.strictEqual(r.status, 400, 'an empty message is not sent')
+  const beforeHand = sent.length
+  const draftsBefore = S.parseList(row(op).emails).length
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-to-writer', slug: op, text: 'Two fixes please.' } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(row(op).review, 'changes-requested')
+  assert.strictEqual(S.parseList(row(op).emails).length, draftsBefore, 'no second email is drafted')
+  assert(sent.length === beforeHand + 1 && sent[sent.length - 1].to === 'ben.ode@odipa.org' && !/Two fixes/.test(sent[sent.length - 1].plainText), 'one short notice to the writer')
+  r = await call(submissions, 'GET', { as: BEN })
+  assert(r.body.submissions.find(x => x.slug === op).timeline.some(t => t.kind === 'message' && /Two fixes/.test(t.text)), 'the writer sees the message')
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-to-writer', slug: op, text: 'Again' } })
+  assert.strictEqual(r.status, 409, 'it is already their turn')
+
   // When the recommendation cannot be made, the card says so and the hourly job tries again.
   const noKey = process.env.ANTHROPIC_API_KEY
   delete process.env.ANTHROPIC_API_KEY

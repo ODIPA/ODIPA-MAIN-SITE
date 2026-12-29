@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useState } from 'react'
+import SubmissionNextAction from './SubmissionNextAction'
 
 export type AuthorEmail = { id: string; status: string; subject: string; body: string; createdAt: string; sentAt: string; discardedAt: string }
 export type Suggestion = { id: string; at: string; trigger: string; status: string; action: 'approve' | 'move-on' | 'follow-up'; summary: string; items: { id: string; status: string; note: string }[]; newItems: { type: string; text: string }[]; reply: string }
@@ -264,6 +265,18 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   const secondary = `${btn} border border-navy text-navy`
   const isArticle = (row.kind || 'article') === 'article'
 
+  const reminder = waiting.find(m => m.status === 'reminder')
+  const handToWriter = (text: string) => run(async () => {
+    const d = await post({ action: 'hand-to-writer', text })
+    await reload()
+    setMsg(d.notified ? 'Sent. It is the writer\'s turn now, and they have been emailed a short notice.' : 'Posted and handed to the writer, but the email notice could not be sent.')
+  })
+  const reply = (text: string) => run(async () => {
+    await post({ action: 'message', text })
+    await reload()
+    setMsg('Posted on the writer\'s page.')
+  })
+
   return (
     <div className="border-t border-slate-200 pt-4 space-y-5">
       <div>
@@ -271,6 +284,22 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
         <p className="text-[13px] text-slate-600">From {row.submittedBy} · {row.kindLabel || 'Article'} · {row.topic} · sent {fmt(row.submittedAt)} · version {version} · {REVIEW_LABELS[review] || review}</p>
       </div>
 
+      <SubmissionNextAction
+        key={`${row.slug}-${review}-${version}`}
+        row={row}
+        busy={busy}
+        points={[...new Set([...qa.filter(q => !q.askedAt).map(q => q.text), ...reviewQuestions.map(x => x.t), ...(sug ? sug.newItems.map(i => i.text) : [])])]}
+        reminder={reminder ? emailBox(reminder) : null}
+        onHandToWriter={handToWriter}
+        onReply={reply}
+        onApprove={() => move('approved')}
+        onHandOff={handOff}
+        onDownloadPatch={() => run(async () => { await downloadReleasePatch(post); setMsg('Release patch downloaded. Put it in Documents/odipapatches.') })}
+      />
+
+      <details>
+        <summary className="cursor-pointer text-[14px] font-semibold text-navy">Other options</summary>
+        <div className="mt-3 space-y-5">
       <details>
         <summary className="cursor-pointer text-[13px] text-navy">Automatic review notes {row.reviewedAt ? `· ${fmt(row.reviewedAt)}` : ''}{row.recommendation ? ` · recommends ${row.recommendation === 'approve' ? 'approving' : 'asking for changes'}` : ''}</summary>
         {reviewed
@@ -447,6 +476,8 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
         <button onClick={deleteSubmission} disabled={busy} className={`${btn} border border-red-300 text-red-700`}>Delete this submission</button>
         <p className="text-[11px] text-slate-500 mt-1">For duplicates and tests. It asks you to confirm and cannot be undone.</p>
       </div>
+        </div>
+      </details>
     </div>
   )
 }
