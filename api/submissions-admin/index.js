@@ -24,9 +24,9 @@
  *       with a notice email drafted for you to send.
  *   { action: 'message', slug, text }
  *       a free message to the writer. It shows on their page only when its notice email is sent.
-   { action: 'hand-to-writer', slug, text }
-       posts a message on the writer's page, moves it to changes requested and
-       sends the writer one short notice. No author email is drafted.
+ *   { action: 'hand-to-writer', slug, text }
+ *       posts a message on the writer's page, moves it to changes requested and
+ *       sends the writer one short notice. No author email is drafted.
  *   { action: 'delete-submission', slug, confirm: true }
  *       removes a submission for good (duplicates, tests). A draft article made by hand-off stays.
  *   { action: 'export', slug }
