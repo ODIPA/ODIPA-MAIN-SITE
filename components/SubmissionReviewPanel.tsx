@@ -266,10 +266,12 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
   const isArticle = (row.kind || 'article') === 'article'
 
   const reminder = waiting.find(m => m.status === 'reminder')
-  const handToWriter = (text: string) => run(async () => {
-    const d = await post({ action: 'hand-to-writer', text })
+  const handToWriter = (text: string, approve = false) => run(async () => {
+    const d = await post({ action: 'hand-to-writer', text, approve })
     await reload()
-    setMsg(d.notified ? 'Sent. It is the writer\'s turn now, and they have been emailed a short notice.' : 'Posted and handed to the writer, but the email notice could not be sent.')
+    if (approve && row.research) await downloadReleasePatch(post)
+    const done = approve ? 'Approved and sent.' : 'Sent. It is the writer\'s turn now.'
+    setMsg(`${done} ${d.notified ? 'They have been emailed a short notice.' : 'The email notice could not be sent.'}${approve && row.research ? ' The release patch downloaded. Put it in Documents/odipapatches.' : ''}`)
   })
   const reply = (text: string) => run(async () => {
     await post({ action: 'message', text })
@@ -285,14 +287,13 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
       </div>
 
       <SubmissionNextAction
-        key={`${row.slug}-${review}-${version}-${(row.timeline || []).filter(t => t.kind === 'message' && t.by === 'editor').length}`}
+        key={`${row.slug}-${review}-${version}-${sug ? sug.id : ''}-${(row.timeline || []).filter(t => t.kind === 'message' && t.by === 'editor').length}`}
         row={row}
         busy={busy}
-        points={[...new Set([...qa.filter(q => !q.askedAt).map(q => q.text), ...reviewQuestions.map(x => x.t), ...(sug ? sug.newItems.map(i => i.text) : [])])]}
         reminder={reminder ? emailBox(reminder) : null}
         onHandToWriter={handToWriter}
         onReply={reply}
-        onApprove={() => move('approved')}
+        onApproveAndTell={t => handToWriter(t, true)}
         onHandOff={handOff}
         onDownloadPatch={() => run(async () => { await downloadReleasePatch(post); setMsg('Release patch downloaded. Put it in Documents/odipapatches.') })}
       />

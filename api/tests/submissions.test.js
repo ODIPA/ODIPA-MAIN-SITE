@@ -710,6 +710,12 @@ const piece = {
   assert(r.body.submissions.find(x => x.slug === op).timeline.some(t => t.kind === 'message' && /Two fixes/.test(t.text)), 'the writer sees the message')
   r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-to-writer', slug: op, text: 'Again' } })
   assert.strictEqual(r.status, 409, 'it is already their turn')
+  const draftsNow = S.parseList(row(op).emails).length
+  r = await call(admin, 'POST', { key: 'k', body: { action: 'hand-to-writer', slug: op, text: 'Approved, thank you.', approve: true } })
+  assert.strictEqual(r.status, 200)
+  assert.strictEqual(row(op).review, 'approved', 'one press approves and tells the writer')
+  assert.strictEqual(S.parseList(row(op).emails).length, draftsNow, 'no email is left to send')
+  await call(admin, 'POST', { key: 'k', body: { action: 'set-status', slug: op, status: 'changes-requested' } })
 
   // When the recommendation cannot be made, the card says so and the hourly job tries again.
   const noKey = process.env.ANTHROPIC_API_KEY
