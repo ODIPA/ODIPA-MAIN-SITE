@@ -107,7 +107,9 @@ export default function SubmissionNextAction({ row, busy, reminder, onHandToWrit
   )
 
   let step = mode === 'approve' ? 4 : 1
-  let title = mode === 'approve' ? `Your action: approve and tell ${who}` : `Your action: send this to ${who}`
+  // "move-on" means the writer finished a round that has not been read yet, so say so before the approve button.
+  const unread = sug?.action === 'move-on'
+  let title = mode === 'approve' ? (unread ? `Your action: read what ${who} sent, then approve` : `Your action: approve and tell ${who}`) : `Your action: send this to ${who}`
   let yours = true
   let body: React.ReactNode
 
