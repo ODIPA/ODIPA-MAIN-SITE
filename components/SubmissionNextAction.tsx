@@ -123,7 +123,7 @@ export default function SubmissionNextAction({ row, busy, points, reminder, onHa
       </ol>
       <div className={`rounded-lg border-2 p-3 space-y-3 ${yours ? 'border-navy' : 'border-slate-200 bg-slate-50'}`}>
         <h4 className="font-semibold text-navy text-[14px]">{title}</h4>
-        {needsReviewer && yours && step >= 4 && <p className={note}>Waiting on {row.reviewer} to approve first.</p>}
+        {needsReviewer && yours && <p className={note}>Approving waits for {row.reviewer} to approve first.</p>}
         {body}
       </div>
     </section>
