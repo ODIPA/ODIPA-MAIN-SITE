@@ -24,6 +24,9 @@
  *       with a notice email drafted for you to send.
  *   { action: 'message', slug, text }
  *       a free message to the writer. It shows on their page only when its notice email is sent.
+ *   { action: 'hand-to-writer', slug, text }
+ *       posts a message on the writer's page, moves it to changes requested and
+ *       sends the writer one short notice. No author email is drafted.
  *   { action: 'delete-submission', slug, confirm: true }
  *       removes a submission for good (duplicates, tests). A draft article made by hand-off stays.
  *   { action: 'export', slug }
@@ -200,6 +203,22 @@ module.exports = async function handler(context, req) {
       await store.patch(ent.rowKey, { thread: S.packThread(thread) })
       const notified = await notifyWriter(context, ent)
       return respond(context, 200, { ok: true, notified })
+    }
+
+    if (action === 'hand-to-writer') {
+      // One press: the message shows on the writer's page, the piece becomes their turn, and they get one short notice.
+      if (!FROM['changes-requested'].includes(ent.review)) return respond(context, 409, { error: `It cannot be handed to the writer from ${S.LABELS[ent.review] || ent.review}.` })
+      const text = S.trim(b.text, S.MAX_ANSWER)
+      if (!text) return respond(context, 400, { error: 'Type the message first.' })
+      const thread = S.threadList(ent)
+      thread.push({ id: S.newId(), at: new Date().toISOString(), by: 'admin', kind: 'message', audience: 'all', text })
+      const patch = Object.assign({ thread: S.packThread(thread) }, S.statusPatch(ent, 'changes-requested', { by: 'admin', noEmail: true }))
+      // The message replaces a waiting recommendation. Drafted emails are left for the editor.
+      const sug = S.parseObject(ent.suggestion)
+      if (sug && sug.status === 'pending') patch.suggestion = JSON.stringify(Object.assign(sug, { status: 'done', appliedAt: new Date().toISOString() }))
+      await store.patch(ent.rowKey, patch)
+      const notified = await notifyWriter(context, ent)
+      return respond(context, 200, { ok: true, review: 'changes-requested', notified })
     }
 
     if (action === 'apply-suggestion' || action === 'dismiss-suggestion') {
