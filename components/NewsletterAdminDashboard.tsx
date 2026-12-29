@@ -49,6 +49,31 @@ function assembleHtml(month: string, sections: { heading: string; items: Item[] 
   return html
 }
 
+const DIGEST_SUBJECT = /^ODIPA Privacy Monthly Digest, (\w+) (\d{4})$/
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+// Reads a sent digest back into composer sections. It is the reverse of assembleHtml,
+// so keep the two in step.
+function parseDigest(html: string) {
+  const found: Record<string, Item[]> = {}
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  let heading = ''
+  let item: Item | null = null
+  doc.body.querySelectorAll('h2, h3, p').forEach(el => {
+    if (el.tagName === 'H2') { heading = (el.textContent || '').trim(); item = null }
+    else if (el.tagName === 'H3' && heading) {
+      item = { title: (el.textContent || '').trim(), summary: '', url: '' }
+      found[heading] = [...(found[heading] || []), item]
+    } else if (el.tagName === 'P' && item) {
+      const link = el.querySelector('a')
+      if (link) { item.url = link.getAttribute('href') || ''; link.remove() }
+      item.summary = (el.textContent || '').trim()
+      item = null
+    }
+  })
+  return found
+}
+
 function StatCard({ label, value, accent }: { label: string; value: string | number; accent?: string }) {
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-5">
@@ -135,7 +160,7 @@ export default function NewsletterAdminDashboard() {
   const [copied, setCopied] = useState('')
   const [testTo, setTestTo] = useState('')
   const [composerMsg, setComposerMsg] = useState('')
-  const [busy, setBusy] = useState<'' | 'generate' | 'test' | 'send'>('')
+  const [busy, setBusy] = useState<'' | 'generate' | 'test' | 'send' | 'load'>('')
 
   const subject = `ODIPA Privacy Monthly Digest, ${month}`
   const sections = [
@@ -240,6 +265,33 @@ export default function NewsletterAdminDashboard() {
     setBusy('')
   }
 
+  // Puts a sent digest back into the composer, for example to draft its social posts again.
+  async function loadIssue(issueSubject: string, sentAt: string) {
+    const match = DIGEST_SUBJECT.exec(issueSubject)
+    const index = match ? MONTHS.indexOf(match[1]) : -1
+    if (!match || index < 0) return
+    if (hasContent && !window.confirm(`Replace what is in the composer with "${issueSubject}"?`)) return
+    setBusy('load'); setComposerMsg('')
+    try {
+      const res = await fetch('/api/newsletter-archive', { cache: 'no-store' })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(d.error || `Request failed (${res.status})`)
+      const same = (d.issues || []).filter((i: { subject: string }) => i.subject === issueSubject)
+      const issue = same.find((i: { sentAt: string }) => i.sentAt === sentAt) || same[0]
+      const found = issue ? parseDigest(String(issue.html || '')) : {}
+      if (Object.keys(found).length === 0) throw new Error('That issue could not be read from the archive.')
+      setMonthYm(`${match[2]}-${String(index + 1).padStart(2, '0')}`)
+      setBreaches(found['Breach Alerts'] || [])
+      setLaws(found['New Privacy Laws'] || [])
+      setResearch(found['ODIPA Research Releases'] || [])
+      setTips(found['Practical Tips'] || [])
+      setToolPicks(found['Tools That Help'] || [])
+      setSocial(null)
+      setComposerMsg(`Loaded "${issueSubject}". It was already sent. Scroll to Social Posts to draft the posts again.`)
+    } catch (e: any) { setComposerMsg(e.message) }
+    setBusy('')
+  }
+
   async function copyText(label: string, text: string) {
     try { await navigator.clipboard.writeText(text); setCopied(label); setTimeout(() => setCopied(''), 2000) } catch { /* ignore */ }
   }
@@ -283,7 +335,8 @@ export default function NewsletterAdminDashboard() {
   async function sendAll() {
     if (!hasContent) { setComposerMsg('Add content first.'); return }
     const n = stats?.totals.confirmed ?? 0
-    if (!window.confirm(`Send "${subject}" to ${n} confirmed subscriber${n === 1 ? '' : 's'}? This cannot be undone.`)) return
+    const again = (stats?.issues || []).some(i => i.subject === subject) ? 'This digest was already sent. ' : ''
+    if (!window.confirm(`${again}Send "${subject}" to ${n} confirmed subscriber${n === 1 ? '' : 's'}? This cannot be undone.`)) return
     setBusy('send'); setComposerMsg('')
     try {
       reportSend(await runSend({ subject, html: bodyHtml }))
@@ -431,6 +484,13 @@ export default function NewsletterAdminDashboard() {
                             {open ? ` · ${issue.remaining} not yet sent` : ''}
                             {issue.failed && !open ? ` · ${issue.failed} failed` : ''}
                           </span>
+                          {DIGEST_SUBJECT.test(issue.subject || '') && (
+                            <button type="button" onClick={() => loadIssue(issue.subject as string, String(issue.sentAt))} disabled={busy !== ''}
+                              aria-label={`Load "${issue.subject}" into the composer`}
+                              className="font-semibold text-navy border border-navy rounded px-2 py-1 disabled:opacity-40 hover:bg-navy hover:text-white transition-colors">
+                              Load
+                            </button>
+                          )}
                           {open && issue.id && (
                             <button type="button" onClick={() => resumeIssue(issue.id as string)} disabled={busy !== ''}
                               aria-label={`Resume sending "${issue.subject}"`}
