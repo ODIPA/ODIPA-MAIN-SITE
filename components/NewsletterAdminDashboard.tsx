@@ -273,7 +273,7 @@ export default function NewsletterAdminDashboard() {
     if (hasContent && !window.confirm(`Replace what is in the composer with "${issueSubject}"?`)) return
     setBusy('load'); setComposerMsg('')
     try {
-      const res = await fetch('/api/newsletter-archive')
+      const res = await fetch('/api/newsletter-archive', { cache: 'no-store' })
       const d = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(d.error || `Request failed (${res.status})`)
       const same = (d.issues || []).filter((i: { subject: string }) => i.subject === issueSubject)
