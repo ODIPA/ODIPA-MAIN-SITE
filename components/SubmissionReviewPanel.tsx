@@ -285,7 +285,7 @@ export default function SubmissionReviewPanel({ row, call, run, reload, setMsg, 
       </div>
 
       <SubmissionNextAction
-        key={`${row.slug}-${review}-${version}`}
+        key={`${row.slug}-${review}-${version}-${(row.timeline || []).filter(t => t.kind === 'message' && t.by === 'editor').length}`}
         row={row}
         busy={busy}
         points={[...new Set([...qa.filter(q => !q.askedAt).map(q => q.text), ...reviewQuestions.map(x => x.t), ...(sug ? sug.newItems.map(i => i.text) : [])])]}
