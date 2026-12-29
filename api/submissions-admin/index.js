@@ -24,9 +24,10 @@
  *       with a notice email drafted for you to send.
  *   { action: 'message', slug, text }
  *       a free message to the writer. It shows on their page only when its notice email is sent.
- *   { action: 'hand-to-writer', slug, text }
- *       posts a message on the writer's page, moves it to changes requested and
- *       sends the writer one short notice. No author email is drafted.
+ *   { action: 'hand-to-writer', slug, text, approve? }
+ *       posts a message on the writer's page, moves it to changes requested (or to
+ *       approved when approve is true) and sends the writer one short notice.
+ *       No author email is drafted.
  *   { action: 'delete-submission', slug, confirm: true }
  *       removes a submission for good (duplicates, tests). A draft article made by hand-off stays.
  *   { action: 'export', slug }
@@ -44,6 +45,9 @@ const store = require('../_shared/submissionStore')
 const { releasePatch } = require('../_shared/releasePatch')
 const { notifyWriter } = require('../_shared/submissionNotify')
 const { analyze } = require('../_shared/suggestion')
+
+// An editor's message can carry every change from a review, so it may be longer than a writer's answer.
+const MAX_NOTE = 6000
 
 const FROM = {
   'in-review': ['submitted', 'changes-requested', 'approved'],
@@ -196,7 +200,7 @@ module.exports = async function handler(context, req) {
     if (action === 'message') {
       // Posting is sending: it shows on the writer's page at once, and they get a short notice by email.
       if (ent.review === 'handed-off') return respond(context, 409, { error: 'This one is already handed off.' })
-      const text = S.trim(b.text, S.MAX_ANSWER)
+      const text = S.trim(b.text, MAX_NOTE)
       if (!text) return respond(context, 400, { error: 'Type the message first.' })
       const thread = S.threadList(ent)
       thread.push({ id: S.newId(), at: new Date().toISOString(), by: 'admin', kind: 'message', audience: 'all', text })
@@ -207,18 +211,22 @@ module.exports = async function handler(context, req) {
 
     if (action === 'hand-to-writer') {
       // One press: the message shows on the writer's page, the piece becomes their turn, and they get one short notice.
-      if (!FROM['changes-requested'].includes(ent.review)) return respond(context, 409, { error: `It cannot be handed to the writer from ${S.LABELS[ent.review] || ent.review}.` })
-      const text = S.trim(b.text, S.MAX_ANSWER)
+      const to = b.approve === true ? 'approved' : 'changes-requested'
+      if (!FROM[to].includes(ent.review)) return respond(context, 409, { error: `It cannot move from ${S.LABELS[ent.review] || ent.review} to ${S.LABELS[to]}.` })
+      if (to === 'approved' && ent.reviewer && ent.reviewerDecision !== 'approved') {
+        return respond(context, 409, { error: `The second reviewer (${ent.reviewer}) has not approved it yet. Wait for them, or remove them as reviewer.` })
+      }
+      const text = S.trim(b.text, MAX_NOTE)
       if (!text) return respond(context, 400, { error: 'Type the message first.' })
       const thread = S.threadList(ent)
       thread.push({ id: S.newId(), at: new Date().toISOString(), by: 'admin', kind: 'message', audience: 'all', text })
-      const patch = Object.assign({ thread: S.packThread(thread) }, S.statusPatch(ent, 'changes-requested', { by: 'admin', noEmail: true }))
+      const patch = Object.assign({ thread: S.packThread(thread) }, S.statusPatch(ent, to, { by: 'admin', noEmail: true }))
       // The message replaces a waiting recommendation. Drafted emails are left for the editor.
       const sug = S.parseObject(ent.suggestion)
       if (sug && sug.status === 'pending') patch.suggestion = JSON.stringify(Object.assign(sug, { status: 'done', appliedAt: new Date().toISOString() }))
       await store.patch(ent.rowKey, patch)
       const notified = await notifyWriter(context, ent)
-      return respond(context, 200, { ok: true, review: 'changes-requested', notified })
+      return respond(context, 200, { ok: true, review: to, notified })
     }
 
     if (action === 'apply-suggestion' || action === 'dismiss-suggestion') {
