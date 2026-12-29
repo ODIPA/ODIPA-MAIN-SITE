@@ -70,6 +70,9 @@ export default function SubmissionNextAction({ row, busy, reminder, onHandToWrit
   const text = typed ?? (mode === 'approve' ? approval : changes)
   const swap = (to: 'approve' | 'ask') => { setOverride(to); setTyped(null) }
 
+  // A bare thank you asks the writer for nothing, so it is not sent until there is something to say.
+  const nothingToAsk = typed === null && !items.length && !(sug?.action === 'follow-up' && sug.reply)
+
   const talk = (row.timeline || []).filter(t => ['message', 'answer', 'version'].includes(t.kind))
   const replied = talk.length > 0 && talk[talk.length - 1].by === 'writer'
   const needsReviewer = !!row.reviewer && row.reviewerDecision !== 'approved'
@@ -88,10 +91,11 @@ export default function SubmissionNextAction({ row, busy, reminder, onHandToWrit
         <textarea rows={12} value={text} onChange={e => setTyped(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-gold" />
       </label>
       {text.length > MAX && <p className="text-[13px] text-red-700">This is {text.length - MAX} characters too long. Cut it before sending.</p>}
+      {mode === 'ask' && nothingToAsk && <p className={note}>Write what needs to change, then send.</p>}
       <div className="flex flex-wrap gap-3 items-center">
         {mode === 'approve'
           ? <button onClick={() => onApproveAndTell(text.trim())} disabled={busy || needsReviewer || !text.trim() || text.length > MAX} className={primary}>Approve and send to {who}</button>
-          : <button onClick={() => send(text.trim())} disabled={busy || !text.trim() || text.length > MAX} className={primary}>Send to {who}</button>}
+          : <button onClick={() => send(text.trim())} disabled={busy || nothingToAsk || !text.trim() || text.length > MAX} className={primary}>Send to {who}</button>}
         {mode === 'approve'
           ? <button onClick={() => swap('ask')} className={link}>Ask for changes instead</button>
           : <button onClick={() => swap('approve')} className={link}>Approve instead</button>}
