@@ -18,10 +18,10 @@
  *        many submissions wait for a decision. Sent only when some do.
  *
  * Static Web Apps cuts a request off after 45 seconds, too short for a fact
- * check with web search, so the check runs as an Anthropic Message Batch. When
- * a try with web search fails, the next goes without search, and after three
- * failed tries the notes come from the code checks alone, so one piece can
- * never block the queue.
+ * check with web search, so the check runs as an Anthropic Message Batch. The
+ * first try can search and open pages, the second only searches, the third has
+ * neither, and after three failed tries the notes come from the code checks
+ * alone, so one piece can never block the queue.
  * Nothing here publishes anything or emails an author.
  */
 const { isAdminRequest } = require('../_shared/adminAuth')
@@ -75,7 +75,8 @@ async function factCheck(context, ent) {
     await dropFactCheck(ent.reviewBatchId)
   }
   try {
-    const id = await startFactCheck(ent, { search: tries === 0 })
+    // Search and page opening first, then search alone, then neither.
+    const id = await startFactCheck(ent, { search: tries < 2, fetch: tries === 0 })
     await store.patch(ent.rowKey, { reviewBatchId: id, reviewBatchVersion: Number(ent.version || 1), reviewBatchAt: new Date().toISOString() })
     return { pending: true }
   } catch (e) {
