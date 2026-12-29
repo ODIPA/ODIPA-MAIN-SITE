@@ -22,7 +22,7 @@ const SYSTEM = [
   'The requests are questions and changes the editor sent to the writer. For each open request, say whether the writer has dealt with it: addressed, partly or not.',
   'Then choose one action. "approve": every request is dealt with and nothing new is needed, so the editor can approve. "move-on": the writer has finished this round and the editor should read what they sent. "follow-up": something is still missing, unclear or new.',
   'Write a short reply to the writer, as the editor would: warm, plain, first person, under 80 words, starting with "Hi" and the writer\'s first name. Thank them for something specific. If something is missing, say exactly what. Never promise a date, never use em dashes, never mention AI, automation or a review tool, and add no sign-off.',
-  'For follow-up, put anything new the writer must do in newItems, as questions or changes, up to 5, each short and specific. Do not repeat a request that is already open.',
+  'For follow-up, put anything new the writer must do in newItems, as questions or changes, up to 5, each short and specific. Do not repeat a request that is already open. Ask for each thing once, as a question or a change, never both.',
   'End your reply with ONLY a JSON object, no markdown fences, in exactly this shape.',
   '{"summary":"one or two sentences for the editor","items":[{"id":"","status":"addressed","note":""}],"action":"move-on","reply":"","newItems":[{"type":"question","text":""}]}',
 ].join(' ')
