@@ -6,7 +6,7 @@
  * Every other control sits under "Other options".
  */
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { Submission } from './SubmissionReviewPanel'
 
 type Props = {
@@ -67,6 +67,7 @@ export default function SubmissionNextAction({ row, busy, reminder, onHandToWrit
   const [override, setOverride] = useState<'approve' | 'ask' | null>(null)
   const mode = override || (approving ? 'approve' : 'ask')
   const [typed, setTyped] = useState<string | null>(null)
+  const hintId = useId()
   const text = typed ?? (mode === 'approve' ? approval : changes)
   const swap = (to: 'approve' | 'ask') => { setOverride(to); setTyped(null) }
 
@@ -88,10 +89,12 @@ export default function SubmissionNextAction({ row, busy, reminder, onHandToWrit
       {flag && <p className="text-[13px] text-amber-800">{flag}</p>}
       <label className="block">
         <span className="sr-only">Message to {who}</span>
-        <textarea rows={12} value={text} onChange={e => setTyped(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-gold" />
+        <textarea rows={12} value={text} onChange={e => setTyped(e.target.value)} aria-describedby={hintId} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-gold" />
       </label>
-      {text.length > MAX && <p className="text-[13px] text-red-700">This is {text.length - MAX} characters too long. Cut it before sending.</p>}
-      {mode === 'ask' && nothingToAsk && <p className={note}>Write what needs to change, then send.</p>}
+      <div id={hintId}>
+        {text.length > MAX && <p className="text-[13px] text-red-700">This is {text.length - MAX} characters too long. Cut it before sending.</p>}
+        {mode === 'ask' && nothingToAsk && <p className={note}>Write what needs to change, then send.</p>}
+      </div>
       <div className="flex flex-wrap gap-3 items-center">
         {mode === 'approve'
           ? <button onClick={() => onApproveAndTell(text.trim())} disabled={busy || needsReviewer || !text.trim() || text.length > MAX} className={primary}>Approve and send to {who}</button>
