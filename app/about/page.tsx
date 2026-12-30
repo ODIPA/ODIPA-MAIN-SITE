@@ -147,8 +147,8 @@ export default function AboutPage() {
             <span className="block w-5 h-px bg-blue-brand" />Board of Directors
           </div>
           <p className="text-[15px] text-slate-500 leading-relaxed mb-6">
-            ODIPA is governed by an independent board of directors with expertise spanning privacy law, technology, nonprofit management, and community advocacy.
-            Five seats are currently open — we are actively recruiting qualified candidates.
+            ODIPA is governed by its board of directors. Our Founding Chair currently holds the only filled seat.
+            Five seats are open, and we are recruiting candidates with experience in privacy law, technology, nonprofit management, and community advocacy.
           </p>
 
           {/* Filled seat — Chair */}
