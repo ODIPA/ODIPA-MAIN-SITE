@@ -1,6 +1,6 @@
 # ODIPA Tool Listing Policy
 
-**Community Privacy Tools Directory · Version 1.1 · December 2026**
+**Community Privacy Tools Directory · Version 1.2 · December 2026**
 
 This policy defines how tools enter, appear in, and move between the statuses of ODIPA's Community Privacy Tools directory. It exists so that every badge on our site means the same thing to every visitor, and so that submitters know exactly what to expect. Listing is always at ODIPA's discretion, is never sold, and is never a substitute for a submitter's own security practices.
 
@@ -22,7 +22,7 @@ A listing decision never depends on a support arrangement, and a support arrange
 
 The green badge. This is the directory's core status and the only one that represents ODIPA's review and approval.
 
-An Approved listing means the tool passed our full review process. That process covers an initial review of code quality, documentation, and stated purpose, followed by a security review including dependency scanning, static analysis, and manual code review, followed by board confirmation of mission and community alignment. Review timelines are published on our Contribute Code page.
+An Approved listing means the tool passed our full review process. That process covers an initial review of code quality, documentation, and stated purpose, followed by a security review including dependency scanning, static analysis, and manual code review, followed by a final listing decision by ODIPA's Executive Director, who confirms mission and community alignment. Review timelines are published on our Contribute Code page.
 
 Approval attaches to a specific version. We review a tagged release or pinned commit, and the listing identifies the version reviewed and the review date. The tool itself remains in the author's repository, and authors retain full ownership and control of their projects. When a project ships material changes to its security model, data handling, or core functionality, the approval applies only to the reviewed version until a re-review is completed. ODIPA may re-review on its own schedule or at the author's request.
 

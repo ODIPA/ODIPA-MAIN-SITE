@@ -46,7 +46,7 @@ export default function Page() {
         ],
         faqs: [
           { q: 'Where can I find ODIPA\'s open-source tools?', a: 'All tools are available at github.com/odipa. Each repository includes documentation, usage guides, and contribution instructions.' },
-          { q: 'Can I submit a tool to ODIPA\'s directory?', a: 'Yes. Use the submission form on our Community Privacy Tools page. Approved listings complete code review, security review, and board approval, and promising early-stage projects can be featured as community projects seeking contributors. Our Tool Listing Policy explains every status.' },
+          { q: 'Can I submit a tool to ODIPA\'s directory?', a: 'Yes. Use the submission form on our Community Privacy Tools page. Approved listings complete code review and security review, followed by a final listing decision by ODIPA, and promising early-stage projects can be featured as community projects seeking contributors. Our Tool Listing Policy explains every status.' },
           { q: 'Is business use of ODIPA\'s tools allowed?', a: 'Yes. ODIPA-built tools are MIT licensed and can be used commercially. Community projects in the directory carry their own open-source licenses, shown on each listing. Organizations that depend on ODIPA\'s tools are encouraged to support the project through priority support subscriptions.' },
         ],
         cta: { label: 'Browse Privacy Tools', href: '#community-tools', secondary: { label: 'Contribute Code', href: '/get-involved/contribute-code' } },
