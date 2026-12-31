@@ -9,7 +9,10 @@ const wordCount = body => String(body || '')
   .replace(/https?:\/\/\S+/g, ' ')
   .split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length
 
-const forKind = kind => GUIDE.kinds[String(kind || 'article')] || null
+const forKind = kind => {
+  const k = String(kind || 'article')
+  return Object.prototype.hasOwnProperty.call(GUIDE.kinds, k) ? GUIDE.kinds[k] : null
+}
 
 /** A note when the piece is well outside the length for its type, else an empty string. */
 function lengthNote(fields) {
