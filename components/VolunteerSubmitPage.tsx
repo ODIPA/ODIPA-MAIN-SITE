@@ -14,6 +14,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
+import guide from '@/api/_shared/writing-guide.json'
 
 type Question = { id: string; type: string; text: string; askedAt: string; answer: string; answeredAt: string; resolved: boolean }
 type TimelineItem = { at: string; by: string; kind: string; text: string; unsent?: boolean }
@@ -46,6 +47,31 @@ async function call(init?: { method?: string; body?: object }) {
   const data = await res.json().catch(() => ({}))
   if (!res.ok) { const e = new Error(data.error || 'Something went wrong.') as Error & { status?: number; data?: Record<string, unknown> }; e.status = res.status; e.data = data; throw e }
   return data
+}
+
+type KindGuide = { min?: number; max?: number; rules: string[] }
+
+// The same guide the first review checks against, shown before the writer starts.
+function WritingGuide({ kind, label }: { kind: string; label: string }) {
+  const g = (guide.kinds as Record<string, KindGuide>)[kind]
+  const list = (items: string[]) => <ul className="list-disc ml-5 space-y-1">{items.map(r => <li key={r}>{r}</li>)}</ul>
+  return (
+    <details className="bg-white rounded-xl border border-slate-200 p-5 text-[14px] text-slate-600">
+      <summary className="cursor-pointer font-display text-xl font-bold text-navy">Writing guide. Read this before you start</summary>
+      <div className="mt-3 space-y-3">
+        {g && (
+          <div>
+            <h3 className="font-semibold text-navy mb-1">{label}{g.max ? `, ${g.min} to ${g.max} words` : ''}</h3>
+            {list(g.rules)}
+          </div>
+        )}
+        <div>
+          <h3 className="font-semibold text-navy mb-1">Every write-up</h3>
+          {list(guide.all)}
+        </div>
+      </div>
+    </details>
+  )
 }
 
 export default function VolunteerSubmitPage() {
@@ -230,6 +256,8 @@ export default function VolunteerSubmitPage() {
 
         {stage === 'ready' && me && (
           <>
+            <WritingGuide kind={form.kind} label={kinds.find(k => k.value === form.kind)?.label || ''} />
+
             <div className="flex flex-wrap items-center gap-3 text-[13px] text-slate-600">
               <span>Signed in as <strong className="text-navy">{me.email}</strong></span>
               <a href={LOGOUT} className="font-mono text-[11px] underline ml-auto">Sign out</a>
