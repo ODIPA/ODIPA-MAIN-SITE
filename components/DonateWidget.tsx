@@ -21,20 +21,48 @@ type Method = 'paypal' | 'givelively'
 export default function DonateWidget() {
   const [method, setMethod] = useState<Method>('paypal')
 
+  // Nothing is requested from PayPal until the visitor selects the button below
+  const [paypalRequested, setPaypalRequested] = useState(false)
+  const [paypalReady, setPaypalReady] = useState(false)
+  const [paypalFailed, setPaypalFailed] = useState(false)
+  const paypalRef = useRef<HTMLDivElement>(null)
+  const focusPayPalRef = useRef(false)
+
+  const requestPayPal = () => {
+    if (paypalRequested) return
+    focusPayPalRef.current = true
+    setPaypalFailed(false)
+    setPaypalRequested(true)
+  }
+
   // Load PayPal donate SDK
   useEffect(() => {
-    if (method !== 'paypal') return
+    if (method !== 'paypal' || !paypalRequested) return
 
-    const containerId = 'donate-button'
+    let cancelled = false
+    const containerId = 'paypal-donate-container'
     const existing = document.getElementById(containerId)
     if (existing) existing.innerHTML = ''
+
+    const fail = () => {
+      setPaypalRequested(false)
+      setPaypalFailed(true)
+    }
 
     const script = document.createElement('script')
     script.src = 'https://www.paypalobjects.com/donate/sdk/donate-sdk.js'
     script.charset = 'UTF-8'
     script.async = true
+    script.onerror = () => {
+      if (!cancelled) fail()
+    }
     script.onload = () => {
-      if ((window as any).PayPal?.Donation?.Button) {
+      if (cancelled) return
+      if (!(window as any).PayPal?.Donation?.Button) {
+        fail()
+        return
+      }
+      try {
         ;(window as any).PayPal.Donation.Button({
           env: 'production',
           hosted_button_id: PAYPAL_BUTTON_ID,
@@ -43,17 +71,45 @@ export default function DonateWidget() {
           },
           image: {
             src: 'https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif',
-            alt: 'Donate with PayPal button',
+            alt: 'Donate with PayPal',
             title: 'PayPal - The safer, easier way to pay online!',
           },
         }).render(`#${containerId}`)
+      } catch {
+        // Without this the visitor would be left on "Loading PayPal…" with no way to retry
+        fail()
+        return
       }
+
+      // PayPal renders a clickable image, which keyboard users cannot reach without these
+      const button = document.querySelector<HTMLImageElement>(`#${containerId} img`)
+      if (!button) {
+        fail()
+        return
+      }
+      button.tabIndex = 0
+      button.setAttribute('role', 'button')
+      button.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        button.click()
+      })
+      setPaypalReady(true)
     }
     document.body.appendChild(script)
     return () => {
+      cancelled = true
+      setPaypalReady(false)
       if (document.body.contains(script)) document.body.removeChild(script)
     }
-  }, [method])
+  }, [method, paypalRequested])
+
+  // The button the visitor selected is gone once PayPal's has rendered, so move focus to it
+  useEffect(() => {
+    if (!paypalReady || !focusPayPalRef.current) return
+    focusPayPalRef.current = false
+    paypalRef.current?.querySelector('img')?.focus()
+  }, [paypalReady])
 
   // Load Give Lively SDK — must load AFTER widget div is in DOM
   const glWidgetRef = useRef<HTMLDivElement>(null)
@@ -210,8 +266,34 @@ export default function DonateWidget() {
                 <p className="text-[14px] text-slate-500 text-center max-w-[400px] leading-relaxed">
                   Click the button below to donate securely through PayPal. A tax receipt will be emailed to you immediately after your donation is processed.
                 </p>
+                {!paypalReady && (
+                  <div className="flex flex-col items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={requestPayPal}
+                      aria-disabled={paypalRequested}
+                      aria-describedby="paypal-load-note"
+                      className="rounded-lg bg-blue-brand px-6 py-3 text-[14px] font-semibold text-white hover:bg-navy transition-colors aria-disabled:cursor-wait aria-disabled:opacity-60"
+                    >
+                      {paypalRequested ? 'Loading PayPal…' : 'Continue with PayPal'}
+                    </button>
+                    <p id="paypal-load-note" className="text-[12px] text-slate-400 text-center">
+                      Nothing loads from PayPal until you select this button.
+                    </p>
+                  </div>
+                )}
+                {paypalFailed && (
+                  <p role="alert" className="text-[13px] text-red-700 text-center max-w-[400px]">
+                    PayPal did not load. Please try again, use Give Lively, or email{' '}
+                    <a href="mailto:donate@odipa.org" className="underline">donate@odipa.org</a>.
+                  </p>
+                )}
                 {/* PayPal button renders here */}
-                <div id="donate-button" className="flex justify-center" />
+                <div
+                  ref={paypalRef}
+                  id="paypal-donate-container"
+                  className={paypalReady ? 'flex justify-center' : 'hidden'}
+                />
                 <p className="text-[12px] text-slate-400 text-center">
                   PayPal balance, credit card, debit card, or bank transfer accepted.
                 </p>
