@@ -105,7 +105,7 @@ const APPROVAL_STEPS = [
   { num: '01', title: 'Submit',         time: 'Immediate', desc: 'Fill out the form. We acknowledge receipt within 2 business days.', icon: <Send className="w-5 h-5" /> },
   { num: '02', title: 'Initial Review', time: '1–2 weeks', desc: 'ODIPA reviews code quality, documentation, and stated purpose.', icon: <Search className="w-5 h-5" /> },
   { num: '03', title: 'Security Audit', time: '1–3 weeks', desc: 'A security review covering dependency scans, static analysis, and manual code review, conducted by ODIPA with volunteer security reviewers as the program grows.', icon: <Shield className="w-5 h-5" /> },
-  { num: '04', title: 'Board Approval', time: '1 week',    desc: 'ODIPA board confirms the tool aligns with our mission and community standards.', icon: <BadgeCheck className="w-5 h-5" /> },
+  { num: '04', title: 'Final Decision', time: '1 week',    desc: 'ODIPA\'s Executive Director reads the findings, confirms the tool fits our mission and community standards, and makes the listing decision.', icon: <BadgeCheck className="w-5 h-5" /> },
   { num: '05', title: 'Listed',         time: 'Ongoing',   desc: 'Your tool appears in the Community Privacy Tools directory and is promoted to our community.', icon: <Rocket className="w-5 h-5" /> },
 ]
 

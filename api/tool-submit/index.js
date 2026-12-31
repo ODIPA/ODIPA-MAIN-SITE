@@ -73,7 +73,7 @@ function ackParagraphs({ toolName, tier, issueUrl }) {
   return [
     `Thanks for submitting ${toolName} to ODIPA's Community Privacy Tools directory. This note confirms we received it.`,
     TIER_LINES[tier] || 'We have recorded the listing arrangement you chose.',
-    'What happens next. We acknowledge within 2 business days. Our team then does an initial review of code quality, documentation, and stated purpose, which takes 1 to 2 weeks. Volunteer security engineers follow with a security review including dependency scanning and manual code review, which takes 1 to 3 weeks. The board then confirms mission and community alignment within about a week. Findings are posted in writing at each stage.',
+    'What happens next. We acknowledge within 2 business days. Our team then does an initial review of code quality, documentation, and stated purpose, which takes 1 to 2 weeks. Volunteer security engineers follow with a security review including dependency scanning and manual code review, which takes 1 to 3 weeks. ODIPA\'s Executive Director then confirms mission and community alignment and makes the final listing decision, usually within about a week.',
     issueUrl
       ? `You can follow progress on the public tracking issue: ${issueUrl}`
       : 'Progress is tracked publicly at https://github.com/odipa/odipa-privacy-tools/issues once an issue is opened for your submission.',
