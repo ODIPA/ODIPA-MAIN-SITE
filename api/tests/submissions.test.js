@@ -789,5 +789,13 @@ const piece = {
   r = await call(submissions, 'GET', { as: BEN })
   assert.strictEqual(r.body.submissions.find(x => x.slug === olderSlug).questions.length, 3, 'now on the page')
 
+  // The writing guide: one set of rules for the submit page and the review.
+  const WG = require(path.join(api, '_shared/writingGuide.js'))
+  const words = n => Array(n).fill('word').join(' ')
+  assert(/too long/.test(WG.lengthNote({ kind: 'article', body: words(1772) })), 'a long article is noted')
+  assert.strictEqual(WG.lengthNote({ kind: 'article', body: words(800) }), '')
+  assert.strictEqual(WG.lengthNote({ kind: 'annual-report', body: words(9000) }), '', 'no length for an annual report')
+  assert(/800 to 1500 words/.test(WG.guideInstruction({ kind: 'research-brief', body: words(900) })))
+
   console.log('submissions tests passed')
 })().catch(e => { console.error(e); process.exit(1) })

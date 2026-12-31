@@ -24,6 +24,7 @@ const net = require('net')
 const dns = require('dns').promises
 const A = require('./articles')
 const S = require('./submissions')
+const { lengthNote, guideInstruction } = require('./writingGuide')
 
 const MODEL = () => process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5'
 const EM_DASH = String.fromCharCode(0x2014)
@@ -158,6 +159,8 @@ function codeChecks(fields) {
   if (tracked.length) notes.push(`${tracked.length} link${tracked.length === 1 ? ' has' : 's have'} tracking parameters (such as utm_ or fbclid). Remove them before publishing.`)
   const plainHttp = [...String(all).matchAll(/http:\/\/[^\s)\]]+/g)].length + A.parseSources(fields.sources).filter(x => /^http:\/\//i.test(x.href)).length
   if (plainHttp) notes.push(`${plainHttp} link${plainHttp === 1 ? ' is' : 's are'} not https. Use the secure version of each page.`)
+  const long = lengthNote(fields)
+  if (long) notes.push(long)
   const lower = ` ${all.toLowerCase()} `
   const political = POLITICAL.filter(w => new RegExp(`[^a-z]${w.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}[^a-z]`).test(lower))
   return { notes, political }
@@ -217,7 +220,7 @@ const BATCHES = 'https://api.anthropic.com/v1/messages/batches'
 
 function modelRequest(fields, search, fetchPages) {
   const body = {
-    model: MODEL(), max_tokens: 8000, system: S.isResearch(fields) ? SYSTEM_RESEARCH : SYSTEM,
+    model: MODEL(), max_tokens: 8000, system: `${S.isResearch(fields) ? SYSTEM_RESEARCH : SYSTEM} ${guideInstruction(fields)}`,
     messages: [{ role: 'user', content: `Type chosen by the author: ${S.kindOf(fields.kind).label}\nTitle: ${fields.title}\nAuthor: ${fields.author}\nTopic: ${fields.topic || 'Other'}\nSummary: ${fields.summary}\n\n<article>\n${fields.body}\n</article>\n\nSources listed by the author, one per line:\n${fields.sources}\n\nThe addresses of those links, ready to open:\n${linksIn(fields).slice(0, MAX_LINKS).join('\n')}` }],
   }
   if (search) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4 }]

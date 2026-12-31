@@ -1,0 +1,18 @@
+{
+  "all": [
+    "Say what it means for people's privacy.",
+    "Say each thing once.",
+    "Every incident, number, date, law and claim needs a link a reader can open.",
+    "If you can't source it, leave it out. List only the sources you used.",
+    "Use plain words and short sentences. Stay calm, with no scare words.",
+    "Stay non-political.",
+    "Don't use em dashes, or colons inside sentences."
+  ],
+  "kinds": {
+    "article": { "min": 600, "max": 900, "rules": ["Answer one question a reader has.", "End with steps the reader can take."] },
+    "research-brief": { "min": 800, "max": 1500, "rules": ["Cover one law, case, decision or comparison in depth.", "Lead with what happened and when.", "Prefer official sources such as laws, regulators and courts.", "Describe what it means. Don't give legal advice."] },
+    "privacy-digest": { "min": 800, "max": 1500, "rules": ["Cover several dated developments from one period.", "State the dates covered.", "For each item, say what happened, when, where and why it matters.", "Title it with the month, year and two or three lead topics."] },
+    "special-investigation": { "min": 1500, "max": 3000, "rules": ["Report your own original findings.", "Explain how you checked them and when.", "Give anyone you name a chance to respond.", "Never include private details about individuals.", "Talk to the editor before you start."] },
+    "annual-report": { "rules": ["The editor assigns it and agrees the outline with you."] }
+  }
+}
